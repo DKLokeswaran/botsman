@@ -17,8 +17,8 @@ import type {
   Tokens,
 } from "@botsman/protocol";
 
-// A protocol-only client for the server, standing in for the apps. It goes through HTTPS headers, auth, and the
-// WebSocket exactly as an app would, using nothing but the `protocol` package.
+// A small client for the server, standing in for the apps. It goes through HTTPS headers, auth, and the WebSocket
+// exactly as an app would, using the `protocol` package and the apps' own live patch check from `client-core`.
 export class BotsmanClient {
   readonly baseUrl: string;
   tokens: Tokens | undefined;

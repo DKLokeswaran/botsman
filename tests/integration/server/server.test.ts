@@ -1,12 +1,12 @@
-import { ALERTS_STREAM } from "../../src/services.ts";
+import { ALERTS_STREAM } from "@botsman/server/src/services.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { chatStream } from "@botsman/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { scriptModelProvider } from "../../src/testing/script-model.ts";
-import { BotsmanClient, HttpError, type StreamClient } from "../e2e/client.ts";
+import { scriptModelProvider } from "@botsman/server/src/testing/script-model.ts";
+import { BotsmanClient, HttpError, type StreamClient } from "../protocol-client.ts";
 import { PASSWORD, SCRIPT_MODEL_REF, setUpServer, startTestServer, type TestServer } from "../helpers.ts";
-import { SERVER_VERSION } from "../../src/release/server-version.ts";
+import { SERVER_VERSION } from "@botsman/server/src/release/server-version.ts";
 
 let server: TestServer;
 let mainId: string;
@@ -388,12 +388,12 @@ describe("saving before compaction", () => {
 
   beforeAll(async () => {
     const root = (await import("../helpers.ts")).tempRoot();
-    const { startBotsman } = await import("../../src/server.ts");
+    const { startBotsman } = await import("@botsman/server/src/server.ts");
     const { testConfig } = await import("../helpers.ts");
     const provider = scriptModelProvider({ provider: "script-small", contextWindow: 60_000 }).provider;
     const botsman = await startBotsman(testConfig(root.home, root.dataDir, root.root), { backups: false, log: () => {}, extraProviders: [{ provider, methods: ["api_key"] }] });
     const { port } = botsman.http.server.address() as { port: number };
-    const { BotsmanClient } = await import("../e2e/client.ts");
+    const { BotsmanClient } = await import("../protocol-client.ts");
     small = { botsman, client: new BotsmanClient(`http://127.0.0.1:${port}`), baseUrl: "", root };
   });
 

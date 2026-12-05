@@ -68,28 +68,33 @@ flowchart LR
     tokens --> android
     pcui --> windows["apps/windows"]
     pcui --> web["apps/web"]
-    server -. "tests only" .-> core
+    core -.-> integration["tests/integration"]
+    server -.-> integration
 ```
+
+The dashed arrows are test code only. `tests/integration` ships nothing, and no package depends on it.
 
 `pnpm lint:imports` checks these rules with dependency-cruiser, from `.dependency-cruiser.cjs` at the repo root. It runs on every pull request, and anyone changing imports runs it before finishing. A rule checks where an import resolves on disk, so a relative path into another package breaks it the same way the package's name does.
 
 1. `protocol` imports no other workspace package.
 2. `tokens` imports no other workspace package.
 3. `client-core` imports only `protocol`.
-4. `server` imports only `protocol`. Its tests may also import `client-core`, to apply and check what the server sends the way an app does.
-5. Nothing outside `server` imports from it, except `client-core`'s tests, which run the client against a real server.
+4. `server` imports only `protocol`, and so do its tests.
+5. Nothing outside `server` imports from it, except `tests/integration`.
 6. `pc-ui` imports only `client-core` and `tokens`. It takes the protocol's types from `client-core`.
 7. `apps/android` imports only `client-core` and `tokens`, never `protocol` or `pc-ui`.
 8. `apps/windows` and `apps/web` import only `pc-ui`. It re-exports the types they need.
 9. No app imports another app.
 10. Only the server's `engine` module imports Pi Durable. The server's tests may import it to test the engine.
-11. Only the server and `protocol` import Pi packages, and `protocol` imports only `pi-schema`. Apps never see Pi's formats, so a Pi upgrade changes no client code.
+11. Only the server, `tests/integration`, and `protocol` import Pi packages, and `protocol` imports only `pi-schema`. Apps never see Pi's formats, so a Pi upgrade changes no client code.
 12. Code that ships imports only its own package's dependencies. Tests, scripts, config files, and type-only imports may use devDependencies, and a peerDependency also listed as a devDependency for type checks counts as a dependency.
-13. In `client-core/src`, only the `react` folder imports React, and nothing outside that folder imports from it. The rest stays plain TypeScript, so the server's tests use it and it is tested without rendering.
+13. In `client-core/src`, only the `react` folder imports React, and nothing outside that folder imports from it. The rest stays plain TypeScript, so the integration tests use it and it is tested without rendering.
+14. `tests/integration` imports only `server`, `protocol`, and `client-core`.
+15. No import leads out of a package and back into it, so no two packages depend on each other, even through devDependencies.
 
 The re-exports behind rules 6 and 8 carry types only, through `export type *`, so the protocol's and `client-core`'s functions stay out of the screens and shells.
 
-`client-core`'s tests run against a real server and the server's tests apply patches with `client-core`, so each lists the other as a devDependency. `pnpm-workspace.yaml` sets `ignoreWorkspaceCycles`, so recursive scripts such as `pnpm -r typecheck` run in any order. Nothing is built before it's checked, so the order doesn't matter.
+A test that needs code from two packages is an integration test, and lives in `tests/integration`. A unit test uses only its own package, and takes anything it needs from another package as data, such as a recorded stream or a list of patches, never by importing it.
 
 ## Code rules
 

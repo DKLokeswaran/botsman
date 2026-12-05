@@ -1,7 +1,7 @@
 import { chatStream, type ChatMessage } from "@botsman/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setUpServer, startTestServer, type TestServer } from "../helpers.ts";
-import type { StreamClient } from "./client.ts";
+import type { StreamClient } from "../protocol-client.ts";
 
 // The M1 "done when" scenario, end to end over HTTP and the WebSocket, against the scripted model.
 describe("M1 scenario", () => {

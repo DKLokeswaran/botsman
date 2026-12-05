@@ -10,7 +10,7 @@
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm lint:imports && pnpm lint:code && pnpm lint:styles",
-    "lint:imports": "depcruise packages apps server --config .dependency-cruiser.cjs",
+    "lint:imports": "depcruise packages apps server tests --config .dependency-cruiser.cjs",
     "lint:code": "eslint .",
     "lint:styles": "stylelint \"packages/*/src/**/*.css\" \"apps/*/src/**/*.css\" --allow-empty-input",
     "lint:copies": "jscpd packages/client-core/src packages/pc-ui/src packages/protocol/src packages/tokens/src apps/android server/src --skipLocal --format typescript,tsx --min-tokens 50 --min-lines 3 --ignore \"**/node_modules/**\" --reporters console",
