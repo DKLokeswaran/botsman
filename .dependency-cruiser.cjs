@@ -72,7 +72,7 @@ module.exports = {
       to: { path: "(^|/)@earendil-works/pi-durable(/|$)" },
     },
     {
-      name: "pi-only-in-server-and-protocol",
+      name: "pi-only-in-server-integration-tests-and-protocol",
       comment: "Apps never see Pi's formats, so only the server, its integration tests, and protocol import Pi packages.",
       severity: "error",
       from: { pathNot: "^(server|tests/integration|packages/protocol)/" },
