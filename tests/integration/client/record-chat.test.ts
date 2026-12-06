@@ -3,14 +3,14 @@ import { hostname } from "node:os";
 import { chatStream } from "@botsman/protocol";
 import { scriptSwitches } from "@botsman/server/src/testing/script-model.ts";
 import { describe, expect, it } from "vitest";
-import type { ChatState, StreamMessage } from "../src/index.ts";
-import { startRig, until } from "./real-server.ts";
+import type { ChatState, StreamMessage } from "@botsman/client-core";
+import { startRig, until } from "../real-server.ts";
 
-const FIXTURE = new URL("./fixtures/chat-recording.json", import.meta.url);
+const FIXTURE = new URL("../../../packages/client-core/test/fixtures/chat-recording.json", import.meta.url);
 const replied = (text: string) => (state: ChatState) => state.messages.some((message) => message.type === "assistant" && message.text.includes(text)) && !state.live.running;
 
-// Records a chat's stream from the real server into the fixture that recording.test.ts replays. Run it with
-// RECORD_CHAT=1 after a change to the stream, then check the replay test's expectations.
+// Records a chat's stream from the real server into the fixture that client-core's recording.test.ts replays. Run it
+// with RECORD_CHAT=1 after a change to the stream, then check the replay test's expectations.
 describe.skipIf(process.env.RECORD_CHAT !== "1")("record the chat event set", () => {
   it("records a reply, an approval, a failure and retry, and a clear", async () => {
     const rig = await startRig();

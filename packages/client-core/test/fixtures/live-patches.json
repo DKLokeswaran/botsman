@@ -1,0 +1,37 @@
+{
+  "burst": [
+    {"state":{"running":true,"streamingText":"word ","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"running":true,"streamingText":{"drop":0,"append":"word ","length":5,"hash":2880972519}}},
+    {"state":{"running":true,"streamingText":"word word ","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":0,"append":"word ","length":10,"hash":701151185}}},
+    {"state":{"running":true,"streamingText":"word word word ","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":0,"append":"word ","length":15,"hash":4217921827}}},
+    {"state":{"running":true,"streamingText":"word word word word ","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":0,"append":"word ","length":20,"hash":504334413}}},
+    {"state":{"running":true,"streamingText":"word word word word word ","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":0,"append":"word ","length":25,"hash":3437752367}}},
+    {"state":{"running":true,"streamingText":"word word word word word word ","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":0,"append":"word ","length":30,"hash":2453620825}}},
+    {"state":{"running":true,"streamingText":"word word word word word word word ","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":0,"append":"word ","length":35,"hash":2052969035}}},
+    {"state":{"running":true,"streamingText":"word word word word word word word word ","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":0,"append":"word ","length":40,"hash":3829118357}}},
+    {"state":{"running":true,"streamingText":"word word word word word word word word word ","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":0,"append":"word ","length":45,"hash":1150636823}}},
+    {"state":{"running":true,"streamingText":"word word word word word word word word word word ","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":0,"append":"word ","length":50,"hash":4247904289}}},
+    {"state":{"running":true,"streamingText":"word word word word word word word word word word word ","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":0,"append":"word ","length":55,"hash":1955170899}}},
+    {"state":{"running":true,"streamingText":"word word word word word word word word word word word word ","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":0,"append":"word ","length":60,"hash":3290644445}}},
+    {"state":{"running":true,"streamingText":"word word word word word word word word word word word word word ","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":0,"append":"word ","length":65,"hash":3247772447}}},
+    {"state":{"running":true,"streamingText":"word word word word word word word word word word word word word word ","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":0,"append":"word ","length":70,"hash":484836457}}},
+    {"state":{"running":true,"streamingText":"word word word word word word word word word word word word word word word ","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":0,"append":"word ","length":75,"hash":2202120315}}},
+    {"state":{"running":true,"streamingText":"word word word word word word word word word word word word word word word word ","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":0,"append":"word ","length":80,"hash":517098533}}},
+    {"state":{"running":true,"streamingText":"word word word word word word word word word word word word word word word word word ","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":0,"append":"word ","length":85,"hash":2039666119}}},
+    {"state":{"running":true,"streamingText":"word word word word word word word word word word word word word word word word word word ","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":0,"append":"word ","length":90,"hash":980961329}}},
+    {"state":{"running":true,"streamingText":"word word word word word word word word word word word word word word word word word word word ","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":0,"append":"word ","length":95,"hash":163671171}}},
+    {"state":{"running":true,"streamingText":"word word word word word word word word word word word word word word word word word word word word ","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":0,"append":"word ","length":100,"hash":2564315437}}}
+  ],
+  "clearAndSlide": [
+    {"state":{"running":true,"streamingText":"first reply","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"running":true,"streamingText":{"drop":0,"append":"first reply","length":11,"hash":1869791029}}},
+    {"state":{"running":true,"streamingText":"","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":11,"append":"","length":0,"hash":2166136261}}},
+    {"state":{"running":true,"streamingText":"","streamingThinking":"","tools":[{"callId":"c1","name":"bash","status":"running","output":"a\nb\nc\n","awaitingApproval":null}],"queued":[],"compacting":false,"failure":null},"patch":{"tools":[{"callId":"c1","name":"bash","status":"running","awaitingApproval":null,"output":{"drop":0,"append":"a\nb\nc\n","length":6,"hash":3198757447}}]}},
+    {"state":{"running":true,"streamingText":"","streamingThinking":"","tools":[{"callId":"c1","name":"bash","status":"running","output":"b\nc\nd\n","awaitingApproval":null}],"queued":[],"compacting":false,"failure":null},"patch":{"tools":[{"callId":"c1","output":{"drop":2,"append":"d\n","length":6,"hash":1649998178}}]}}
+  ],
+  "almost": [
+    {"state":{"running":true,"streamingText":"almost","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"running":true,"streamingText":{"drop":0,"append":"almost","length":6,"hash":1924798319}}}
+  ],
+  "reconnect": [
+    {"state":{"running":true,"streamingText":"Hello","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"running":true,"streamingText":{"drop":0,"append":"Hello","length":5,"hash":4116459851}}},
+    {"state":{"running":true,"streamingText":"Hello, how","streamingThinking":"","tools":[],"queued":[],"compacting":false,"failure":null},"patch":{"streamingText":{"drop":0,"append":", how","length":10,"hash":1803894907}}}
+  ]
+}

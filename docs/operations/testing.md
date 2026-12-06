@@ -13,6 +13,20 @@ pnpm lint
 pnpm -r test
 ```
 
+### Where tests live
+
+| Folder | What it tests |
+| --- | --- |
+| `test/` in each package and `server/test/unit/` | One package alone. A unit test imports only its own package and `protocol`. |
+| `server/test/system/` | The whole server, with the scripted model: over HTTP and the WebSocket with the test client in `server/test/test-client.ts`, as its own process, and with the real sandbox and backups. |
+| `tests/integration/server/` | The server's live state as the apps rebuild it, with the patch checks from `client-core`. |
+| `tests/integration/client/` | `client-core` against a real server, as an app runs it. |
+| `tests/integration/patches/` | The server's live patches applied with the apps' own `applyLivePatch`. |
+
+A test belongs in `tests/integration` only when it uses code from more than one package. A test that uses only one package lives in that package.
+
+A unit test that needs another package's output reads it from a file in its `test/fixtures/` folder. `chat-recording.json` comes from `tests/integration/client/record-chat.test.ts`, run with `RECORD_CHAT=1`. `live-patches.json` in `client-core` holds patches made once with the server's diff, and is made again only if the patch format changes.
+
 A pull request runs these in GitHub Actions on every push. When it changes an app, it also builds that app once it's ready for review, and a draft builds only when a maintainer adds the `build-apps` label. A pull request merges only when these checks and the app builds pass. A pull request from a fork never builds the apps. A fork builds them in the fork as below.
 
 ## Preview apps
