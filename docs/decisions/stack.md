@@ -91,6 +91,7 @@ The dashed arrows are test code only. `tests/integration` ships nothing, and no 
 13. In `client-core/src`, only the `react` folder imports React, and nothing outside that folder imports from it. The rest stays plain TypeScript, so the integration tests use it and it is tested without rendering.
 14. `tests/integration` imports only `server`, `protocol`, and `client-core`.
 15. No import leads out of a package and back into it, so no two packages depend on each other, even through devDependencies.
+16. Nothing outside `tests/integration` imports from it.
 
 The re-exports behind rules 6 and 8 carry types only, through `export type *`, so the protocol's and `client-core`'s functions stay out of the screens and shells.
 

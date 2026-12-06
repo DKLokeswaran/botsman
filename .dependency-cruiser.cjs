@@ -39,6 +39,13 @@ module.exports = {
       "packages/client-core",
     ]),
     {
+      name: "nothing-imports-integration-tests",
+      comment: "The integration tests ship nothing, so nothing outside them imports them.",
+      severity: "error",
+      from: { pathNot: "^tests/integration/" },
+      to: { path: "^tests/integration/" },
+    },
+    {
       name: "no-package-cycle",
       comment: "No import leads out of a package and back into it, so no two packages depend on each other.",
       severity: "error",
