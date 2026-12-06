@@ -1,20 +1,20 @@
 import { chatStream, type ChatMessage } from "@botsman/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { setUpServer, startTestServer, type TestServer } from "../helpers.ts";
-import type { StreamClient } from "../protocol-client.ts";
+import { setUpServer, startTestServer, type TestServer } from "@botsman/server/test/helpers.ts";
+import { type LiveStreamClient, openLiveStream } from "../live-stream-client.ts";
 
 // The M1 "done when" scenario, end to end over HTTP and the WebSocket, against the scripted model.
 describe("M1 scenario", () => {
   let server: TestServer;
   let botId: string;
-  let stream: StreamClient;
+  let stream: LiveStreamClient;
   let chat: string;
 
   beforeAll(async () => {
     server = await startTestServer();
     botId = await setUpServer(server);
     chat = chatStream(botId);
-    stream = await server.client.stream();
+    stream = await openLiveStream(server.client);
     stream.subscribe(chat);
     await stream.waitFor((message) => message.type === "snapshot" && message.stream === chat);
   });
@@ -57,14 +57,14 @@ describe("M1 scenario", () => {
     const live = stream.live.get(chat)!;
     stream.close();
     await new Promise((resolve) => setTimeout(resolve, 300));
-    const again = await server.client.stream();
+    const again = await openLiveStream(server.client);
     again.positions.set(chat, position);
     again.live.set(chat, live);
     again.subscribe(chat, true);
     const catchup = await again.waitFor((message) => message.type === "catchup" && message.stream === chat);
     expect(catchup.type === "catchup" && catchup.events.length > 0 && catchup.events.every((item) => item.event.type === "live_patch")).toBe(true);
     const caughtUp = again.live.get(chat)!.streamingText;
-    const fresh = await server.client.stream();
+    const fresh = await openLiveStream(server.client);
     fresh.subscribe(chat);
     await fresh.waitFor((message) => message.type === "snapshot" && message.stream === chat);
     await again.waitForLive(chat, (state) => state.streamingText.length > caughtUp.length);
@@ -102,7 +102,7 @@ describe("M1 scenario", () => {
     stream.close();
     await server.client.send(botId, "while away");
     await new Promise((resolve) => setTimeout(resolve, 500));
-    const again = await server.client.stream();
+    const again = await openLiveStream(server.client);
     again.positions.set(chat, position);
     // Patches after the position apply on top of the live state as of that position.
     again.live.set(chat, stream.live.get(chat)!);

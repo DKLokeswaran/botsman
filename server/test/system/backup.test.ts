@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pruneBackups } from "@botsman/server/src/backup/backup.ts";
-import { msUntilHour, runBackup } from "@botsman/server/src/backup/nightly.ts";
+import { pruneBackups } from "../../src/backup/backup.ts";
+import { msUntilHour, runBackup } from "../../src/backup/nightly.ts";
 import { setUpServer, startTestServer, type TestServer } from "../helpers.ts";
 
 describe("backups", () => {

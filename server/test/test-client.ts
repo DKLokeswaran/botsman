@@ -1,4 +1,3 @@
-import { applyLivePatch, expectedHashes, hashesMatch } from "@botsman/client-core";
 import type {
   Approval,
   Bot,
@@ -7,8 +6,6 @@ import type {
   ChatEvent,
   ChatMessage,
   ChatSnapshot,
-  LivePatch,
-  LiveState,
   MemoryFiles,
   NoteSearchResult,
   SendMessageResponse,
@@ -17,8 +14,8 @@ import type {
   Tokens,
 } from "@botsman/protocol";
 
-// A small client for the server, standing in for the apps. It goes through HTTPS headers, auth, and the WebSocket
-// exactly as an app would, using the `protocol` package and the apps' own live patch check from `client-core`.
+// A protocol-only client for the server, standing in for the apps. It goes through HTTPS headers, auth, and the
+// WebSocket exactly as an app would, using nothing but the `protocol` package.
 export class BotsmanClient {
   readonly baseUrl: string;
   tokens: Tokens | undefined;
@@ -103,8 +100,9 @@ export class BotsmanClient {
     return this.request("PUT", `/api/providers/${providerId}/key`, { key });
   }
 
-  async stream(): Promise<StreamClient> {
-    const socket = new StreamClient(`${this.baseUrl.replace(/^http/, "ws")}/api/ws`);
+  // Opens a stream connection, built by `create` when a test needs a client that follows more of the stream.
+  async stream<T extends StreamClient = StreamClient>(create: (url: string) => T = (url) => new StreamClient(url) as T): Promise<T> {
+    const socket = create(`${this.baseUrl.replace(/^http/, "ws")}/api/ws`);
     await socket.open(this.tokens!.accessToken);
     return socket;
   }
@@ -123,14 +121,13 @@ export class HttpError extends Error {
 
 type Waiter = { match: (message: ServerMessage) => boolean; resolve: (message: ServerMessage) => void };
 
-// One WebSocket connection: keeps every message, follows each chat's messages and live state, and remembers the
-// last sequence number per stream for catch-up.
+// One WebSocket connection: keeps every message, follows each chat's messages, and remembers the last sequence
+// number per stream for catch-up.
 export class StreamClient {
   readonly url: string;
   readonly received: ServerMessage[] = [];
   readonly positions = new Map<string, { epoch: string; seq: number }>();
   readonly messages = new Map<string, ChatMessage[]>();
-  readonly live = new Map<string, LiveState>();
   #socket: WebSocket | undefined;
   #waiters: Waiter[] = [];
 
@@ -176,16 +173,6 @@ export class StreamClient {
     throw new Error(`timed out waiting for a chat message on ${stream}`);
   }
 
-  async waitForLive(stream: string, match: (live: LiveState) => boolean, timeoutMs = 15_000): Promise<LiveState> {
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-      const live = this.live.get(stream);
-      if (live && match(live)) return live;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    throw new Error(`timed out waiting for live state on ${stream}`);
-  }
-
   close(): void {
     this.#socket?.close();
   }
@@ -206,7 +193,7 @@ export class StreamClient {
       const snapshot = message.snapshot as ChatSnapshot;
       if ("messages" in snapshot) {
         this.messages.set(message.stream, [...snapshot.messages]);
-        this.live.set(message.stream, snapshot.live);
+        this.followSnapshot(message.stream, snapshot);
       }
     }
     if (message.type === "event") this.#apply(message.stream, message.epoch, message.seq, message.event);
@@ -217,13 +204,10 @@ export class StreamClient {
     this.positions.set(stream, { epoch, seq });
     const chatEvent = event as ChatEvent;
     if (chatEvent.type === "message") this.messages.set(stream, [...(this.messages.get(stream) ?? []), chatEvent.message]);
-    if (chatEvent.type === "live_patch") this.live.set(stream, patched(this.live.get(stream), chatEvent.patch));
+    this.followEvent(stream, chatEvent);
   }
-}
 
-// Applies a live patch with the apps' own function. A patch that fails its check fails the test.
-function patched(live: LiveState | undefined, patch: LivePatch): LiveState {
-  const next = live === undefined ? undefined : applyLivePatch(live, patch);
-  if (next === undefined || !hashesMatch(next, expectedHashes(new Map(), patch))) throw new Error(`live patch failed its check: ${JSON.stringify(patch)}`);
-  return next;
+  // Called with each chat snapshot and event, for a client that follows more of the stream than its messages.
+  protected followSnapshot(_stream: string, _snapshot: ChatSnapshot): void {}
+  protected followEvent(_stream: string, _event: ChatEvent): void {}
 }

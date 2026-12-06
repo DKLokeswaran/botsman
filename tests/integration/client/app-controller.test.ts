@@ -1,4 +1,4 @@
-import { startTestServer, type TestServer } from "../helpers.ts";
+import { startTestServer, type TestServer } from "@botsman/server/test/helpers.ts";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { APP_NAME, AppController, type AppEnvironment, PREVIEW_APP_NAME, type SocketLike } from "@botsman/client-core";
 import { PASSWORD, memoryTokenStore, proxiedFetch, until } from "../real-server.ts";

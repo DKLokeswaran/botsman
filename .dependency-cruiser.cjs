@@ -29,7 +29,7 @@ module.exports = {
     onlyImports("server-tests-import-only-protocol", "The server's tests import only protocol.", "^server/test/", ["packages/protocol"]),
     {
       name: "only-integration-tests-import-server",
-      comment: "Nothing outside server/ imports it, except the integration tests, which run the server whole and the client against it.",
+      comment: "Nothing outside server/ imports it, except the integration tests, which check the server and client-core together.",
       severity: "error",
       from: { pathNot: "^(server|tests/integration)/" },
       to: { path: "^server/" },
@@ -72,10 +72,10 @@ module.exports = {
       to: { path: "(^|/)@earendil-works/pi-durable(/|$)" },
     },
     {
-      name: "pi-only-in-server-integration-tests-and-protocol",
-      comment: "Apps never see Pi's formats, so only the server, its integration tests, and protocol import Pi packages.",
+      name: "pi-only-in-server-and-protocol",
+      comment: "Apps never see Pi's formats, so only the server and protocol import Pi packages.",
       severity: "error",
-      from: { pathNot: "^(server|tests/integration|packages/protocol)/" },
+      from: { pathNot: "^(server|packages/protocol)/" },
       to: { path: "(^|/)@earendil-works/" },
     },
     {

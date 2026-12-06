@@ -1,13 +1,12 @@
 import { type ChildProcess, execSync, spawn } from "node:child_process";
-import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import path from "node:path";
 import type { ChatHistoryPage } from "@botsman/protocol";
 import { afterEach, describe, expect, it } from "vitest";
-import { BotsmanClient } from "../protocol-client.ts";
+import { BotsmanClient } from "../test-client.ts";
 import { PASSWORD, SCRIPT_MODEL_REF, tempRoot } from "../helpers.ts";
 
-const MAIN = createRequire(import.meta.url).resolve("@botsman/server/src/main.ts");
+const MAIN = path.join(import.meta.dirname, "../../src/main.ts");
 
 async function freePort(): Promise<number> {
   return new Promise((resolve) => {

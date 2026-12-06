@@ -1,4 +1,4 @@
-import { PASSWORD, SCRIPT_MODEL_REF, startTestServer, type TestServer } from "./helpers.ts";
+import { PASSWORD, SCRIPT_MODEL_REF, startTestServer, type TestServer } from "@botsman/server/test/helpers.ts";
 import { SCRIPT_PROVIDER } from "@botsman/server/src/testing/script-model.ts";
 import type { Tokens } from "@botsman/protocol";
 import { BotsmanClient, type Fetch, type SocketLike, type Store, type TokenStore } from "@botsman/client-core";

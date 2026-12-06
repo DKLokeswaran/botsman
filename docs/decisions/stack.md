@@ -86,7 +86,7 @@ The dashed arrows are test code only. `tests/integration` ships nothing, and no 
 8. `apps/windows` and `apps/web` import only `pc-ui`. It re-exports the types they need.
 9. No app imports another app.
 10. Only the server's `engine` module imports Pi Durable. The server's tests may import it to test the engine.
-11. Only the server, `tests/integration`, and `protocol` import Pi packages, and `protocol` imports only `pi-schema`. Apps never see Pi's formats, so a Pi upgrade changes no client code.
+11. Only the server and `protocol` import Pi packages, and `protocol` imports only `pi-schema`. Apps never see Pi's formats, so a Pi upgrade changes no client code.
 12. Code that ships imports only its own package's dependencies. Tests, scripts, config files, and type-only imports may use devDependencies, and a peerDependency also listed as a devDependency for type checks counts as a dependency.
 13. In `client-core/src`, only the `react` folder imports React, and nothing outside that folder imports from it. The rest stays plain TypeScript, so the integration tests use it and it is tested without rendering.
 14. `tests/integration` imports only `server`, `protocol`, and `client-core`.

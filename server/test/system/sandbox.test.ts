@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { SandboxManager } from "@botsman/server/src/sandbox/sandbox-manager.ts";
+import { SandboxManager } from "../../src/sandbox/sandbox-manager.ts";
 import { tempRoot } from "../helpers.ts";
 
 const sleepPids = () => execSync("pgrep -f '^sleep 3071' || true", { encoding: "utf8" }).trim();
