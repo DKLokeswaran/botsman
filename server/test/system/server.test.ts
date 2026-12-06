@@ -4,8 +4,8 @@ import path from "node:path";
 import { chatStream } from "@botsman/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { scriptModelProvider } from "../../src/testing/script-model.ts";
-import { BotsmanClient, HttpError, type StreamClient } from "../e2e/client.ts";
-import { PASSWORD, SCRIPT_MODEL_REF, setUpServer, startTestServer, type TestServer } from "../helpers.ts";
+import { BotsmanClient, HttpError, type StreamClient } from "../test-client.ts";
+import { PASSWORD, SCRIPT_MODEL_REF, setUpServer, startTestServer, type TestServer, waitForApproval } from "../helpers.ts";
 import { SERVER_VERSION } from "../../src/release/server-version.ts";
 
 let server: TestServer;
@@ -252,8 +252,7 @@ describe("approvals", () => {
     const bot = await server.client.createBot({ name: "Denied", defaultModel: SCRIPT_MODEL_REF });
     const { stream, chat } = await openChat(bot.id);
     await server.client.send(bot.id, 'tool read {"path":"/etc/hostname"}');
-    const live = await stream.waitForLive(chat, (state) => state.tools.some((tool) => tool.awaitingApproval !== null));
-    await server.client.answerApproval(live.tools[0]!.awaitingApproval!, "deny");
+    await server.client.answerApproval((await waitForApproval(server.client, bot.id)).id, "deny");
     const result = await stream.waitForMessage(chat, (message) => message.type === "tool_result");
     expect(result).toMatchObject({ isError: true, output: expect.stringContaining("denied") });
     stream.close();
@@ -274,8 +273,7 @@ describe("approvals", () => {
     const bot = await server.client.createBot({ name: "Granted", defaultModel: SCRIPT_MODEL_REF });
     const { stream, chat } = await openChat(bot.id);
     await server.client.send(bot.id, 'tool read {"path":"/etc/hostname"}');
-    const live = await stream.waitForLive(chat, (state) => state.tools.some((tool) => tool.awaitingApproval !== null));
-    await server.client.answerApproval(live.tools[0]!.awaitingApproval!, "allow_chat");
+    await server.client.answerApproval((await waitForApproval(server.client, bot.id)).id, "allow_chat");
     await stream.waitForMessage(chat, (message) => message.type === "tool_result");
     await server.client.send(bot.id, 'tool read {"path":"/etc/os-release"}');
     await stream.waitForMessage(chat, (message) => message.type === "tool_result" && message.output.includes("NAME"));
@@ -307,8 +305,7 @@ describe("memory", () => {
 
     const main = await openChat(mainId);
     await server.client.send(mainId, 'tool memory {"action":"edit_memory","file":"USER_MEMORY.md","content":"Owner lives in Chennai.","reason":"The owner said so"}');
-    const live = await main.stream.waitForLive(main.chat, (state) => state.tools.some((tool) => tool.awaitingApproval !== null));
-    const approval = (await server.client.approvals()).approvals.find((candidate) => candidate.id === live.tools[0]!.awaitingApproval)!;
+    const approval = await waitForApproval(server.client, mainId);
     expect(approval).toMatchObject({ reason: "The owner said so", memoryEdit: { file: "USER_MEMORY.md", content: "Owner lives in Chennai.", previous: "" } });
     await server.client.answerApproval(approval.id, "allow_once");
     const result = await main.stream.waitForMessage(main.chat, (message) => message.type === "tool_result" && message.toolName === "memory");
@@ -340,8 +337,7 @@ describe("memory", () => {
     await server.client.updateBot(bot.id, { permissionMode: "off" });
     const { stream, chat } = await openChat(bot.id);
     await server.client.send(bot.id, 'tool memory {"action":"edit_memory","content":"Likes long answers."}');
-    const live = await stream.waitForLive(chat, (state) => state.tools.some((tool) => tool.awaitingApproval !== null));
-    const approvalId = live.tools[0]!.awaitingApproval!;
+    const approvalId = (await waitForApproval(server.client, bot.id)).id;
     await expectError(server.client.answerApproval(approvalId, "allow_chat"), 400, "bad_request");
     await server.client.answerApproval(approvalId, "deny");
     const result = await stream.waitForMessage(chat, (message) => message.type === "tool_result");
@@ -393,7 +389,7 @@ describe("saving before compaction", () => {
     const provider = scriptModelProvider({ provider: "script-small", contextWindow: 60_000 }).provider;
     const botsman = await startBotsman(testConfig(root.home, root.dataDir, root.root), { backups: false, log: () => {}, extraProviders: [{ provider, methods: ["api_key"] }] });
     const { port } = botsman.http.server.address() as { port: number };
-    const { BotsmanClient } = await import("../e2e/client.ts");
+    const { BotsmanClient } = await import("../test-client.ts");
     small = { botsman, client: new BotsmanClient(`http://127.0.0.1:${port}`), baseUrl: "", root };
   });
 

@@ -136,4 +136,4 @@ pnpm -r typecheck
 pnpm -r test
 ```
 
-Tests use Pi's faux provider through the scripted model in `server/src/testing/script-model.ts`, so they make no model requests and cost nothing. The sandbox tests skip themselves when bubblewrap can't start. `server/test/e2e/` holds a client that uses only the `protocol` package and the patch checks from `client-core`, and runs the M1 scenario over HTTP and the WebSocket.
+Tests use Pi's faux provider through the scripted model in `server/src/testing/script-model.ts`, so they make no model requests and cost nothing. The sandbox tests skip themselves when bubblewrap can't start. `server/test/test-client.ts` is a client that uses only the `protocol` package. `server/test/system/scenario.test.ts` runs the M1 scenario with it over HTTP and the WebSocket. `tests/integration/live-stream-client.ts` extends it to follow live state with the patch checks from `client-core`, and the tests in `tests/integration/server/` use it to check the live state the apps rebuild from the server's patches.

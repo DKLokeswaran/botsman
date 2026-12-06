@@ -3,7 +3,7 @@
 // explains them. Run with `pnpm lint:imports`.
 
 // Workspace folders an import can land in. Imports of npm packages are checked only by the Pi and devDependency rules.
-const WORKSPACE = "^(packages|apps|server)/";
+const WORKSPACE = "^(packages|apps|server|tests)/";
 
 // Allows a package to reach only its own folder and the listed workspace folders.
 function onlyImports(name, comment, from, allowed) {
@@ -26,16 +26,31 @@ module.exports = {
       to: { path: "(^|/)node_modules/(@types/)?react/|^packages/client-core/src/react/" },
     },
     onlyImports("server-code-imports-only-protocol", "The server's code imports only protocol.", "^server/(?!test/)", ["packages/protocol"]),
-    onlyImports("server-tests-import-protocol-and-client-core", "The server's tests import only protocol and client-core, whose code applies and checks what the server sends.", "^server/test/", [
+    onlyImports("server-tests-import-only-protocol", "The server's tests import only protocol.", "^server/test/", ["packages/protocol"]),
+    {
+      name: "only-integration-tests-import-server",
+      comment: "Nothing outside server/ imports it, except the integration tests, which check the server and client-core together.",
+      severity: "error",
+      from: { pathNot: "^(server|tests/integration)/" },
+      to: { path: "^server/" },
+    },
+    onlyImports("integration-tests-import-protocol-and-client-core", "The integration tests import only the server, protocol, and client-core, never the screens or the apps.", "^tests/integration/", [
       "packages/protocol",
       "packages/client-core",
     ]),
     {
-      name: "only-client-core-tests-import-server",
-      comment: "Nothing outside server/ imports it, except client-core's tests, which run the client against a real server.",
+      name: "nothing-imports-integration-tests",
+      comment: "The integration tests ship nothing, so nothing outside them imports them.",
       severity: "error",
-      from: { pathNot: "^(server|packages/client-core/test)/" },
-      to: { path: "^server/" },
+      from: { pathNot: "^tests/integration/" },
+      to: { path: "^tests/integration/" },
+    },
+    {
+      name: "no-package-cycle",
+      comment: "No import leads out of a package and back into it, so no two packages depend on each other.",
+      severity: "error",
+      from: { path: "^(packages/[^/]+|apps/[^/]+|server|tests/[^/]+)/" },
+      to: { circular: true, via: { pathNot: "^$1/" } },
     },
     onlyImports("pc-ui-imports-client-core-and-tokens", "pc-ui imports only client-core and tokens, and takes protocol types from client-core.", "^packages/pc-ui/", [
       "packages/pc-ui",
@@ -87,7 +102,7 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: "node_modules" },
-    exclude: { path: "^(apps/[^/]+|packages/[^/]+|server)/(node_modules|dist|\\.expo)/|^apps/android/android/|^apps/windows/src-tauri/target/" },
+    exclude: { path: "^(apps/[^/]+|packages/[^/]+|server|tests/[^/]+)/(node_modules|dist|\\.expo)/|^apps/android/android/|^apps/windows/src-tauri/target/" },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: "tsconfig.base.json" },
     enhancedResolveOptions: {

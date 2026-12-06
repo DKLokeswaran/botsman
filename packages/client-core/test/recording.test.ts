@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyChatEvent, applyChatSnapshot, type ChatItem, chatItems, type RunStep, type ChatState, emptyChat, type StreamMessage } from "../src/index.ts";
 
-// A chat stream recorded from the real server by record-chat.test.ts: a reply, a tool call that asked for approval,
+// A chat stream recorded from the real server by tests/integration/client/record-chat.test.ts: a reply, a tool call that asked for approval,
 // a failed reply and its retry, and a clear. Both chat screens draw only what chatItems returns, so this pins what
 // they show for the same events.
 const recording = JSON.parse(readFileSync(new URL("./fixtures/chat-recording.json", import.meta.url), "utf8")) as StreamMessage[];

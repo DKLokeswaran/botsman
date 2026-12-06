@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { alertText, BackgroundAlerts, BotsmanClient, type LocalCache, type SocketLike, type BackgroundAlertsService, type ChatState, modelProblem, newNoteName, noteNameProblem, offeredSendModes, suggestedModel } from "../src/index.ts";
+import { alertText, BackgroundAlerts, BotsmanClient, type LocalCache, type SocketLike, type BackgroundAlertsService, type ChatState, modelProblem, newNoteName, noteNameProblem, offeredSendModes, suggestedModel } from "@botsman/client-core";
 import { type Alert, PROTOCOL_VERSION, protocolFit, type Tokens } from "@botsman/protocol";
 import { scriptSwitches } from "@botsman/server/src/testing/script-model.ts";
-import { memoryTokenStore, PASSWORD, proxiedFetch, type Rig, startRig, until } from "./real-server.ts";
+import { memoryTokenStore, PASSWORD, proxiedFetch, type Rig, startRig, until } from "../real-server.ts";
 
 let rig: Rig;
 let mainId: string;

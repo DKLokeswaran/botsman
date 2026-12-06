@@ -1,7 +1,7 @@
 import { startTestServer, type TestServer } from "@botsman/server/test/helpers.ts";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { APP_NAME, AppController, type AppEnvironment, PREVIEW_APP_NAME, type SocketLike } from "../src/index.ts";
-import { PASSWORD, memoryTokenStore, proxiedFetch, until } from "./real-server.ts";
+import { APP_NAME, AppController, type AppEnvironment, PREVIEW_APP_NAME, type SocketLike } from "@botsman/client-core";
+import { PASSWORD, memoryTokenStore, proxiedFetch, until } from "../real-server.ts";
 
 let server: TestServer;
 const saved = { address: undefined as string | undefined };

@@ -1,7 +1,7 @@
-import { chatStream, type ChatMessage } from "@botsman/protocol";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { setUpServer, startTestServer, type TestServer } from "../helpers.ts";
-import type { StreamClient } from "./client.ts";
+import { chatStream, type ChatMessage, type LivePatch } from "@botsman/protocol";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { setUpServer, startTestServer, type TestServer, waitForApproval } from "../helpers.ts";
+import type { StreamClient } from "../test-client.ts";
 
 // The M1 "done when" scenario, end to end over HTTP and the WebSocket, against the scripted model.
 describe("M1 scenario", () => {
@@ -24,6 +24,16 @@ describe("M1 scenario", () => {
     await server?.botsman.stop();
     server?.root.cleanup();
   });
+
+  // Waits for a live patch on the chat, sent after the first `from` messages, that matches `match`.
+  async function waitForPatch(from: number, match: (patch: LivePatch) => boolean): Promise<LivePatch> {
+    return vi.waitFor(() => {
+      for (const message of stream.received.slice(from)) {
+        if (message.type === "event" && message.stream === chat && message.event.type === "live_patch" && match(message.event.patch)) return message.event.patch;
+      }
+      throw new Error("no matching live patch");
+    }, { timeout: 15_000, interval: 20 });
+  }
 
   it("streams a reply", async () => {
     const sent = await server.client.send(botId, "hello there");
@@ -50,42 +60,19 @@ describe("M1 scenario", () => {
     expect(Math.max(...appends)).toBeLessThanOrEqual(1024);
   });
 
-  it("catches up in the middle of a reply with patches only, ending on the server's own state", async () => {
-    await server.client.send(botId, "slow 3000");
-    await stream.waitForLive(chat, (live) => live.streamingText.length > 0);
-    const position = stream.positions.get(chat)!;
-    const live = stream.live.get(chat)!;
-    stream.close();
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const again = await server.client.stream();
-    again.positions.set(chat, position);
-    again.live.set(chat, live);
-    again.subscribe(chat, true);
-    const catchup = await again.waitFor((message) => message.type === "catchup" && message.stream === chat);
-    expect(catchup.type === "catchup" && catchup.events.length > 0 && catchup.events.every((item) => item.event.type === "live_patch")).toBe(true);
-    const caughtUp = again.live.get(chat)!.streamingText;
-    const fresh = await server.client.stream();
-    fresh.subscribe(chat);
-    await fresh.waitFor((message) => message.type === "snapshot" && message.stream === chat);
-    await again.waitForLive(chat, (state) => state.streamingText.length > caughtUp.length);
-    await server.client.stop(botId);
-    const ended = await again.waitForLive(chat, (state) => !state.running);
-    expect(ended).toEqual(await fresh.waitForLive(chat, (state) => !state.running));
-    fresh.close();
-    stream = again;
-  });
-
   it("stops a reply", async () => {
+    const from = stream.received.length;
     await server.client.send(botId, "slow 3000");
-    await stream.waitForLive(chat, (live) => live.streamingText.length > 0);
+    await waitForPatch(from, (patch) => (patch.streamingText?.append.length ?? 0) > 0);
     await server.client.stop(botId);
-    const live = await stream.waitForLive(chat, (state) => !state.running);
-    expect(live.running).toBe(false);
+    const stopped = await waitForPatch(from, (patch) => patch.running === false);
+    expect(stopped.running).toBe(false);
   });
 
   it("queues and steers while a reply runs", async () => {
+    const from = stream.received.length;
     await server.client.send(botId, "slow 400");
-    await stream.waitForLive(chat, (live) => live.running);
+    await waitForPatch(from, (patch) => patch.running === true);
     const queued = await server.client.send(botId, "after the reply", "queue");
     expect(queued.placed).toBe("queued");
     const steered = await server.client.send(botId, "steer note", "steer");
@@ -104,8 +91,6 @@ describe("M1 scenario", () => {
     await new Promise((resolve) => setTimeout(resolve, 500));
     const again = await server.client.stream();
     again.positions.set(chat, position);
-    // Patches after the position apply on top of the live state as of that position.
-    again.live.set(chat, stream.live.get(chat)!);
     again.subscribe(chat, true);
     const catchup = await again.waitFor((message) => message.type === "catchup" && message.stream === chat);
     const caught = catchup.type === "catchup" ? catchup.events.map((item) => item.event) : [];
@@ -117,11 +102,9 @@ describe("M1 scenario", () => {
 
   it("asks before a tool leaves the bot's folder, and runs it once allowed", async () => {
     await server.client.send(botId, 'tool read {"path":"/etc/hostname"}');
-    const live = await stream.waitForLive(chat, (state) => state.tools.some((tool) => tool.awaitingApproval !== null));
-    const approvalId = live.tools.find((tool) => tool.awaitingApproval)!.awaitingApproval!;
-    const { approvals } = await server.client.approvals();
-    expect(approvals.find((approval) => approval.id === approvalId)).toMatchObject({ toolName: "read", status: "pending" });
-    await server.client.answerApproval(approvalId, "allow_once");
+    const approval = await waitForApproval(server.client, botId);
+    expect(approval).toMatchObject({ toolName: "read", status: "pending" });
+    await server.client.answerApproval(approval.id, "allow_once");
     const result = await stream.waitForMessage(chat, (message) => message.type === "tool_result" && message.toolName === "read");
     expect(result).toMatchObject({ isError: false });
   });
@@ -134,8 +117,7 @@ describe("M1 scenario", () => {
 
   it("edits a memory file once the owner allows it", async () => {
     await server.client.send(botId, 'tool memory {"action":"edit_memory","content":"The owner likes tea.","reason":"Owner said so"}');
-    const live = await stream.waitForLive(chat, (state) => state.tools.some((tool) => tool.awaitingApproval !== null));
-    await server.client.answerApproval(live.tools[0]!.awaitingApproval!, "allow_once");
+    await server.client.answerApproval((await waitForApproval(server.client, botId)).id, "allow_once");
     const result = await stream.waitForMessage(chat, (message) => message.type === "tool_result" && message.toolName === "memory");
     expect(result).toMatchObject({ isError: false, output: expect.stringContaining("approved") });
     const memory = await server.client.memory(botId);

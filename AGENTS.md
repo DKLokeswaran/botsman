@@ -17,5 +17,6 @@ Make every change, whether a new feature, a bug fix, or anything else, with care
 - Export only what another package uses.
 - A UI change is finished only when it is on both apps.
 - Only one internal server module may import Pi Durable. Pin Pi to an exact version.
+- Put a test in the package whose behaviour it checks. A test goes in `tests/integration` only when it checks how packages work together, such as `client-core` handling real server output. Using another package for setup or to look something up does not make a test an integration test.
 - Run `pnpm lint` before finishing a change. It checks the import rules between packages and the code rules for screens.
 - Record every decision or applied default in the affected docs, in the same change.
