@@ -2,11 +2,10 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
-import { expect } from "vitest";
 import type { Config } from "../src/config.ts";
 import { type Botsman, startBotsman } from "../src/server.ts";
 import { SCRIPT_MODEL, SCRIPT_PROVIDER } from "../src/testing/script-model.ts";
-import { BotsmanClient, HttpError } from "./test-client.ts";
+import { BotsmanClient } from "./test-client.ts";
 
 export const PASSWORD = "correct horse battery staple";
 export const SCRIPT_MODEL_REF = { provider: SCRIPT_PROVIDER, modelId: SCRIPT_MODEL };
@@ -53,12 +52,4 @@ export async function setUpServer(server: TestServer): Promise<string> {
   await server.client.saveKey(SCRIPT_PROVIDER, "test-key");
   const { bots } = await server.client.bots();
   return bots[0]!.id;
-}
-
-// Checks that a request fails with this status and error code.
-export async function expectError(promise: Promise<unknown>, status: number, code: string): Promise<void> {
-  const error = await promise.then(() => undefined, (caught: unknown) => caught);
-  expect(error).toBeInstanceOf(HttpError);
-  expect((error as HttpError).status).toBe(status);
-  expect((error as HttpError).body?.error).toBe(code);
 }

@@ -4,8 +4,8 @@ import path from "node:path";
 import { type Approval, chatStream } from "@botsman/protocol";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { scriptModelProvider } from "../../src/testing/script-model.ts";
-import { BotsmanClient, type StreamClient } from "../test-client.ts";
-import { expectError, PASSWORD, SCRIPT_MODEL_REF, setUpServer, startTestServer, type TestServer } from "../helpers.ts";
+import { BotsmanClient, HttpError, type StreamClient } from "../test-client.ts";
+import { PASSWORD, SCRIPT_MODEL_REF, setUpServer, startTestServer, type TestServer } from "../helpers.ts";
 import { SERVER_VERSION } from "../../src/release/server-version.ts";
 
 let server: TestServer;
@@ -27,6 +27,13 @@ async function openChat(botId: string): Promise<{ stream: StreamClient; chat: st
   stream.subscribe(chat);
   await stream.waitFor((message) => message.type === "snapshot" && message.stream === chat);
   return { stream, chat };
+}
+
+async function expectError(promise: Promise<unknown>, status: number, code: string): Promise<void> {
+  const error = await promise.then(() => undefined, (caught: unknown) => caught);
+  expect(error).toBeInstanceOf(HttpError);
+  expect((error as HttpError).status).toBe(status);
+  expect((error as HttpError).body?.error).toBe(code);
 }
 
 // Waits for the bot's pending approval and returns it.
