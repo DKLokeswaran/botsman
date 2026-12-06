@@ -25,7 +25,7 @@ pnpm -r test
 
 A test lives in the package whose behaviour it checks. A test belongs in `tests/integration` only when it checks how packages work together, such as `client-core` handling real server output. Using another package for setup or to look something up does not make a test an integration test.
 
-A unit test that needs another package's output reads it from a file in its `test/fixtures/` folder. `chat-recording.json` comes from `tests/integration/client/record-chat.test.ts`, run with `RECORD_CHAT=1`. `live-patches.json` in `client-core` holds patches made once with the server's diff, and is made again only if the patch format changes.
+`chat-recording.json` comes from `tests/integration/client/record-chat.test.ts`, run with `RECORD_CHAT=1`. `live-patches.json` in `client-core` holds patches made once with the server's diff, and is made again only if the patch format changes.
 
 A pull request runs these in GitHub Actions on every push. When it changes an app, it also builds that app once it's ready for review, and a draft builds only when a maintainer adds the `build-apps` label. A pull request merges only when these checks and the app builds pass. A pull request from a fork never builds the apps. A fork builds them in the fork as below.
 
