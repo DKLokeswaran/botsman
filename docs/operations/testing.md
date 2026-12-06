@@ -19,7 +19,7 @@ pnpm -r test
 | --- | --- |
 | `test/` in each package and `server/test/unit/` | One package alone. A unit test imports only its own package and `protocol`. |
 | `server/test/system/` | The whole server, with the scripted model: over HTTP and the WebSocket with the test client in `server/test/test-client.ts`, as its own process, and with the real sandbox and backups. |
-| `tests/integration/server/` | A catch-up in the middle of a reply, rebuilt with `client-core`'s patch checks, against the live state a fresh snapshot gives. |
+| `tests/integration/server/` | The server's live patches through a reply, a stop, a queue and a steer, tool and memory approvals, and catch-ups, applied with `client-core`'s patch checks and compared with the live state a fresh snapshot gives. |
 | `tests/integration/client/` | `client-core` against a real server, as an app runs it. |
 | `tests/integration/patches/` | The server's live patches applied with the apps' own `applyLivePatch`. |
 
