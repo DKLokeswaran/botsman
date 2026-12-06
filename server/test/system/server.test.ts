@@ -1,11 +1,11 @@
 import { ALERTS_STREAM } from "../../src/services.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { type Approval, chatStream } from "@botsman/protocol";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { chatStream } from "@botsman/protocol";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { scriptModelProvider } from "../../src/testing/script-model.ts";
 import { BotsmanClient, HttpError, type StreamClient } from "../test-client.ts";
-import { PASSWORD, SCRIPT_MODEL_REF, setUpServer, startTestServer, type TestServer } from "../helpers.ts";
+import { PASSWORD, SCRIPT_MODEL_REF, setUpServer, startTestServer, type TestServer, waitForApproval } from "../helpers.ts";
 import { SERVER_VERSION } from "../../src/release/server-version.ts";
 
 let server: TestServer;
@@ -34,15 +34,6 @@ async function expectError(promise: Promise<unknown>, status: number, code: stri
   expect(error).toBeInstanceOf(HttpError);
   expect((error as HttpError).status).toBe(status);
   expect((error as HttpError).body?.error).toBe(code);
-}
-
-// Waits for the bot's pending approval and returns it.
-async function waitForApproval(botId: string): Promise<Approval> {
-  return vi.waitFor(async () => {
-    const approval = (await server.client.approvals()).approvals.find((candidate) => candidate.botId === botId);
-    if (!approval) throw new Error(`no pending approval for ${botId}`);
-    return approval;
-  }, { timeout: 15_000, interval: 20 });
 }
 
 describe("auth and exposure", () => {
@@ -261,7 +252,7 @@ describe("approvals", () => {
     const bot = await server.client.createBot({ name: "Denied", defaultModel: SCRIPT_MODEL_REF });
     const { stream, chat } = await openChat(bot.id);
     await server.client.send(bot.id, 'tool read {"path":"/etc/hostname"}');
-    await server.client.answerApproval((await waitForApproval(bot.id)).id, "deny");
+    await server.client.answerApproval((await waitForApproval(server.client, bot.id)).id, "deny");
     const result = await stream.waitForMessage(chat, (message) => message.type === "tool_result");
     expect(result).toMatchObject({ isError: true, output: expect.stringContaining("denied") });
     stream.close();
@@ -282,7 +273,7 @@ describe("approvals", () => {
     const bot = await server.client.createBot({ name: "Granted", defaultModel: SCRIPT_MODEL_REF });
     const { stream, chat } = await openChat(bot.id);
     await server.client.send(bot.id, 'tool read {"path":"/etc/hostname"}');
-    await server.client.answerApproval((await waitForApproval(bot.id)).id, "allow_chat");
+    await server.client.answerApproval((await waitForApproval(server.client, bot.id)).id, "allow_chat");
     await stream.waitForMessage(chat, (message) => message.type === "tool_result");
     await server.client.send(bot.id, 'tool read {"path":"/etc/os-release"}');
     await stream.waitForMessage(chat, (message) => message.type === "tool_result" && message.output.includes("NAME"));
@@ -314,7 +305,7 @@ describe("memory", () => {
 
     const main = await openChat(mainId);
     await server.client.send(mainId, 'tool memory {"action":"edit_memory","file":"USER_MEMORY.md","content":"Owner lives in Chennai.","reason":"The owner said so"}');
-    const approval = await waitForApproval(mainId);
+    const approval = await waitForApproval(server.client, mainId);
     expect(approval).toMatchObject({ reason: "The owner said so", memoryEdit: { file: "USER_MEMORY.md", content: "Owner lives in Chennai.", previous: "" } });
     await server.client.answerApproval(approval.id, "allow_once");
     const result = await main.stream.waitForMessage(main.chat, (message) => message.type === "tool_result" && message.toolName === "memory");
@@ -346,7 +337,7 @@ describe("memory", () => {
     await server.client.updateBot(bot.id, { permissionMode: "off" });
     const { stream, chat } = await openChat(bot.id);
     await server.client.send(bot.id, 'tool memory {"action":"edit_memory","content":"Likes long answers."}');
-    const approvalId = (await waitForApproval(bot.id)).id;
+    const approvalId = (await waitForApproval(server.client, bot.id)).id;
     await expectError(server.client.answerApproval(approvalId, "allow_chat"), 400, "bad_request");
     await server.client.answerApproval(approvalId, "deny");
     const result = await stream.waitForMessage(chat, (message) => message.type === "tool_result");
