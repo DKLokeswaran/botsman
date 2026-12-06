@@ -1,8 +1,8 @@
 import { ALERTS_STREAM } from "../../src/services.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { chatStream } from "@botsman/protocol";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { type Approval, chatStream } from "@botsman/protocol";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { scriptModelProvider } from "../../src/testing/script-model.ts";
 import { BotsmanClient, type StreamClient } from "../test-client.ts";
 import { expectError, PASSWORD, SCRIPT_MODEL_REF, setUpServer, startTestServer, type TestServer } from "../helpers.ts";
@@ -27,6 +27,15 @@ async function openChat(botId: string): Promise<{ stream: StreamClient; chat: st
   stream.subscribe(chat);
   await stream.waitFor((message) => message.type === "snapshot" && message.stream === chat);
   return { stream, chat };
+}
+
+// Waits for the bot's pending approval and returns it.
+async function waitForApproval(botId: string): Promise<Approval> {
+  return vi.waitFor(async () => {
+    const approval = (await server.client.approvals()).approvals.find((candidate) => candidate.botId === botId);
+    if (!approval) throw new Error(`no pending approval for ${botId}`);
+    return approval;
+  }, { timeout: 15_000, interval: 20 });
 }
 
 describe("auth and exposure", () => {
@@ -241,6 +250,16 @@ describe("bots", () => {
 });
 
 describe("approvals", () => {
+  it("refuses when the owner denies, and tells the bot", async () => {
+    const bot = await server.client.createBot({ name: "Denied", defaultModel: SCRIPT_MODEL_REF });
+    const { stream, chat } = await openChat(bot.id);
+    await server.client.send(bot.id, 'tool read {"path":"/etc/hostname"}');
+    await server.client.answerApproval((await waitForApproval(bot.id)).id, "deny");
+    const result = await stream.waitForMessage(chat, (message) => message.type === "tool_result");
+    expect(result).toMatchObject({ isError: true, output: expect.stringContaining("denied") });
+    stream.close();
+  });
+
   it("refuses an unanswered approval once the wait runs out", async () => {
     const bot = await server.client.createBot({ name: "Waiter", defaultModel: SCRIPT_MODEL_REF });
     server.botsman.services.db.prepare("UPDATE bots SET approval_wait_ms = 300 WHERE id = ?").run(bot.id);
@@ -249,6 +268,18 @@ describe("approvals", () => {
     const result = await stream.waitForMessage(chat, (message) => message.type === "tool_result");
     expect(result).toMatchObject({ isError: true, output: expect.stringContaining("did not answer") });
     expect((await server.client.approvals("expired")).approvals.some((approval) => approval.botId === bot.id)).toBe(true);
+    stream.close();
+  });
+
+  it("allow for this chat covers later calls of that tool", async () => {
+    const bot = await server.client.createBot({ name: "Granted", defaultModel: SCRIPT_MODEL_REF });
+    const { stream, chat } = await openChat(bot.id);
+    await server.client.send(bot.id, 'tool read {"path":"/etc/hostname"}');
+    await server.client.answerApproval((await waitForApproval(bot.id)).id, "allow_chat");
+    await stream.waitForMessage(chat, (message) => message.type === "tool_result");
+    await server.client.send(bot.id, 'tool read {"path":"/etc/os-release"}');
+    await stream.waitForMessage(chat, (message) => message.type === "tool_result" && message.output.includes("NAME"));
+    expect((await server.client.approvals()).approvals.filter((approval) => approval.botId === bot.id)).toHaveLength(0);
     stream.close();
   });
 
@@ -265,6 +296,25 @@ describe("approvals", () => {
 });
 
 describe("memory", () => {
+  it("lets only the main bot edit USER_MEMORY.md, and no bot a PROFILE file, without asking the owner first", async () => {
+    const bot = await server.client.createBot({ name: "Plain", defaultModel: SCRIPT_MODEL_REF });
+    const { stream, chat } = await openChat(bot.id);
+    await server.client.send(bot.id, 'tool memory {"action":"edit_memory","file":"USER_MEMORY.md","content":"x"}');
+    const refused = await stream.waitForMessage(chat, (message) => message.type === "tool_result");
+    expect(refused).toMatchObject({ isError: true, output: expect.stringContaining("Only the main bot") });
+    expect((await server.client.approvals()).approvals.filter((approval) => approval.botId === bot.id)).toHaveLength(0);
+    stream.close();
+
+    const main = await openChat(mainId);
+    await server.client.send(mainId, 'tool memory {"action":"edit_memory","file":"USER_MEMORY.md","content":"Owner lives in Chennai.","reason":"The owner said so"}');
+    const approval = await waitForApproval(mainId);
+    expect(approval).toMatchObject({ reason: "The owner said so", memoryEdit: { file: "USER_MEMORY.md", content: "Owner lives in Chennai.", previous: "" } });
+    await server.client.answerApproval(approval.id, "allow_once");
+    const result = await main.stream.waitForMessage(main.chat, (message) => message.type === "tool_result" && message.toolName === "memory");
+    expect(result).toMatchObject({ isError: false, output: expect.stringContaining("USER_MEMORY.md now holds") });
+    main.stream.close();
+  });
+
   it("refuses an edit with no content before asking the owner", async () => {
     const bot = await server.client.createBot({ name: "No content", defaultModel: SCRIPT_MODEL_REF });
     const { stream, chat } = await openChat(bot.id);
@@ -281,6 +331,20 @@ describe("memory", () => {
     await server.client.send(mainId, `tool memory {"action":"edit_memory","content":"${content}"}`);
     const result = await stream.waitForMessage(chat, (message) => message.type === "tool_result" && message.isError);
     expect(result).toMatchObject({ output: expect.stringContaining("limited to 4000 characters") });
+    stream.close();
+  });
+
+  it("asks even in off mode, never allows a memory edit for the whole chat, and leaves the file unchanged when denied", async () => {
+    const bot = await server.client.createBot({ name: "Denied edit", defaultModel: SCRIPT_MODEL_REF });
+    await server.client.updateBot(bot.id, { permissionMode: "off" });
+    const { stream, chat } = await openChat(bot.id);
+    await server.client.send(bot.id, 'tool memory {"action":"edit_memory","content":"Likes long answers."}');
+    const approvalId = (await waitForApproval(bot.id)).id;
+    await expectError(server.client.answerApproval(approvalId, "allow_chat"), 400, "bad_request");
+    await server.client.answerApproval(approvalId, "deny");
+    const result = await stream.waitForMessage(chat, (message) => message.type === "tool_result");
+    expect(result).toMatchObject({ isError: true, output: expect.stringContaining("denied") });
+    expect((await server.client.memory(bot.id)).files.find((file) => file.name === "BOT_MEMORY.md")!.content).toBe("");
     stream.close();
   });
 
