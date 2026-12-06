@@ -94,7 +94,7 @@ The dashed arrows are test code only. `tests/integration` ships nothing, and no 
 
 The re-exports behind rules 6 and 8 carry types only, through `export type *`, so the protocol's and `client-core`'s functions stay out of the screens and shells.
 
-A test that needs code from two packages is an integration test, and lives in `tests/integration`. A unit test uses only its own package, and takes anything it needs from another package as data, such as a recorded stream or a list of patches, never by importing it.
+A test that checks how packages work together, such as `client-core` handling real server output, is an integration test, and lives in `tests/integration`. A unit test uses only its own package, and takes anything it needs from another package as data, such as a recorded stream or a list of patches, never by importing it.
 
 ## Code rules
 

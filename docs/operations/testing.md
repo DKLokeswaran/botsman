@@ -23,7 +23,7 @@ pnpm -r test
 | `tests/integration/client/` | `client-core` against a real server, as an app runs it. |
 | `tests/integration/patches/` | The server's live patches applied with the apps' own `applyLivePatch`. |
 
-A test belongs in `tests/integration` only when it uses code from more than one package. A test that uses only one package lives in that package.
+A test lives in the package whose behaviour it checks. A test belongs in `tests/integration` only when it checks how packages work together, such as `client-core` handling real server output. Using another package for setup or to look something up does not make a test an integration test.
 
 A unit test that needs another package's output reads it from a file in its `test/fixtures/` folder. `chat-recording.json` comes from `tests/integration/client/record-chat.test.ts`, run with `RECORD_CHAT=1`. `live-patches.json` in `client-core` holds patches made once with the server's diff, and is made again only if the patch format changes.
 
