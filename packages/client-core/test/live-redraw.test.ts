@@ -6,7 +6,7 @@ import { ChatController, emptyChat, fadesIn, LIVE_REDRAW_MS, liveRedrawDelay, ty
 const STREAM = "chat:b1";
 const live = (streamingText: string): LiveState => ({ ...emptyChat.live, running: true, streamingText });
 // Patches the server sent for each chain of live states, each from the state before it, starting idle. They were made
-// once with the server's diff. A change to the patch format fails these tests, and the file is made again.
+// once with the server's diff.
 type PatchStep = { state: LiveState; patch: LivePatch };
 type PatchChain = "burst" | "clearAndSlide" | "almost" | "reconnect";
 const chains = JSON.parse(readFileSync(new URL("./fixtures/live-patches.json", import.meta.url), "utf8")) as Record<PatchChain, PatchStep[]>;
