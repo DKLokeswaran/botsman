@@ -48,9 +48,10 @@ function MainPane({ app, route, loading, botId, notifications, autostart, theme 
   return <BotPage route={route} botId={botId} />;
 }
 
-// The routine pages that don't belong to one bot's pages: all routines, the form, and a routine's history.
+// The routine pages: all routines or one bot's, the form, and a routine's history.
 function routineScreen(route: Route) {
   if (route.name === "all-routines") return <RoutinesScreen />;
+  if (route.name === "routines") return <RoutinesScreen key={route.botId} botId={route.botId} />;
   if (route.name === "new-routine") return <NewRoutineScreen key={route.botId} botId={route.botId} />;
   if (route.name === "edit-routine") return <EditRoutineScreen key={route.routineId} routineId={route.routineId} />;
   if (route.name === "routine-runs") return <RoutineRunsScreen key={route.routineId} routineId={route.routineId} />;
@@ -64,8 +65,9 @@ function BotPage({ route, botId }: { route: Route; botId: string }) {
   if (route.name === "memory") return <MemoryScreen key={botId} botId={botId} />;
   if (route.name === "notes") return <NotesScreen key={botId} botId={botId} />;
   if (route.name === "note") return <NoteScreen key={`${botId}/${route.note}`} botId={botId} name={route.note} />;
-  if (route.name === "routines") return <RoutinesScreen key={botId} botId={botId} />;
-  return <ChatScreen key={botId} botId={botId} messageId={route.name === "chat" ? route.messageId : undefined} />;
+  // Opening the chat at a message, or leaving it, draws the chat afresh, so it scrolls to that message or the newest one.
+  const messageId = route.name === "chat" ? route.messageId : undefined;
+  return <ChatScreen key={`${botId}/${messageId ?? ""}`} botId={botId} messageId={messageId} />;
 }
 
 function Sidebar({ openBotId }: { openBotId: string | undefined }) {
