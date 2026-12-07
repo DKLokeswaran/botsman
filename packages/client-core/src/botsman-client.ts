@@ -25,6 +25,12 @@ import {
   type Provider,
   type ProviderList,
   type ProviderLogin,
+  type Routine,
+  type RoutineCreate,
+  type RoutineList,
+  type RoutineRun,
+  type RoutineRunList,
+  type RoutineUpdate,
   SERVER_STREAM,
   type ServerEvent,
   type ServerSnapshot,
@@ -198,6 +204,42 @@ export class BotsmanClient {
   // Spending over the last `days` days, by day and by bot, with days on this device's clock.
   usage(days: number): Promise<UsageReport> {
     return this.session.request("GET", `/api/usage?days=${days}&tzOffset=${new Date().getTimezoneOffset()}`);
+  }
+
+  async routines(botId?: string): Promise<Routine[]> {
+    const query = botId === undefined ? "" : `?botId=${encodeURIComponent(botId)}`;
+    return (await this.session.request<RoutineList>("GET", `/api/routines${query}`)).routines;
+  }
+
+  createRoutine(routine: RoutineCreate): Promise<Routine> {
+    return this.session.request("POST", "/api/routines", routine);
+  }
+
+  updateRoutine(routineId: string, change: RoutineUpdate): Promise<Routine> {
+    return this.session.request("PATCH", `/api/routines/${routineId}`, change);
+  }
+
+  pauseRoutine(routineId: string): Promise<Routine> {
+    return this.session.request("POST", `/api/routines/${routineId}/pause`);
+  }
+
+  resumeRoutine(routineId: string): Promise<Routine> {
+    return this.session.request("POST", `/api/routines/${routineId}/resume`);
+  }
+
+  // Starts a run straight away, whatever the routine's status. The server refuses while a run is going.
+  runRoutine(routineId: string): Promise<RoutineRun> {
+    return this.session.request("POST", `/api/routines/${routineId}/run`);
+  }
+
+  // Deletes a routine and its history, and stops a run in progress.
+  deleteRoutine(routineId: string): Promise<Ok> {
+    return this.session.request("DELETE", `/api/routines/${routineId}`);
+  }
+
+  // A routine's runs, newest first.
+  async routineRuns(routineId: string): Promise<RoutineRun[]> {
+    return (await this.session.request<RoutineRunList>("GET", `/api/routines/${routineId}/runs`)).runs;
   }
 
   // Follows the alerts stream while the app is open, for apps that notify from the page itself.

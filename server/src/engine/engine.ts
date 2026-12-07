@@ -2,7 +2,7 @@ import type { Bot } from "@botsman/protocol";
 import { notFound } from "../errors.ts";
 import type { ViewEntry } from "../events/chat-view.ts";
 import { BotSession } from "./bot-session.ts";
-import type { ChatView, EngineServices, SendMode, SendResult } from "./types.ts";
+import type { ChatView, EngineServices, RoutineRunRequest, RoutineRunResult, SendMode, SendResult } from "./types.ts";
 
 // The only module that imports Pi Durable. Opens one Harness per bot and runs its chat.
 export class Engine {
@@ -56,6 +56,38 @@ export class Engine {
     const view = (await this.open(bot)).currentView();
     if (view === undefined) throw notFound("Chat");
     return view;
+  }
+
+  // Sets a timer that fires the routine at `at`. Returns the timer's id.
+  async scheduleNextRun(bot: Bot, routineId: string, at: number): Promise<string> {
+    return (await this.open(bot)).routines.scheduleNextRun(routineId, at);
+  }
+
+  async cancelSchedule(bot: Bot, timerId: string): Promise<void> {
+    await (await this.open(bot)).routines.cancelSchedule(timerId);
+  }
+
+  async timerAlive(bot: Bot, timerId: string): Promise<boolean> {
+    return (await this.open(bot)).routines.timerAlive(timerId);
+  }
+
+  // A new conversation for one routine run. Returns its id, which `runRoutine` takes.
+  async createRunConversation(bot: Bot, request: RoutineRunRequest): Promise<string> {
+    return (await this.open(bot)).routines.createRunConversation(bot, request);
+  }
+
+  // Runs a routine's prompt in its run conversation and waits for the run to end.
+  async runRoutine(bot: Bot, conversationId: string, request: RoutineRunRequest): Promise<RoutineRunResult> {
+    return (await this.open(bot)).routines.run(conversationId, request);
+  }
+
+  async stopRoutineRun(bot: Bot, conversationId: string): Promise<void> {
+    await (await this.open(bot)).routines.stop(conversationId);
+  }
+
+  // Posts a run's result into the bot's chat without starting a reply. Returns the message's id.
+  async postRoutineResult(bot: Bot, run: { runId: string; routineId: string; name: string; text: string }): Promise<string> {
+    return (await this.open(bot)).routines.postResult(run.runId, run.routineId, run.name, run.text);
   }
 
   async close(botId: string): Promise<void> {

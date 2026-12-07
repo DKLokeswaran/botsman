@@ -10,7 +10,7 @@ import { Button } from "./ui/button.tsx";
 // Where the owner writes. Enter sends in the first offered mode, and Shift+Enter starts a new line. A message starting
 // with / offers commands. Below the text: the attach and image buttons, the model chip that opens the model picker, and Send, or Queue, Steer, and Stop while the bot works.
 export function Composer({ chat, bot, settings, sendModes, busy }: { chat: ChatController; bot: Bot; settings: ChatSettings; sendModes: SendMode[]; busy: boolean }) {
-  const { text, setText, label, placeholder, matches, empty, send, command, stop } = useComposer(chat, bot.name, busy, (screen, botId) => (window.location.hash = screenHref(screen, botId)));
+  const { text, setText, label, placeholder, matches, empty, send, command, stop, replyChip, cancelReply } = useComposer(chat, bot.name, busy, (screen, botId) => (window.location.hash = screenHref(screen, botId)));
   const [picking, setPicking] = useState(false);
   const { models } = useModels();
   const grow = useAutoGrow(text);
@@ -26,6 +26,7 @@ export function Composer({ chat, bot, settings, sendModes, busy }: { chat: ChatC
       {picking ? <ModelPicker chat={{ controller: chat, settings }} bot={bot} onClose={() => setPicking(false)} className="absolute right-0 bottom-full z-10 mb-2 w-80" /> : null}
       {matches === undefined ? null : <SlashMenu matches={matches} onPick={(picked) => void command.run(picked)} />}
       {command.error === undefined ? null : <p className="text-sm text-destructive">{command.error}</p>}
+      <ReplyChip text={replyChip} onCancel={cancelReply} />
       <textarea
         value={text}
         onChange={(event) => setText(event.target.value)}
@@ -50,6 +51,19 @@ export function Composer({ chat, bot, settings, sendModes, busy }: { chat: ChatC
 }
 
 type Composing = ReturnType<typeof useComposer>;
+
+// The routine result the next message replies to, with a way to stop replying.
+function ReplyChip({ text, onCancel }: { text: string | undefined; onCancel: () => void }) {
+  if (text === undefined) return null;
+  return (
+    <div className="flex items-center gap-2 self-start rounded-md bg-muted px-2.5 py-1 text-xs font-semibold">
+      <span>{text}</span>
+      <button type="button" aria-label="Stop replying" className="rounded px-1 hover:bg-accent" onClick={onCancel}>
+        ×
+      </button>
+    </div>
+  );
+}
 
 // Send while the bot is idle. While it works: Queue and Steer where the chat offers them, and Stop.
 function SendButtons({ busy, sendModes, empty, send, stop }: { busy: boolean; sendModes: SendMode[]; empty: boolean; send: Composing["send"]; stop: Composing["stop"] }) {

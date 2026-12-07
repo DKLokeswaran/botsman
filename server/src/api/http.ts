@@ -15,6 +15,7 @@ import { registerDashboardRoutes } from "./dashboard-routes.ts";
 import { registerMemoryRoutes } from "./memory-routes.ts";
 import { registerNoteRoutes } from "./note-routes.ts";
 import { registerProviderRoutes } from "./provider-routes.ts";
+import { registerRoutineRoutes } from "./routine-routes.ts";
 import { registerSocket } from "./socket.ts";
 import { registerSystemRoutes } from "./system-routes.ts";
 
@@ -64,6 +65,7 @@ export async function buildHttp(services: Services): Promise<FastifyInstance> {
   registerMemoryRoutes(app, services);
   registerNoteRoutes(app, services);
   registerProviderRoutes(app, services);
+  registerRoutineRoutes(app, services);
   registerSocket(app, services);
   registerAlertsSocket(app, services);
   return app;

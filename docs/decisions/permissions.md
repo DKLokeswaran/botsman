@@ -29,7 +29,7 @@ Smart is a real setting the protocol and apps accept. In the server it calls the
 
 ### What counts as leaving the folder
 
-Commands are never judged, so `bash` always counts as inside: the sandbox limits what it reaches. The `read`, `write`, and `edit` tools leave when their path resolves outside the bot's folder. The path is judged as Pi uses it: a leading `@` dropped, Unicode spaces made plain, `~` expanded to the bot's folder, `file://` URLs turned into paths, and symbolic links followed to where they point. Because `read` also tries other spellings of a missing file, a call leaves if any of those spellings resolves outside the folder. Any other tool without its own rule counts as leaving, so it asks. The `memory` tool counts as inside, because it reaches only the bot's own notes and memory files. Its `edit_memory` call is the exception: it always asks, in every mode, and "Allow for this chat" doesn't cover it. See [Confirmation](memory.md#confirmation).
+Commands are never judged, so `bash` always counts as inside: the sandbox limits what it reaches. The `read`, `write`, and `edit` tools leave when their path resolves outside the bot's folder. The path is judged as Pi uses it: a leading `@` dropped, Unicode spaces made plain, `~` expanded to the bot's folder, `file://` URLs turned into paths, and symbolic links followed to where they point. Because `read` also tries other spellings of a missing file, a call leaves if any of those spellings resolves outside the folder. Any other tool without its own rule counts as leaving, so it asks. The `memory` and `notes` tools count as inside, because they reach only the bot's own notes and memory files. The `routines` tool counts as inside too, because it reaches only the bot's own routines. Its `edit_memory` call is the exception: it always asks, in every mode, and "Allow for this chat" doesn't cover it. See [Confirmation](memory.md#confirmation).
 
 An approval doesn't widen the sandbox. An allowed read of `/etc/hostname` works because the sandbox shows `/etc`; an allowed write outside the folder still fails, because nothing outside it is writable.
 
@@ -61,11 +61,15 @@ Paths are added only when a common command such as `git`, `npm`, or `pip` needs 
 - **Network.** The network toggle decides whether the sandbox shares the host's network. With it off, only the sandbox's own loopback exists.
 - **Failure.** Bots never run unsandboxed. If `bwrap` is missing or can't start, setup says why and the server refuses to run bots.
 
+### Routine runs
+
+A routine run asks for approvals like the chat does, under the bot's mode. Its approvals show in Needs you and at the end of the bot's chat, named with the routine. Their conversation is `routine:<id>`, so "Allow for this routine" covers that routine's later runs and nothing else, and the chat's grants don't cover routine runs.
+
 ### Stop and crashes
 
 Stop ends every process the bot started. It aborts the reply, then always closes the bot's connection, which ends its sandbox and everything in it, including processes that left their group and anything else running in that sandbox at the time. The next tool call opens a new connection, which starts a new sandbox. The bot's folder stays, and `/tmp` starts empty.
 
-In M1 a bot runs only its chat with the owner, so Stop affects nothing else. Once routines share a bot's sandbox, Stop in the chat also ends a routine command running at that moment.
+Routine runs share the bot's sandbox, so Stop in the chat also ends a routine command running at that moment. The run itself carries on, and Pi tells it the command was interrupted.
 
 A server crash ends every sandbox at once, so nothing keeps running unattended. After restart, Pi doesn't rerun an interrupted command. It tells the model the command was interrupted and may have partially run, and the conversation carries on.
 

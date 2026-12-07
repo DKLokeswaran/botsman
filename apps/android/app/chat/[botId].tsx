@@ -1,6 +1,7 @@
 import type { Bot, ChatItem } from "@botsman/client-core";
-import { useBot, useChat } from "@botsman/client-core/react";
-import { LegendList } from "@legendapp/list/react-native";
+import { useBot, useChat, useFocusMessage } from "@botsman/client-core/react";
+import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
+import { useEffect, useRef } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -11,12 +12,14 @@ import { fontFamilies, space, useTheme } from "../../src/theme";
 import { Avatar } from "../../src/ui/avatar";
 import { Button } from "../../src/ui/button";
 
-// One bot's chat with the owner.
+// One bot's chat with the owner. A `message` parameter opens it at that message, such as a routine result.
 export default function ChatScreen() {
-  const { botId } = useLocalSearchParams<{ botId: string }>();
+  const { botId, message } = useLocalSearchParams<{ botId: string; message?: string }>();
   const { colors } = useTheme();
   const bot = useBot(botId);
   const { chat, state, items, sendModes, busy, reconnecting, subtitle, problem } = useChat(botId);
+  const focus = useFocusMessage(chat, message, items);
+  const list = useScrollToFocus(focus.index);
 
   if (bot === undefined) return <Text style={[styles.missing, { color: colors.mutedForeground }]}>This bot no longer exists.</Text>;
   return (
@@ -24,12 +27,14 @@ export default function ChatScreen() {
       <KeyboardAvoidingView behavior="padding" style={styles.screen}>
         <ChatHeader bot={bot} subtitle={subtitle} />
         {reconnecting ? <Text style={[styles.banner, { color: colors.primary, backgroundColor: colors.card, borderBottomColor: colors.border }]}>Reconnecting…</Text> : null}
+        {focus.missing === undefined ? null : <Text style={[styles.banner, { color: colors.mutedForeground, borderBottomColor: colors.border }]}>{focus.missing}</Text>}
         <LegendList
+          ref={list}
           data={items}
           keyExtractor={(item: ChatItem) => item.id}
           renderItem={({ item }: { item: ChatItem }) => (
             <View style={styles.item}>
-              <ChatItemView item={item} chat={chat} botName={bot.name} />
+              <ChatItemView item={item} chat={chat} botName={bot.name} focused={item.id === message} />
             </View>
           )}
           estimatedItemSize={120}
@@ -56,6 +61,15 @@ export default function ChatScreen() {
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
+}
+
+// Scrolls the list to the focused message once it is shown.
+function useScrollToFocus(index: number) {
+  const list = useRef<LegendListRef>(null);
+  useEffect(() => {
+    if (index >= 0) void list.current?.scrollToIndex({ index, animated: false, viewPosition: 0 });
+  }, [index]);
+  return list;
 }
 
 // Back, then the bot's face and name, which open its info, over the model, cost, and context in use.

@@ -9,6 +9,8 @@ import { memoryChangeText, renderMemorySection } from "../memory/prompt.ts";
 import { CompactionGuard } from "./compaction-guard.ts";
 import { botRegistry } from "./extensions.ts";
 import { MemoryDoc } from "./memory-doc.ts";
+import { RoutineRunner } from "./routine-runner.ts";
+import { routineTimerTask } from "./routine-tasks.ts";
 import type { ChatView, EngineServices, SendMode, SendResult } from "./types.ts";
 
 // A crash during an approval wait counts toward Pi's restart limit, so the limit sits well above Pi's default of 5.
@@ -22,25 +24,29 @@ export class BotSession {
   readonly #harness: Harness;
   readonly #root: Conversation;
   readonly #guard: CompactionGuard;
+  // The bot's routine timers and run conversations.
+  readonly routines: RoutineRunner;
   #watch: ConversationWatch | undefined;
   #lastRunEndedAt = 0;
 
-  private constructor(botId: string, services: EngineServices, harness: Harness, root: Conversation) {
+  private constructor(botId: string, services: EngineServices, harness: Harness, root: Conversation, timer: ReturnType<typeof routineTimerTask>) {
     this.botId = botId;
     this.#services = services;
     this.#harness = harness;
     this.#root = root;
     this.#guard = new CompactionGuard(root, harness, services, botId);
+    this.routines = new RoutineRunner(harness, root, timer, services, botId);
   }
 
   static async open(bot: Bot, services: EngineServices): Promise<BotSession> {
     const file = services.sessionFile(bot.id);
     mkdirSync(path.dirname(file), { recursive: true });
+    const timer = routineTimerTask((routineId, at, firedAt) => services.routineTimerFired(bot.id, routineId, at, firedAt));
     const harness = await Harness.open(
       await openNodeSqliteStorage(file),
       {
         models: services.models,
-        registry: botRegistry(bot.id, services),
+        registry: botRegistry(bot.id, services, timer),
         identity: { attribution: null },
         settings: { restartLimit: RESTART_LIMIT, compaction: { enabled: true, backgroundTokens: 0 } },
         env: () => {
@@ -52,7 +58,7 @@ export class BotSession {
       context,
     );
     const root = await harness.root(context, { agent: { cwd: bot.folder } });
-    const session = new BotSession(bot.id, services, harness, root);
+    const session = new BotSession(bot.id, services, harness, root, timer);
     await session.configure(bot);
     await session.#startWatch();
     harness.resume();

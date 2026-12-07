@@ -18,6 +18,9 @@ export default function BotListScreen() {
     <SafeAreaView style={styles.screen}>
       <View style={styles.top}>
         <Text style={[styles.wordmark, { color: colors.foreground }]}>{appName.toUpperCase()}</Text>
+        <Pressable accessibilityRole="button" onPress={() => router.push("/routines")} hitSlop={8}>
+          <Text style={[styles.link, { color: colors.foreground }]}>Routines</Text>
+        </Pressable>
         <Pressable accessibilityRole="button" onPress={() => router.push("/usage")} hitSlop={8}>
           <Text style={[styles.link, { color: colors.foreground }]}>Usage</Text>
         </Pressable>

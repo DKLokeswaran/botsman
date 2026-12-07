@@ -16,6 +16,8 @@ export type ViewDocs = Readonly<Record<string, unknown>>;
 // Entry kinds Botsman writes: an owner message shown without the memory text sent with it, and the save turn.
 export const OWNER_MESSAGE_KIND = "botsman.owner-message";
 export const PRE_COMPACTION_KIND = "botsman.pre-compaction";
+// A routine run's result, posted into the bot's chat.
+export const ROUTINE_RESULT_KIND = "botsman.routine-result";
 
 type Notice = Extract<ChatMessage, { type: "notice" }>;
 
@@ -38,8 +40,14 @@ function messageOf(entry: ViewEntry): ChatMessage | undefined {
   const message = entry.model?.[0];
   const id = String(entry.id);
   if (entry.kind === OWNER_MESSAGE_KIND) return { type: "user", id, at: timeOf(message), text: ownerText(entry) };
+  if (entry.kind === ROUTINE_RESULT_KIND) return routineResult(id, timeOf(message), entry.data);
   if (entry.kind === "pi.user") return { type: "user", id, at: timeOf(message), text: textOf(message) };
   return replyOf(entry.kind, id, message);
+}
+
+function routineResult(id: string, at: number | null, data: unknown): ChatMessage {
+  const result = (data ?? {}) as { routineId?: string; runId?: string; name?: string; text?: string };
+  return { type: "routine_result", id, at, routineId: String(result.routineId ?? ""), runId: String(result.runId ?? ""), name: String(result.name ?? ""), text: String(result.text ?? "") };
 }
 
 // The owner's words, without the memory text sent with them.

@@ -44,13 +44,14 @@ function MemoryEditCard({ approval }: { approval: Approval }) {
 
 function ApprovalDetails({ approval }: { approval: Approval }) {
   const { colors } = useTheme();
-  const { countdown, answer } = useApprovalCard(approval);
+  const { countdown, answer, source, allowLater } = useApprovalCard(approval);
   return (
     <View accessibilityLabel="Approval" style={[styles.card, { backgroundColor: colors.card, borderColor: colors.primary }]}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.primary }]}>NEEDS YOUR APPROVAL</Text>
         <Text style={[styles.mono, { color: colors.mutedForeground }]}>{countdown}</Text>
       </View>
+      {source === undefined ? null : <Text style={[styles.kicker, { color: colors.primary }]}>{source}</Text>}
       <Text style={[styles.body, { color: colors.foreground }]}>{approval.description}</Text>
       <Text style={[styles.body, { color: colors.mutedForeground }]}>{approval.reason}</Text>
       <ScrollView style={[styles.command, { backgroundColor: colors.background, borderColor: colors.border }]} nestedScrollEnabled>
@@ -61,7 +62,7 @@ function ApprovalDetails({ approval }: { approval: Approval }) {
       {answer.error === undefined ? null : <Text style={[styles.body, { color: colors.destructive }]}>{answer.error}</Text>}
       <View style={styles.answers}>
         <Button label="Allow once" variant="primary" disabled={answer.busy} onPress={() => void answer.run("allow_once")} />
-        <Button label="Allow for this chat" disabled={answer.busy} onPress={() => void answer.run("allow_chat")} />
+        <Button label={allowLater} disabled={answer.busy} onPress={() => void answer.run("allow_chat")} />
         <Button label="Deny" variant="danger" disabled={answer.busy} onPress={() => void answer.run("deny")} />
       </View>
     </View>

@@ -62,8 +62,9 @@ export function connectionLine(status: ConnectionStatus, baseUrl: string): strin
 }
 
 // The small line over an approval in the Needs you list: which bot asks, and for what.
-export function needsYouLine(approval: Pick<Approval, "memoryEdit">, botName: string | undefined): string {
-  return `${botName ?? "Bot"} · ${approval.memoryEdit === null ? "Approval" : "Memory edit"}`;
+export function needsYouLine(approval: Pick<Approval, "memoryEdit">, botName: string | undefined, routineName?: string): string {
+  const kind = approval.memoryEdit === null ? "Approval" : "Memory edit";
+  return routineName === undefined ? `${botName ?? "Bot"} · ${kind}` : `${botName ?? "Bot"} · ${kind} · Routine ${routineName}`;
 }
 
 // A context window as a short round number, such as 200k or 1M.

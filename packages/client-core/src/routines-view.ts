@@ -1,0 +1,134 @@
+import type { Approval, Bot, Routine, RoutineRun, RoutineSchedule } from "@botsman/protocol";
+import { routineIdOfConversation } from "@botsman/protocol";
+
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+
+// The days of the week in the order the form shows them, Monday first, with their numbers from Sunday, 0.
+export const WEEK_DAYS: readonly { day: number; short: string; letter: string }[] = [1, 2, 3, 4, 5, 6, 0].map((day) => ({ day, short: DAY_NAMES[day]!, letter: DAY_NAMES[day]!.charAt(0) }));
+
+// A schedule as one short line, such as "Weekly · Mon, Wed · 08:15".
+export function scheduleLabel(schedule: RoutineSchedule): string {
+  if (schedule.kind === "daily") return `Daily · ${schedule.time}`;
+  if (schedule.kind === "weekdays") return `Weekdays · ${schedule.time}`;
+  if (schedule.kind === "weekly") return `Weekly · ${dayList(schedule.days)} · ${schedule.time}`;
+  if (schedule.kind === "once") return `Once · ${schedule.date} · ${schedule.time}`;
+  return `Cron · ${schedule.cron}`;
+}
+
+// Days as short names, Monday first.
+function dayList(days: readonly number[]): string {
+  return WEEK_DAYS.filter((entry) => days.includes(entry.day))
+    .map((entry) => entry.short)
+    .join(", ");
+}
+
+// An instant as a date and time on the routine's clock, such as "Tue 8 Dec, 07:00".
+export function formatRoutineTime(at: number, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at).replace(" at ", ", ");
+}
+
+// The small tag beside a routine's name: Running, Paused, or Finished. Scheduled routines have none.
+export function routineTag(routine: Pick<Routine, "status" | "running">): string | undefined {
+  if (routine.running) return "Running";
+  if (routine.status === "paused") return "Paused";
+  if (routine.status === "finished") return "Finished";
+  return undefined;
+}
+
+// When a routine runs next, or why it won't.
+export function nextRunLine(routine: Pick<Routine, "status" | "nextRunAt" | "timeZone">): string {
+  if (routine.status === "paused") return "Paused. It won't run until you resume it.";
+  if (routine.status === "finished") return "Finished. Edit it to give it a new date and time.";
+  return routine.nextRunAt === null ? "No time left to run" : `Next run ${formatRoutineTime(routine.nextRunAt, routine.timeZone)}`;
+}
+
+// What a run's outcome means, as its history row names it.
+export function runOutcomeLabel(run: Pick<RoutineRun, "outcome" | "missedCount">): string {
+  if (run.outcome === "running") return "Running";
+  if (run.outcome === "succeeded") return "Posted";
+  if (run.outcome === "no_result") return "No result";
+  if (run.outcome === "failed") return "Failed";
+  if (run.outcome === "skipped") return "Skipped, previous run still running";
+  return run.missedCount > 1 ? `Missed ${run.missedCount} times, server was down` : "Missed, server was down";
+}
+
+export type RunRow = { id: string; title: string; when: string; detail: string | undefined; messageId: string | undefined; failed: boolean };
+
+// One history row: the outcome, when it was, and more about it. A posted result can be opened in the chat.
+export function runRow(run: RoutineRun, timeZone: string): RunRow {
+  const at = run.scheduledFor ?? run.startedAt;
+  const when = run.outcome === "missed" && run.missedCount > 1 && run.missedUntil !== null ? `${formatRoutineTime(at, timeZone)} to ${formatRoutineTime(run.missedUntil, timeZone)}` : formatRoutineTime(at, timeZone);
+  return { id: run.id, title: runOutcomeLabel(run), when, detail: runDetail(run), messageId: run.messageId ?? undefined, failed: run.outcome === "failed" };
+}
+
+function runDetail(run: RoutineRun): string | undefined {
+  if (run.error !== null) return run.error;
+  if (run.scheduledFor === null) return "Run now";
+  if (run.outcome === "no_result") return "The bot had nothing to report, so nothing was posted.";
+  return undefined;
+}
+
+export type RoutineCard = {
+  routine: Routine;
+  tag: string | undefined;
+  schedule: string;
+  // The alert and memory choices, and the routine's time zone.
+  details: string;
+  next: string;
+  lastRun: string | undefined;
+  createdBy: string | undefined;
+  pauseLabel: "Pause" | "Resume";
+};
+
+// What a routine's card shows.
+export function routineCard(routine: Routine, bots: readonly Bot[]): RoutineCard {
+  const maker = routine.createdBy === null ? undefined : (bots.find((bot) => bot.id === routine.createdBy)?.name ?? "a bot");
+  const last = routine.lastRun;
+  return {
+    routine,
+    tag: routineTag(routine),
+    schedule: scheduleLabel(routine.schedule),
+    details: `Alert ${routine.alert ? "on" : "off"} · Memory ${routine.memory ? "on" : "off"} · ${routine.timeZone}`,
+    next: nextRunLine(routine),
+    lastRun: last === null ? undefined : `Last run: ${runOutcomeLabel(last)} · ${formatRoutineTime(last.scheduledFor ?? last.startedAt, routine.timeZone)}`,
+    createdBy: maker === undefined ? undefined : `Created by ${maker}`,
+    pauseLabel: routine.status === "paused" ? "Resume" : "Pause",
+  };
+}
+
+export type RoutineGroup = { bot: Bot; cards: RoutineCard[] };
+
+// Routines under their bots, in bot list order. Bots without routines are left out.
+export function routineGroups(routines: readonly Routine[], bots: readonly Bot[]): RoutineGroup[] {
+  return bots.map((bot) => ({ bot, cards: routines.filter((routine) => routine.botId === bot.id).map((routine) => routineCard(routine, bots)) })).filter((group) => group.cards.length > 0);
+}
+
+// The routine an approval came from, when one of its runs asked.
+export function approvalRoutine(approval: Pick<Approval, "conversation">, routines: readonly Routine[]): Routine | undefined {
+  const routineId = routineIdOfConversation(approval.conversation);
+  return routineId === undefined ? undefined : routines.find((routine) => routine.id === routineId);
+}
+
+// The answer that covers later calls: the chat's, or the routine's for a routine run.
+export function allowLaterLabel(approval: Pick<Approval, "conversation">): string {
+  return routineIdOfConversation(approval.conversation) === undefined ? "Allow for this chat" : "Allow for this routine";
+}
+
+// The line above an approval that a routine run asked for, naming the routine.
+export function approvalSourceLine(approval: Pick<Approval, "conversation">, routines: readonly Routine[]): string | undefined {
+  if (routineIdOfConversation(approval.conversation) === undefined) return undefined;
+  return `Routine · ${approvalRoutine(approval, routines)?.name ?? "deleted routine"}`;
+}
+
+// How much of a result a reply quotes.
+const QUOTE_LENGTH = 500;
+
+// A routine result quoted at the top of a reply, so the bot knows which result the owner means. A long result is cut.
+export function quoteReply(name: string, result: string, reply: string): string {
+  const text = result.trim();
+  const quoted = (text.length > QUOTE_LENGTH ? `${text.slice(0, QUOTE_LENGTH)}…` : text)
+    .split("\n")
+    .map((line) => `> ${line}`)
+    .join("\n");
+  return `> Result of the routine "${name}":\n${quoted}\n\n${reply}`;
+}

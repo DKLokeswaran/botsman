@@ -1,5 +1,5 @@
-import type { Bot } from "@botsman/client-core";
-import { useBot, useChat } from "@botsman/client-core/react";
+import type { Bot, ChatController } from "@botsman/client-core";
+import { useBot, useChat, useFocusMessage } from "@botsman/client-core/react";
 import { useEffect, useRef } from "react";
 import { Avatar } from "../components/avatar.tsx";
 import { ChatItemView } from "../components/chat-items.tsx";
@@ -7,11 +7,12 @@ import { Composer } from "../components/composer.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { botInfoHref } from "../use-route.ts";
 
-// One bot's chat with the owner.
-export function ChatScreen({ botId }: { botId: string }) {
+// One bot's chat with the owner. `messageId` opens it at a message, such as a routine result.
+export function ChatScreen({ botId, messageId }: { botId: string; messageId?: string | undefined }) {
   const bot = useBot(botId);
   const { chat, state, items, sendModes, busy, reconnecting, subtitle, problem } = useChat(botId);
-  const scroller = useStickToBottom(items);
+  const focus = useFocusMessage(chat, messageId, items);
+  const scroller = useStickToBottom(items, focus.found ? messageId : undefined);
 
   if (bot === undefined) return <p className="p-6 text-muted-foreground">This bot no longer exists.</p>;
   return (
@@ -24,14 +25,9 @@ export function ChatScreen({ botId }: { botId: string }) {
       ) : null}
       <div ref={scroller} className="flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-[var(--reading-width)] flex-col gap-5 px-4 py-6">
-          {state.hasEarlier ? (
-            <Button variant="text" className="self-center" onClick={() => void chat.loadEarlier()}>
-              Show earlier messages
-            </Button>
-          ) : null}
-          {state.status === "loading" ? <p className="text-center text-sm text-muted-foreground">Loading…</p> : null}
+          <ChatTop chat={chat} hasEarlier={state.hasEarlier} loading={state.status === "loading"} missing={focus.missing} />
           {items.map((item) => (
-            <ChatItemView key={item.id} item={item} chat={chat} botName={bot.name} />
+            <ChatItemView key={item.id} item={item} chat={chat} botName={bot.name} focused={item.id === messageId} />
           ))}
           {state.live.compacting ? <p className="text-center text-xs text-muted-foreground">Compacting the chat…</p> : null}
         </div>
@@ -48,6 +44,21 @@ export function ChatScreen({ botId }: { botId: string }) {
         <Composer chat={chat} bot={bot} settings={state.settings} sendModes={sendModes} busy={busy} />
       </div>
     </section>
+  );
+}
+
+// Above the messages: Show earlier messages, Loading, and why a message the chat was opened at isn't there.
+function ChatTop({ chat, hasEarlier, loading, missing }: { chat: ChatController; hasEarlier: boolean; loading: boolean; missing: string | undefined }) {
+  return (
+    <>
+      {hasEarlier ? (
+        <Button variant="text" className="self-center" onClick={() => void chat.loadEarlier()}>
+          Show earlier messages
+        </Button>
+      ) : null}
+      {loading ? <p className="text-center text-sm text-muted-foreground">Loading…</p> : null}
+      {missing === undefined ? null : <p className="text-center text-sm text-muted-foreground">{missing}</p>}
+    </>
   );
 }
 
@@ -69,8 +80,8 @@ function ChatHeader({ bot, subtitle }: { bot: Bot; subtitle: string }) {
 }
 
 // Keeps the newest message in view while the owner is at the bottom, and leaves their place alone when they
-// have scrolled up to read.
-function useStickToBottom(content: unknown) {
+// have scrolled up to read. A focused message is scrolled to once it is shown, instead.
+function useStickToBottom(content: unknown, focusedId: string | undefined) {
   const scroller = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
   useEffect(() => {
@@ -80,6 +91,11 @@ function useStickToBottom(content: unknown) {
     element.addEventListener("scroll", onScroll);
     return () => element.removeEventListener("scroll", onScroll);
   }, []);
+  useEffect(() => {
+    if (focusedId === undefined) return;
+    atBottom.current = false;
+    document.getElementById(`message-${focusedId}`)?.scrollIntoView({ block: "start" });
+  }, [focusedId]);
   useEffect(() => {
     const element = scroller.current;
     if (element !== null && atBottom.current) element.scrollTop = element.scrollHeight;

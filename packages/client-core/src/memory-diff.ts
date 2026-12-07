@@ -52,10 +52,10 @@ function trimContext(lines: DiffLine[]): DiffLine[] {
 
 // A memory edit's card: its heading and source line, as the mockup words them, and the lines the edit changes, each
 // with its prefix.
-export function memoryEditView(approval: Approval, botName: string): { title: string; source: string; lines: DiffLine[] } {
+export function memoryEditView(approval: Approval, botName: string, origin = "the chat"): { title: string; source: string; lines: DiffLine[] } {
   const edit = approval.memoryEdit;
   const file = edit?.file ?? "a memory file";
   const lines = edit === null ? [] : memoryDiff(edit.previous, edit.content);
   const time = new Date(approval.createdAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  return { title: `${botName} wants to change ${file}`, source: `From: the chat · ${time}. ${botName} keeps working on other things while this waits.`, lines: lines.map((line) => ({ ...line, text: LINE_PREFIXES[line.kind] + line.text })) };
+  return { title: `${botName} wants to change ${file}`, source: `From: ${origin} · ${time}. ${botName} keeps working on other things while this waits.`, lines: lines.map((line) => ({ ...line, text: LINE_PREFIXES[line.kind] + line.text })) };
 }

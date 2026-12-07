@@ -80,7 +80,7 @@ Botsman doesn't load skills from repos cloned into a bot's folder. The bot's ski
 | `sandbox` | Builds each bot's `bwrap` allow list, starts its `pi-env` daemon, and checks at startup that sandboxes work. |
 | `memory` | The four files, the checks on memory edits, sending changes to bots, and the pre-compaction save. |
 | `notes` | Keyword index over each bot's notes. |
-| `routines` | Durable sleep tasks that run each routine on schedule. |
+| `routines` | Routine settings and run history in `server.db`, scheduling, and the bot's `routines` tool. Each routine's timer is a Pi task that the engine creates and cancels. |
 | `conversations` | Bot-to-bot exchanges, channels, and the loop limit. |
 | `tools` | The `memory` tool, web, messaging, and main bot tools, including `host_bash`. Skills and MCP adapters. |
 | `alerts` | Decides which events alert, and streams them to apps. |
@@ -89,7 +89,7 @@ Botsman doesn't load skills from repos cloned into a bot's folder. The bot's ski
 | `providers` | pi-ai's credential store over `server.db`, the provider list, and sign-ins. |
 | `backup` | Nightly backups and the backup command. |
 
-In M1 the `events` module receives Pi's conversation views from the engine as plain data and never imports Pi Durable itself, so the engine is the only importer. Alerts and the `server` stream are published from the service wiring in `server/src/services.ts`. `routines`, `conversations`, and the rest of `tools` come in later milestones.
+In M1 the `events` module receives Pi's conversation views from the engine as plain data and never imports Pi Durable itself, so the engine is the only importer. Alerts and the `server` stream are published from the service wiring in `server/src/services.ts`. `conversations` and the rest of `tools` come in later milestones. The `routines` module reaches Pi only through engine methods: scheduling and cancelling a timer, creating a run's conversation, running it, stopping it, and posting its result.
 
 ### Conversations in Pi
 

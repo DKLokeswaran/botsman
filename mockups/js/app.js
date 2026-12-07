@@ -218,10 +218,7 @@
     return job.cron || "";
   }
   function deliverLabel(job) {
-    if (job.chat && job.ntfy) return "This bot's chat · alert";
-    if (job.chat) return "This bot's chat";
-    if (job.ntfy) return "Alert only";
-    return "Nowhere yet";
+    return job.ntfy ? "Alert on" : "Alert off";
   }
   function showNeeds(b) {
     if (b.needs === "approval" && !state.approvalChoice) return true;
@@ -824,10 +821,9 @@
       days + once +
       '<p class="need-k">' + esc(schedLabel(f)) + '</p>' +
       '<button type="button" class="text-btn" data-act="toggle-cron">' + (f.cronOn ? "Hide cron" : "Advanced: cron") + "</button>" + cron +
-      '<div class="field" style="margin-top:12px"><div class="lbl">Deliver to</div><div class="checks">' +
-      '<button type="button" class="check" data-act="deliver" data-id="chat"><span class="toggle' + (f.chat ? " on" : "") + '"><i></i></span> This bot\'s chat</button>' +
-      '<button type="button" class="check" data-act="deliver" data-id="ntfy"><span class="toggle' + (f.ntfy ? " on" : "") + '"><i></i></span> Alert</button></div>' +
-      '<p class="need-k">An alert is a Botsman notification. On the phone it comes from the app\'s own background connection. On Windows it is a tray notification.</p></div>' +
+      '<div class="field" style="margin-top:12px"><div class="lbl">Alert</div>' +
+      '<button type="button" class="check" data-act="deliver" data-id="ntfy"><span class="toggle' + (f.ntfy ? " on" : "") + '"><i></i></span> Alert me with each result</button>' +
+      '<p class="need-k">Every result posts into this bot\'s chat. The alert is a Botsman notification as well, on by default. On the phone it comes from the app\'s own background connection. On Windows it is a tray notification.</p></div>' +
       '<div class="field"><div class="lbl">Memory</div><button type="button" class="check" data-act="form-memory"><span class="toggle' + (f.memory ? " on" : "") + '"><i></i></span> Load the memory files</button>' +
       '<p class="need-k">Off means this routine runs with its instructions only. On loads USER_PROFILE.md, USER_MEMORY.md, BOT_PROFILE.md, and BOT_MEMORY.md.</p></div>' +
       (f.error ? '<div class="err">' + esc(f.error) + "</div>" : "") +

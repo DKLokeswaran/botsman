@@ -106,6 +106,41 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX usage_log_at ON usage_log (at);
   `,
+  // Routines and their run history. `timer_id` is the Pi Durable task that waits for the routine's next time.
+  `
+  CREATE TABLE routines (
+    id TEXT PRIMARY KEY,
+    bot_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    prompt TEXT NOT NULL,
+    schedule TEXT NOT NULL,
+    time_zone TEXT NOT NULL,
+    memory INTEGER NOT NULL DEFAULT 0,
+    alert INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL,
+    created_by TEXT,
+    next_run_at INTEGER,
+    timer_id TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX routines_bot ON routines (bot_id);
+  CREATE TABLE routine_runs (
+    id TEXT PRIMARY KEY,
+    routine_id TEXT NOT NULL,
+    bot_id TEXT NOT NULL,
+    outcome TEXT NOT NULL,
+    scheduled_for INTEGER,
+    started_at INTEGER NOT NULL,
+    finished_at INTEGER,
+    error TEXT,
+    missed_count INTEGER NOT NULL DEFAULT 0,
+    missed_until INTEGER,
+    conversation_id TEXT,
+    message_id TEXT
+  );
+  CREATE INDEX routine_runs_routine ON routine_runs (routine_id, started_at);
+  `,
 ];
 
 // Opens server.db and brings its schema up to date.

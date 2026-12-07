@@ -4,8 +4,9 @@ import type { Approval } from "./approvals.ts";
 import type { Bot, BotActivity } from "./bots.ts";
 import type { ChatEvent, ChatSnapshot } from "./chat.ts";
 import type { ProviderLogin } from "./providers.ts";
+import type { Routine, RoutineRun } from "./routines.ts";
 
-// Stream names: `chat:<botId>` for one bot's chat, `server` for approvals, bots, and sign-ins.
+// Stream names: `chat:<botId>` for one bot's chat, `server` for approvals, bots, routines, and sign-ins.
 export const SERVER_STREAM = "server";
 export function chatStream(botId: string): string {
   return `chat:${botId}`;
@@ -33,7 +34,10 @@ export type ServerEvent =
   | { type: "activity"; activity: BotActivity }
   | { type: "alert_settings"; settings: AlertSettings }
   | { type: "login"; login: ProviderLogin }
-  | { type: "providers_changed" };
+  | { type: "providers_changed" }
+  | { type: "routine"; routine: Routine }
+  | { type: "routine_deleted"; routineId: string; botId: string }
+  | { type: "routine_run"; run: RoutineRun };
 
 export type ServerSnapshot = {
   bots: Bot[];
@@ -42,6 +46,8 @@ export type ServerSnapshot = {
   activity?: BotActivity[];
   // Missing from servers older than alert settings.
   alertSettings?: AlertSettings;
+  // Missing from servers older than routines.
+  routines?: Routine[];
 };
 
 export type StreamEvent = ChatEvent | ServerEvent;

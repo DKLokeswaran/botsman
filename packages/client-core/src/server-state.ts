@@ -1,4 +1,4 @@
-import type { AlertSettings, Approval, Bot, BotActivity, ProviderLogin, ServerEvent, ServerSnapshot } from "@botsman/protocol";
+import type { AlertSettings, Approval, Bot, BotActivity, ProviderLogin, Routine, ServerEvent, ServerSnapshot } from "@botsman/protocol";
 
 // What the `server` stream keeps current: the bots, and what is waiting for the owner.
 export type ServerState = {
@@ -6,6 +6,8 @@ export type ServerState = {
   status: "loading" | "cached" | "ready";
   bots: Bot[];
   approvals: Approval[];
+  // Every bot's routines, oldest first. Empty on servers older than routines.
+  routines: Routine[];
   // Each bot's activity line, by bot id.
   activity: Record<string, BotActivity>;
   // Provider sign-ins this app started or heard about, by id, kept current from the stream.
@@ -16,11 +18,12 @@ export type ServerState = {
   providersVersion: number;
 };
 
-export const emptyServerState: ServerState = { status: "loading", bots: [], approvals: [], activity: {}, logins: {}, alertSettings: undefined, providersVersion: 0 };
+export const emptyServerState: ServerState = { status: "loading", bots: [], approvals: [], routines: [], activity: {}, logins: {}, alertSettings: undefined, providersVersion: 0 };
 
 export function applyServerSnapshot(state: ServerState, snapshot: ServerSnapshot): ServerState {
   const activity = Object.fromEntries((snapshot.activity ?? []).map((line) => [line.botId, line]));
-  return { ...state, status: "ready", bots: sortBots(snapshot.bots), approvals: snapshot.approvals, activity, alertSettings: snapshot.alertSettings };
+  const routines = sortRoutines(snapshot.routines ?? []);
+  return { ...state, status: "ready", bots: sortBots(snapshot.bots), approvals: snapshot.approvals, routines, activity, alertSettings: snapshot.alertSettings };
 }
 
 export function applyServerEvent(state: ServerState, event: ServerEvent): ServerState {
@@ -31,7 +34,18 @@ export function applyServerEvent(state: ServerState, event: ServerEvent): Server
   if (event.type === "login") return withLogin(state, event.login);
   if (event.type === "alert_settings") return { ...state, alertSettings: event.settings };
   if (event.type === "providers_changed") return { ...state, providersVersion: state.providersVersion + 1 };
+  return applyRoutineEvent(state, event);
+}
+
+// A routine changed or was deleted. Runs reach the routine through its own event, which carries its last run.
+function applyRoutineEvent(state: ServerState, event: ServerEvent): ServerState {
+  if (event.type === "routine") return { ...state, routines: sortRoutines([...state.routines.filter((routine) => routine.id !== event.routine.id), event.routine]) };
+  if (event.type === "routine_deleted") return { ...state, routines: state.routines.filter((routine) => routine.id !== event.routineId) };
   return state;
+}
+
+function sortRoutines(routines: Routine[]): Routine[] {
+  return [...routines].sort((a, b) => a.createdAt - b.createdAt);
 }
 
 // The main bot stays first, then the rest by their latest activity, newest first. Bots with no messages yet come
@@ -43,7 +57,13 @@ export function sortBots(bots: Bot[], activity: Record<string, BotActivity> = {}
 
 function withoutBot(state: ServerState, botId: string): ServerState {
   const { [botId]: _removed, ...activity } = state.activity;
-  return { ...state, bots: state.bots.filter((bot) => bot.id !== botId), approvals: state.approvals.filter((approval) => approval.botId !== botId), activity };
+  return {
+    ...state,
+    bots: state.bots.filter((bot) => bot.id !== botId),
+    approvals: state.approvals.filter((approval) => approval.botId !== botId),
+    routines: state.routines.filter((routine) => routine.botId !== botId),
+    activity,
+  };
 }
 
 // Only approvals still waiting are kept. An answered or expired one leaves the list.

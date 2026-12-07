@@ -42,6 +42,15 @@ Usage history starts on the day the server begins recording it, because M1 kept 
 
 **M3. Routines.** Scheduling, separate conversations for runs, posting results into chat, the memory toggle, and run history.
 
+### M3 in detail
+
+M3 lands in one change on the server and both apps, with the rules in [conversations](../decisions/conversations.md#routines).
+
+- **Protocol.** Routine and run types, their limits, the five-field cron parser, the next-run calculation in a routine's time zone, and the `routine_result` chat message.
+- **Server.** Routines and their last 100 runs in `server.db`, one Pi timer task per routine, runs in fresh conversations, results posted into the bot's chat, alerts, the routes under `/api/routines`, the `routine`, `routine_deleted`, and `routine_run` events on the `server` stream, and the bot's `routines` tool.
+- **Apps.** Routines for one bot, All routines, New routine, Edit routine, and History, on both apps. Routines open from the sidebar footer on Windows and the dashboard, from the home screen's top links on Android, and from Bot info on both. A result shows as its own card in the chat, with Reply and Copy, and a routine run's approvals show at the end of the bot's chat.
+- **Android time and date.** The phone's form takes the time as HH:MM and the date as YYYY-MM-DD in text fields, because the app has no native date picker yet.
+
 **M4. Tools.** Skills, web tools, MCP connections, attachments, clarifying questions, and subagent work in chat. Also the [Claude subscription provider](../decisions/permissions.md#claude-subscription), starting with a test of how Pi recovers from a crash during a held tool call, and a check on a real login that resuming a session picks up a changed system prompt. Until then, Anthropic connects with an API key.
 
 ## v1

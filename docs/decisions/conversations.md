@@ -44,7 +44,21 @@ Compact and clear will also be slash commands. Retry shows on the failure in bot
 
 ## Routines
 
-A routine runs in a fresh conversation, with the bot's model and tools. Its final result is written into the bot's chat as a message the model sees. Posting starts no reply, and later replies have the result in context. If a reply is running, the post joins at the next turn boundary.
+A routine runs in a fresh conversation, with the bot's tools and the model and reasoning effort its chat uses when the run starts. Its final result is written into the bot's chat as a message the model sees, starting with `Result of your routine "<name>":`. Posting starts no reply, and later replies have the result in context. If a reply is running, the post joins at the next turn boundary.
+
+- **Prompt.** A run keeps the bot's preamble and its `memory` and `notes` tools. With memory off it gets no memory files. A short section tells it that its final reply is posted as the result, and to reply with nothing when there is nothing worth reporting.
+- **Delivery.** Every result posts into the bot's chat. The routine's alert, on by default, also sends a `routine_result` alert. A run whose reply is empty posts nothing, raises no alert, and shows as "No result" in history. A run that fails posts nothing and sends a `failure` alert.
+- **Schedules.** Daily, weekdays, weekly, and once run at a time of day. A cron expression has five fields (minute, hour, day of month, month, day of week) with `*`, ranges, steps, and lists, and 7 counts as Sunday. When both day fields are restricted, a day matching either runs, as in standard cron. The parser lives in `protocol`, so the apps preview the next run with the same rules the server uses.
+- **Time zone.** Each routine saves an IANA time zone, which starts as the device's, and its times are on that clock. A time that a daylight saving change skips moves forward by the gap. A time that happens twice runs the first time.
+- **Timers.** Each routine that should run has one Pi task that sleeps until its next time, survives restarts, and is owned by the bot's chat in the background, so Stop doesn't end it. Changing the schedule, pausing, resuming, or deleting stops that timer. If the routine should still run, the server starts a new timer for the next time the new settings give.
+- **Overlap.** A time that comes while the routine's last run is still going is skipped, not queued, and history shows "Skipped, previous run still running". Run now is refused while a run is going.
+- **Missed times.** A time that passed while the server was down is not run. A timer that fires more than 5 minutes late counts as missed too. History shows one "Missed, server was down" row per outage, with how many times it covered.
+- **Statuses.** A routine is Scheduled, Paused, or Finished. A once routine becomes Finished after its run, stays listed, and runs again only when the owner edits it with a new date and time. Run now works in any status and doesn't change it.
+- **Pause and delete during a run.** Pausing lets the run finish and post. Deleting stops the run, posts nothing, and removes the routine's history.
+- **History.** The last 100 runs are kept. A posted result opens at its message in the chat, loading earlier messages until it is found.
+- **Bot-created routines.** A bot manages only its own routines, through its `routines` tool. A routine it creates is labelled with the bot, and creating one sends a `routine_created` alert.
+- **Replies.** Reply on a routine result quotes it at the top of the owner's next message, cut to 500 characters, so the bot knows which result is meant. The quote is added by the apps, and the server sees an ordinary message.
+- **Older apps.** A routine result is a new chat message type. Apps from before routines skip message types they don't know, so the protocol version doesn't change.
 
 ## Bot to bot
 
