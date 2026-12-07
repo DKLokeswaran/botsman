@@ -17,7 +17,10 @@ export default function BotListScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.top}>
-        <Text style={[styles.wordmark, { color: colors.foreground }]}>{appName.toUpperCase()}</Text>
+        {/* The wordmark shrinks to one line beside the links, so a long name such as Botsman Preview never breaks mid-word. */}
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.wordmark, { color: colors.foreground }]}>
+          {appName.toUpperCase()}
+        </Text>
         <Pressable accessibilityRole="button" onPress={() => router.push("/routines")} hitSlop={8}>
           <Text style={[styles.link, { color: colors.foreground }]}>Routines</Text>
         </Pressable>
@@ -117,7 +120,7 @@ function BotRow({ bot }: { bot: Bot }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  top: { flexDirection: "row", alignItems: "center", gap: space[4], paddingRight: space[4] },
+  top: { flexDirection: "row", alignItems: "center", gap: space[3], paddingRight: space[4] },
   link: { fontFamily: fontFamilies.bodySemiBold, fontSize: 14 },
   wordmark: { flex: 1, fontFamily: fontFamilies.displayRegular, fontSize: 18, letterSpacing: 6, paddingHorizontal: space[4], paddingVertical: space[4] },
   list: { paddingHorizontal: space[2], paddingBottom: space[4] },
