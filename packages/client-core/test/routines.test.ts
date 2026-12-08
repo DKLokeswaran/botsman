@@ -26,6 +26,7 @@ import {
   toggleCron,
   toggleDay,
 } from "../src/index.ts";
+import { routineStats } from "../src/routines-view.ts";
 
 const KOLKATA = "Asia/Kolkata";
 // Tuesday 8 December 2026, 06:00 in Kolkata.
@@ -54,7 +55,7 @@ function routine(fields: Partial<Routine> = {}): Routine {
 }
 
 function run(fields: Partial<RoutineRun> = {}): RoutineRun {
-  return { id: "r1:1", routineId: "r1", botId: "b1", outcome: "succeeded", scheduledFor: Date.UTC(2026, 11, 8, 1, 30), startedAt: 0, finishedAt: 0, error: null, missedCount: 0, missedUntil: null, messageId: "m1", ...fields };
+  return { id: "r1:1", routineId: "r1", botId: "b1", outcome: "succeeded", scheduledFor: Date.UTC(2026, 11, 8, 1, 30), startedAt: 0, finishedAt: 0, error: null, missedCount: 0, missedUntil: null, messageId: "m1", usage: null, ...fields };
 }
 
 test("labels each kind of schedule", () => {
@@ -87,6 +88,15 @@ test("names every history outcome", () => {
   const outage = runRow(run({ outcome: "missed", missedCount: 3, missedUntil: Date.UTC(2026, 11, 10, 1, 30), messageId: null }), KOLKATA);
   expect(outage).toMatchObject({ title: "Missed 3 times, server was down", when: "Tue 8 Dec, 07:00 to Thu 10 Dec, 07:00" });
   expect(runRow(run({ outcome: "missed", missedCount: 1 }), KOLKATA).title).toBe("Missed, server was down");
+});
+
+test("a finished run shows how long it took and what it cost", () => {
+  const usage = { inputTokens: 9000, outputTokens: 200, cacheReadTokens: 0, cacheWriteTokens: 0, totalTokens: 9200, cost: 0.0006 };
+  expect(runRow(run({ startedAt: 0, finishedAt: 112_000, usage }), KOLKATA).stats).toBe("Took 1m 52s · 9.2k tokens · $0.0006");
+  expect(runRow(run({ outcome: "failed", startedAt: 0, finishedAt: 8_000, error: "Model down" }), KOLKATA).stats).toBe("Took 8s");
+  expect(runRow(run({ outcome: "running", finishedAt: null }), KOLKATA).stats).toBeUndefined();
+  expect(runRow(run({ outcome: "skipped" }), KOLKATA).stats).toBeUndefined();
+  expect(routineStats(3_900_000, null)).toBe("Took 1h 5m");
 });
 
 test("groups routines under their bots, in bot order", () => {
@@ -142,12 +152,12 @@ test("keeps routines current from the server stream", () => {
 });
 
 test("draws a routine result on its own, and the bot's routine approvals at the end of its chat", () => {
-  const result: ChatMessage = { type: "routine_result", id: "m1", at: 5, routineId: "r1", runId: "r1:1", name: "Brief", text: "All clear" };
+  const result: ChatMessage = { type: "routine_result", id: "m1", at: 5, routineId: "r1", runId: "r1:1", name: "Brief", text: "All clear", tookMs: 8000, usage: null };
   const asked = { id: "p1", botId: "b1", conversation: "routine:r1", status: "pending" } as Approval;
   const other = { id: "p2", botId: "b1", conversation: "chat:b1", status: "pending" } as Approval;
   const items = chatItems({ ...emptyChat, messages: [result] }, "b1", [asked, other]);
   expect(items).toEqual([
-    { kind: "routine", id: "m1", at: 5, routineId: "r1", name: "Brief", text: "All clear" },
+    { kind: "routine", id: "m1", at: 5, routineId: "r1", name: "Brief", text: "All clear", stats: "Took 8s" },
     { kind: "routine_approval", id: "approval-p1", approvalId: "p1" },
   ]);
 });

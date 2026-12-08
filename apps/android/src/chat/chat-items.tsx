@@ -32,8 +32,8 @@ function BotItem({ item, chat, botName, focused }: { item: ItemOf<"run" | "routi
   return <Text style={[styles.notice, { color: colors.mutedForeground }]}>{item.text}</Text>;
 }
 
-// A routine run's result: the routine's name, which opens its history, the result, and Reply and Copy. Reply quotes
-// it in the next message.
+// A routine run's result: the routine's name, which opens its history, the result, how long the run took and what it
+// cost, and Reply and Copy. Reply quotes it in the next message.
 function RoutineResult({ item, chat, botName, focused }: { item: ItemOf<"routine">; chat: ChatController; botName: string; focused: boolean }) {
   const { colors } = useTheme();
   const { copied, copy } = useCopied(Clipboard.setStringAsync);
@@ -48,6 +48,7 @@ function RoutineResult({ item, chat, botName, focused }: { item: ItemOf<"routine
       </View>
       <Markdown text={item.text} streaming={false} />
       <View style={styles.footer}>
+        {item.stats === undefined ? null : <Text style={[styles.small, { color: colors.mutedForeground }]}>{item.stats}</Text>}
         <Pressable accessibilityRole="button" onPress={() => chat.replyTo.set({ name: item.name, text: item.text })} hitSlop={8}>
           <Text style={[styles.small, styles.copy, { color: colors.mutedForeground }]}>Reply</Text>
         </Pressable>
@@ -213,7 +214,7 @@ const styles = StyleSheet.create({
   notice: { fontFamily: fontFamilies.body, fontSize: 12, textAlign: "center" },
   failure: { borderWidth: 1, borderRadius: radius.md, padding: space[3], gap: space[2] },
   failureText: { fontFamily: fontFamilies.body, fontSize: 14 },
-  footer: { flexDirection: "row", alignItems: "center", gap: space[3] },
+  footer: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space[3] },
   copy: { fontFamily: fontFamilies.bodySemiBold },
   fold: { borderLeftWidth: 1, paddingLeft: space[3], gap: space[2] },
   thinkingText: { fontFamily: fontFamilies.body, fontSize: 14, lineHeight: 21 },

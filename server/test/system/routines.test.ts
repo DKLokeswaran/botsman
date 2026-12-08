@@ -70,6 +70,10 @@ describe("routines", () => {
     expect(run).toMatchObject({ outcome: "succeeded", scheduledFor: null, error: null });
     const posted = (await chatMessages()).at(-1)!;
     expect(posted).toMatchObject({ type: "routine_result", id: run.messageId, name: "Context check", routineId: created.id, text: "echo: say ROUTINEWORD" });
+    // The run and its posted result both carry what the run cost, and the result how long it took.
+    expect(run.usage?.totalTokens).toBeGreaterThan(0);
+    expect(posted.type === "routine_result" && posted.usage).toEqual(run.usage);
+    expect(posted.type === "routine_result" && posted.tookMs).toBeGreaterThanOrEqual(0);
     // Posting starts no reply.
     await new Promise((resolve) => setTimeout(resolve, 500));
     expect((await chatMessages()).at(-1)).toMatchObject({ type: "routine_result" });

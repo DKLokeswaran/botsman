@@ -1,4 +1,5 @@
 import { arr, bool, int, lit, nullable, obj, oneOf, opt, type Static, str, union } from "@earendil-works/pi-schema";
+import { Usage } from "./chat.ts";
 
 // The most characters each routine field may have.
 export const RoutineLimits = { name: 80, prompt: 8000, cron: 120, timeZone: 64 } as const;
@@ -54,6 +55,8 @@ export const RoutineRun = obj({
   missedUntil: nullable(int()),
   // The chat message a successful run posted.
   messageId: nullable(str()),
+  // The tokens the run used and what they cost, once it has used any.
+  usage: nullable(Usage),
 });
 export type RoutineRun = Static<typeof RoutineRun>;
 

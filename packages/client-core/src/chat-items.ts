@@ -1,6 +1,7 @@
 import { type Approval, type ChatMessage, type LiveState, type LiveTool, type ModelRef, routineIdOfConversation, type ToolCall, type Usage } from "@botsman/protocol";
 import type { ChatState, PendingSend } from "./chat-state.ts";
 import { formatMessageTime, formatUsage } from "./format.ts";
+import { routineStats } from "./routines-view.ts";
 
 // One tool call as a chat shows it: what ran, how far it got, and its result once there is one.
 export type ToolLine = {
@@ -27,7 +28,7 @@ export type ChatItem =
   | RunItem
   | { kind: "notice"; id: string; text: string }
   // A routine run's result, posted on its own, with no message from the owner before it.
-  | { kind: "routine"; id: string; at: number | null; routineId: string; name: string; text: string }
+  | { kind: "routine"; id: string; at: number | null; routineId: string; name: string; text: string; stats: string | undefined }
   // A routine run waiting for the owner. Its run happens outside the chat, so the approval shows on its own.
   | { kind: "routine_approval"; id: string; approvalId: string }
   | { kind: "queued"; id: string; text: string; mode: "steer" | "queue" }
@@ -105,7 +106,7 @@ function groupRuns(messages: ChatMessage[], context: Context): ChatItem[] {
 function standaloneItem(message: Extract<ChatMessage, { type: "user" | "notice" | "routine_result" }>): ChatItem {
   if (message.type === "user") return { kind: "user", id: message.id, at: message.at, text: message.text };
   if (message.type === "notice") return { kind: "notice", id: message.id, text: message.text };
-  return { kind: "routine", id: message.id, at: message.at, routineId: message.routineId, name: message.name, text: message.text };
+  return { kind: "routine", id: message.id, at: message.at, routineId: message.routineId, name: message.name, text: message.text, stats: routineStats(message.tookMs, message.usage) };
 }
 
 function runItem(messages: Assistant[], context: Context): RunItem {

@@ -141,6 +141,8 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX routine_runs_routine ON routine_runs (routine_id, started_at);
   `,
+  // The tokens each routine run used and what they cost, as JSON.
+  `ALTER TABLE routine_runs ADD COLUMN usage TEXT;`,
 ];
 
 // Opens server.db and brings its schema up to date.

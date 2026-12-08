@@ -62,8 +62,8 @@ One owner per server. Anyone else who wants Botsman runs their own server. The p
 - RTN-1. The owner or a bot can create routines on a bot. Schedules are daily, weekdays, weekly, once, or a cron expression. Each routine keeps its own time zone, which starts as the device's.
 - RTN-2. Each run uses its own prompt in a separate conversation, with no chat history.
 - RTN-3. A routine's memory toggle is off by default. Off means the routine gets only its prompt. On loads all four memory files.
-- RTN-4. Every result posts into the bot's chat without starting a reply, and the bot sees it in later turns. Each routine also raises an alert for its results, on by default. A run with nothing to report posts nothing.
-- RTN-5. The owner can pause, resume, run now, edit, delete, and see run history. History opens the message that run posted.
+- RTN-4. Every result posts into the bot's chat without starting a reply, and the bot sees it in later turns. A result counts as unread in the bot list and shows as the bot's preview line. Each routine also raises an alert for its results, on by default. A run with nothing to report posts nothing.
+- RTN-5. The owner can pause, resume, run now, edit, delete, and see run history. History opens the message that run posted. History and each posted result show how long the run took and what it cost.
 - RTN-6. A time that passes while the server is down, or a run would start more than 5 minutes late, is not run. History shows it as missed, one row per outage. A time that comes while the routine's last run is still going is skipped and shown in history.
 - RTN-7. A routine a bot created is labelled, and creating one alerts the owner.
 - RTN-8. A routine run's approvals show in Needs you and in the bot's chat, named with the routine. Allow for this routine covers that routine's later runs.

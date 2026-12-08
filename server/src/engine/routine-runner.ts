@@ -6,7 +6,7 @@ import { ROUTINE_RESULT_KIND, toUsage } from "../events/chat-view.ts";
 import { renderMemorySection } from "../memory/prompt.ts";
 import { MemoryDoc } from "./memory-doc.ts";
 import { RoutineRunDoc, type RoutineTimerInput } from "./routine-tasks.ts";
-import type { EngineServices, RoutineRunRequest, RoutineRunResult } from "./types.ts";
+import type { EngineServices, RoutineResultPost, RoutineRunRequest, RoutineRunResult } from "./types.ts";
 
 type TimerTask = Task<RoutineTimerInput, { phase: "wait" } | { phase: "fire" }, null, object>;
 
@@ -80,12 +80,10 @@ export class RoutineRunner {
 
   // Posts a run's result into the chat as a message the model sees, without starting a reply. Posting again after a
   // restart finds the same message. Returns the message's id.
-  async postResult(runId: string, routineId: string, name: string, text: string): Promise<string> {
+  async postResult(result: RoutineResultPost): Promise<string> {
+    const { runId, name, text } = result;
     const message = { role: "user" as const, content: `Result of your routine "${name}":\n\n${text}`, timestamp: (this.#services.now ?? Date.now)() };
-    const submission = await this.#root.submit(
-      { type: "write", entry: { kind: ROUTINE_RESULT_KIND, data: { routineId, runId, name, text }, model: [message] }, requestId: `routine-result:${runId}` },
-      context,
-    );
+    const submission = await this.#root.submit({ type: "write", entry: { kind: ROUTINE_RESULT_KIND, data: result, model: [message] }, requestId: `routine-result:${runId}` }, context);
     const settled = await submission.wait(context);
     if (settled.status !== "done" || settled.type !== "write") throw new Error(`bot ${this.#botId}: the routine result was not posted: ${settled.status}`);
     return String(settled.entry);

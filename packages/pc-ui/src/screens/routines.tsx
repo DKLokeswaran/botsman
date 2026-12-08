@@ -102,6 +102,7 @@ export function RoutineRunsScreen({ routineId }: { routineId: string }) {
             <span className={`block text-sm font-semibold ${row.failed ? "text-destructive" : ""}`}>{row.title}</span>
             <span className="block text-xs text-muted-foreground">{row.when}</span>
             {row.detail === undefined ? null : <span className="block text-xs text-muted-foreground">{row.detail}</span>}
+            {row.stats === undefined ? null : <span className="block text-xs text-muted-foreground">{row.stats}</span>}
           </span>
           {row.messageId === undefined ? null : (
             <a href={chatHref(routine.botId, row.messageId)} className="shrink-0 text-sm font-semibold text-primary hover:underline">

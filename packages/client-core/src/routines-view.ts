@@ -1,5 +1,6 @@
-import type { Approval, Bot, Routine, RoutineRun, RoutineSchedule } from "@botsman/protocol";
+import type { Approval, Bot, Routine, RoutineRun, RoutineSchedule, Usage } from "@botsman/protocol";
 import { routineIdOfConversation } from "@botsman/protocol";
+import { formatUsage } from "./format.ts";
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
@@ -52,13 +53,33 @@ export function runOutcomeLabel(run: Pick<RoutineRun, "outcome" | "missedCount">
   return run.missedCount > 1 ? `Missed ${run.missedCount} times, server was down` : "Missed, server was down";
 }
 
-export type RunRow = { id: string; title: string; when: string; detail: string | undefined; messageId: string | undefined; failed: boolean };
+export type RunRow = { id: string; title: string; when: string; detail: string | undefined; stats: string | undefined; messageId: string | undefined; failed: boolean };
 
 // One history row: the outcome, when it was, and more about it. A posted result can be opened in the chat.
 export function runRow(run: RoutineRun, timeZone: string): RunRow {
   const at = run.scheduledFor ?? run.startedAt;
   const when = run.outcome === "missed" && run.missedCount > 1 && run.missedUntil !== null ? `${formatRoutineTime(at, timeZone)} to ${formatRoutineTime(run.missedUntil, timeZone)}` : formatRoutineTime(at, timeZone);
-  return { id: run.id, title: runOutcomeLabel(run), when, detail: runDetail(run), messageId: run.messageId ?? undefined, failed: run.outcome === "failed" };
+  return { id: run.id, title: runOutcomeLabel(run), when, detail: runDetail(run), stats: runStats(run), messageId: run.messageId ?? undefined, failed: run.outcome === "failed" };
+}
+
+// How long a finished run took and what it cost. Skipped and missed times never ran, so they have none.
+function runStats(run: RoutineRun): string | undefined {
+  if (run.finishedAt === null || run.outcome === "skipped" || run.outcome === "missed") return undefined;
+  return routineStats(run.finishedAt - run.startedAt, run.usage);
+}
+
+// A run's time and cost as one line, such as "Took 1m 52s · 9.2k tokens · $0.0006".
+export function routineStats(tookMs: number | null, usage: Usage | null): string | undefined {
+  const parts = [...(tookMs === null ? [] : [`Took ${formatDuration(tookMs)}`]), ...(usage === null ? [] : [formatUsage(usage)])];
+  return parts.length === 0 ? undefined : parts.join(" · ");
+}
+
+// A length of time as "8s", "1m 52s", or "1h 5m".
+export function formatDuration(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  return minutes < 60 ? `${minutes}m ${seconds % 60}s` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
 function runDetail(run: RoutineRun): string | undefined {

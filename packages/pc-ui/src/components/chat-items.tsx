@@ -37,7 +37,7 @@ function OwnerMessage({ text, note, muted = false }: { text: string; note?: stri
   );
 }
 
-// A routine run's result: the routine's name, the result, and Copy and Reply. Reply quotes it in the next message.
+// A routine run's result: the routine's name, the result, how long the run took and what it cost, and Copy and Reply. Reply quotes it in the next message.
 function RoutineResult({ item, chat, botName, focused }: { item: ItemOf<"routine">; chat: ChatController; botName: string; focused: boolean }) {
   const { copied, copy } = useCopied((text) => navigator.clipboard.writeText(text));
   return (
@@ -50,7 +50,8 @@ function RoutineResult({ item, chat, botName, focused }: { item: ItemOf<"routine
         <span className="text-xs text-muted-foreground">{messageTime(item.at)}</span>
       </div>
       <Markdown text={item.text} />
-      <div className="flex items-center gap-1 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+        {item.stats === undefined ? null : <span className="mr-2">{item.stats}</span>}
         <button type="button" className="rounded-md px-1.5 py-0.5 font-semibold hover:bg-accent hover:text-foreground" onClick={() => chat.replyTo.set({ name: item.name, text: item.text })}>
           Reply
         </button>

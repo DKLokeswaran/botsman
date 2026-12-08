@@ -23,6 +23,9 @@ export type RoutineToolBackend = (bot: Bot, args: Record<string, unknown>) => Pr
 export type RoutineRunRequest = { readonly runId: string; readonly routineId: string; readonly name: string; readonly prompt: string; readonly memory: boolean };
 
 // How a run ended, with the usage of every reply it made.
+// A run's result as posted into the chat, with how long the run took and what it cost.
+export type RoutineResultPost = { runId: string; routineId: string; name: string; text: string; tookMs: number; usage: Usage | null };
+
 export type RoutineRunResult =
   | { readonly status: "answered"; readonly text: string; readonly usages: { at: number; usage: Usage }[] }
   | { readonly status: "failed"; readonly error: string; readonly usages: { at: number; usage: Usage }[] };

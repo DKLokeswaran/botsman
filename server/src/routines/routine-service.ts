@@ -153,7 +153,7 @@ export class RoutineService {
   }
 
   #startRun(routine: RoutineRecord, runId: string, scheduledFor: number | null): RunRecord {
-    const run: RunRecord = { id: runId, routineId: routine.id, botId: routine.botId, outcome: "running", scheduledFor, startedAt: this.#now(), finishedAt: null, error: null, missedCount: 0, missedUntil: null, conversationId: null, messageId: null };
+    const run: RunRecord = { id: runId, routineId: routine.id, botId: routine.botId, outcome: "running", scheduledFor, startedAt: this.#now(), finishedAt: null, error: null, missedCount: 0, missedUntil: null, conversationId: null, messageId: null, usage: null };
     this.#store.addRun(run);
     this.#runChanged(run);
     this.#changed(routine.id);
@@ -190,9 +190,11 @@ export class RoutineService {
     // A routine deleted while it ran posts nothing; its history went with it.
     if (this.#store.getRun(runId) === undefined || this.#store.getRun(runId)!.outcome !== "running") return undefined;
     for (const { at, usage } of result.usages) this.#parts.recordUsage(bot.id, at, usage);
+    const usage = this.#store.updateRun(runId, { usage: totalUsage(result.usages.map((part) => part.usage)) }).usage;
     if (result.status === "failed") return { outcome: "failed", error: result.error };
     if (result.text === "") return { outcome: "no_result" };
-    const messageId = await this.#parts.engine.postRoutineResult(bot, { runId, routineId: routine.id, name: routine.name, text: result.text });
+    const post = { runId, routineId: routine.id, name: routine.name, text: result.text, tookMs: this.#now() - run.startedAt, usage };
+    const messageId = await this.#parts.engine.postRoutineResult(bot, post);
     return { outcome: "succeeded", messageId };
   }
 
@@ -209,12 +211,12 @@ export class RoutineService {
 
   #recordMissed(routine: RoutineRecord, runId: string, at: number, firedAt: number): void {
     const missed = this.#missedTimes(routine, at, firedAt);
-    const run: RunRecord = { id: runId, routineId: routine.id, botId: routine.botId, outcome: "missed", scheduledFor: at, startedAt: this.#now(), finishedAt: this.#now(), error: null, missedCount: missed.count, missedUntil: missed.last, conversationId: null, messageId: null };
+    const run: RunRecord = { id: runId, routineId: routine.id, botId: routine.botId, outcome: "missed", scheduledFor: at, startedAt: this.#now(), finishedAt: this.#now(), error: null, missedCount: missed.count, missedUntil: missed.last, conversationId: null, messageId: null, usage: null };
     if (this.#store.addRun(run)) this.#runChanged(run);
   }
 
   #recordSkipped(routine: RoutineRecord, runId: string, at: number): void {
-    const run: RunRecord = { id: runId, routineId: routine.id, botId: routine.botId, outcome: "skipped", scheduledFor: at, startedAt: this.#now(), finishedAt: this.#now(), error: null, missedCount: 0, missedUntil: null, conversationId: null, messageId: null };
+    const run: RunRecord = { id: runId, routineId: routine.id, botId: routine.botId, outcome: "skipped", scheduledFor: at, startedAt: this.#now(), finishedAt: this.#now(), error: null, missedCount: 0, missedUntil: null, conversationId: null, messageId: null, usage: null };
     if (this.#store.addRun(run)) this.#runChanged(run);
   }
 
@@ -301,6 +303,19 @@ export class RoutineService {
 }
 
 type RunEnd = { outcome: "succeeded" | "no_result" | "failed"; error?: string; messageId?: string };
+
+// Every reply's tokens and cost added up, or null when there were none.
+function totalUsage(usages: readonly Usage[]): Usage | null {
+  if (usages.length === 0) return null;
+  return usages.reduce((sum, usage) => ({
+    inputTokens: sum.inputTokens + usage.inputTokens,
+    outputTokens: sum.outputTokens + usage.outputTokens,
+    cacheReadTokens: sum.cacheReadTokens + usage.cacheReadTokens,
+    cacheWriteTokens: sum.cacheWriteTokens + usage.cacheWriteTokens,
+    totalTokens: sum.totalTokens + usage.totalTokens,
+    cost: sum.cost + usage.cost,
+  }));
+}
 
 function defaultNextTime(routine: RoutineRecord, after: number): number | null {
   return nextRunAt(routine.schedule, routine.timeZone, after);

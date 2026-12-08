@@ -2,7 +2,7 @@ import type { Bot } from "@botsman/protocol";
 import { notFound } from "../errors.ts";
 import type { ViewEntry } from "../events/chat-view.ts";
 import { BotSession } from "./bot-session.ts";
-import type { ChatView, EngineServices, RoutineRunRequest, RoutineRunResult, SendMode, SendResult } from "./types.ts";
+import type { ChatView, EngineServices, RoutineResultPost, RoutineRunRequest, RoutineRunResult, SendMode, SendResult } from "./types.ts";
 
 // The only module that imports Pi Durable. Opens one Harness per bot and runs its chat.
 export class Engine {
@@ -86,8 +86,8 @@ export class Engine {
   }
 
   // Posts a run's result into the bot's chat without starting a reply. Returns the message's id.
-  async postRoutineResult(bot: Bot, run: { runId: string; routineId: string; name: string; text: string }): Promise<string> {
-    return (await this.open(bot)).routines.postResult(run.runId, run.routineId, run.name, run.text);
+  async postRoutineResult(bot: Bot, result: RoutineResultPost): Promise<string> {
+    return (await this.open(bot)).routines.postResult(result);
   }
 
   async close(botId: string): Promise<void> {

@@ -30,6 +30,7 @@ export default function RoutineRunsScreen() {
             <Text style={[styles.title, { color: row.failed ? colors.destructive : colors.foreground }]}>{row.title}</Text>
             <Text style={[styles.small, { color: colors.mutedForeground }]}>{row.when}</Text>
             {row.detail === undefined ? null : <Text style={[styles.small, { color: colors.mutedForeground }]}>{row.detail}</Text>}
+            {row.stats === undefined ? null : <Text style={[styles.small, { color: colors.mutedForeground }]}>{row.stats}</Text>}
           </View>
           {row.messageId === undefined ? null : <Button label="Open in chat" variant="text" onPress={() => open(row.messageId!)} />}
         </View>

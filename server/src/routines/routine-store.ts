@@ -1,4 +1,4 @@
-import { ROUTINE_HISTORY_LIMIT, type Routine, type RoutineRun, type RoutineSchedule, type RoutineStatus, type RunOutcome } from "@botsman/protocol";
+import { ROUTINE_HISTORY_LIMIT, type Routine, type RoutineRun, type RoutineSchedule, type RoutineStatus, type RunOutcome, type Usage } from "@botsman/protocol";
 import { notFound } from "../errors.ts";
 import type { Database, Row } from "../store/database.ts";
 
@@ -10,7 +10,7 @@ export type RunRecord = RoutineRun & { conversationId: string | null };
 
 export type NewRoutine = Pick<RoutineRecord, "id" | "botId" | "name" | "prompt" | "schedule" | "timeZone" | "memory" | "alert" | "createdBy">;
 export type RoutineChange = Partial<Pick<RoutineRecord, "name" | "prompt" | "schedule" | "timeZone" | "memory" | "alert" | "status" | "nextRunAt" | "timerId">>;
-export type RunChange = Partial<Pick<RunRecord, "outcome" | "finishedAt" | "error" | "conversationId" | "messageId">>;
+export type RunChange = Partial<Pick<RunRecord, "outcome" | "finishedAt" | "error" | "conversationId" | "messageId" | "usage">>;
 
 const ROUTINE_COLUMNS: Record<keyof RoutineChange, string> = {
   name: "name",
@@ -24,7 +24,7 @@ const ROUTINE_COLUMNS: Record<keyof RoutineChange, string> = {
   timerId: "timer_id",
 };
 
-const RUN_COLUMNS: Record<keyof RunChange, string> = { outcome: "outcome", finishedAt: "finished_at", error: "error", conversationId: "conversation_id", messageId: "message_id" };
+const RUN_COLUMNS: Record<keyof RunChange, string> = { outcome: "outcome", finishedAt: "finished_at", error: "error", conversationId: "conversation_id", messageId: "message_id", usage: "usage" };
 
 // Routines and their run history in server.db.
 export class RoutineStore {
@@ -84,10 +84,10 @@ export class RoutineStore {
   addRun(run: RunRecord): boolean {
     const result = this.#db
       .prepare(
-        `INSERT OR IGNORE INTO routine_runs (id, routine_id, bot_id, outcome, scheduled_for, started_at, finished_at, error, missed_count, missed_until, conversation_id, message_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT OR IGNORE INTO routine_runs (id, routine_id, bot_id, outcome, scheduled_for, started_at, finished_at, error, missed_count, missed_until, conversation_id, message_id, usage)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(run.id, run.routineId, run.botId, run.outcome, run.scheduledFor, run.startedAt, run.finishedAt, run.error, run.missedCount, run.missedUntil, run.conversationId, run.messageId);
+      .run(run.id, run.routineId, run.botId, run.outcome, run.scheduledFor, run.startedAt, run.finishedAt, run.error, run.missedCount, run.missedUntil, run.conversationId, run.messageId, usageColumn(run.usage));
     if (result.changes > 0) this.#trimHistory(run.routineId);
     return result.changes > 0;
   }
@@ -100,7 +100,8 @@ export class RoutineStore {
   updateRun(id: string, change: RunChange): RunRecord {
     const entries = Object.entries(change).filter(([, value]) => value !== undefined) as [keyof RunChange, unknown][];
     const sets = entries.map(([key]) => `${RUN_COLUMNS[key]} = ?`).join(", ");
-    this.#db.prepare(`UPDATE routine_runs SET ${sets} WHERE id = ?`).run(...(entries.map(([, value]) => value) as never[]), id);
+    const values = entries.map(([key, value]) => (key === "usage" ? usageColumn(value as Usage | null) : value));
+    this.#db.prepare(`UPDATE routine_runs SET ${sets} WHERE id = ?`).run(...(values as never[]), id);
     return this.getRun(id)!;
   }
 
@@ -183,5 +184,10 @@ function toRun(row: Row): RunRecord {
     missedUntil: row.missed_until === null ? null : Number(row.missed_until),
     conversationId: row.conversation_id === null ? null : String(row.conversation_id),
     messageId: row.message_id === null ? null : String(row.message_id),
+    usage: row.usage === null || row.usage === undefined ? null : (JSON.parse(String(row.usage)) as Usage),
   };
+}
+
+function usageColumn(usage: Usage | null): string | null {
+  return usage === null ? null : JSON.stringify(usage);
 }
