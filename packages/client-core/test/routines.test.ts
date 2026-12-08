@@ -97,6 +97,7 @@ test("a finished run shows how long it took and what it cost", () => {
   expect(runRow(run({ outcome: "running", finishedAt: null }), KOLKATA).stats).toBeUndefined();
   expect(runRow(run({ outcome: "skipped" }), KOLKATA).stats).toBeUndefined();
   expect(routineStats(3_900_000, null)).toBe("Took 1h 5m");
+  expect(routineStats(undefined, undefined)).toBeUndefined();
 });
 
 test("groups routines under their bots, in bot order", () => {

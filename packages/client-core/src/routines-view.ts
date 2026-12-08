@@ -68,9 +68,10 @@ function runStats(run: RoutineRun): string | undefined {
   return routineStats(run.finishedAt - run.startedAt, run.usage);
 }
 
-// A run's time and cost as one line, such as "Took 1m 52s · 9.2k tokens · $0.0006".
-export function routineStats(tookMs: number | null, usage: Usage | null): string | undefined {
-  const parts = [...(tookMs === null ? [] : [`Took ${formatDuration(tookMs)}`]), ...(usage === null ? [] : [formatUsage(usage)])];
+// A run's time and cost as one line, such as "Took 1m 52s · 9.2k tokens · $0.0006". Runs and results the app
+// cached before runs saved their cost have neither field.
+export function routineStats(tookMs: number | null | undefined, usage: Usage | null | undefined): string | undefined {
+  const parts = [...(tookMs == null ? [] : [`Took ${formatDuration(tookMs)}`]), ...(usage == null ? [] : [formatUsage(usage)])];
   return parts.length === 0 ? undefined : parts.join(" · ");
 }
 
