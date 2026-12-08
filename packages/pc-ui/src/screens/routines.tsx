@@ -45,7 +45,7 @@ function RoutineCardView({ routine }: { routine: Routine }) {
         {card.createdBy === undefined ? null : <span className="rounded border border-border px-1.5 text-xs text-muted-foreground">{card.createdBy}</span>}
       </div>
       <CardLines card={card} />
-      <RoutineButtons routine={routine} card={card} />
+      <RoutineButtons routine={routine} />
     </article>
   );
 }
@@ -62,13 +62,13 @@ function CardLines({ card }: { card: RoutineCard }) {
 }
 
 // Pause or Resume, Run now, Edit, and History.
-function RoutineButtons({ routine, card }: { routine: Routine; card: RoutineCard }) {
-  const { pause, runNow, error, canRunNow } = useRoutineActions(routine);
+function RoutineButtons({ routine }: { routine: Routine }) {
+  const { pause, pauseLabel, runNow, error, canRunNow } = useRoutineActions(routine);
   return (
     <>
       <div className="flex flex-wrap gap-2">
         <Button disabled={pause.busy} onClick={() => void pause.run()}>
-          {card.pauseLabel}
+          {pauseLabel}
         </Button>
         <Button disabled={!canRunNow || runNow.busy} onClick={() => void runNow.run()}>
           Run now
@@ -88,14 +88,14 @@ function RoutineButtons({ routine, card }: { routine: Routine; card: RoutineCard
 // A routine's last runs, newest first. A posted result opens at its message in the chat.
 export function RoutineRunsScreen({ routineId }: { routineId: string }) {
   const routine = useRoutine(routineId);
-  const { rows, subtitle, loading, error } = useRoutineRuns(routine);
+  const { rows, subtitle, loading, emptyText, error } = useRoutineRuns(routine);
   if (routine === undefined) return <p className="p-6 text-muted-foreground">That routine is gone.</p>;
   return (
     <Page title={routine.name} subtitle={subtitle} back={routinesHref(routine.botId)}>
       <p className="text-sm text-muted-foreground">The last 100 runs. Open shows a posted result in the bot's chat.</p>
       <ErrorText>{error}</ErrorText>
       {loading ? <p className="text-sm text-muted-foreground">Loading…</p> : null}
-      {!loading && rows.length === 0 ? <p className="text-sm text-muted-foreground">No runs yet.</p> : null}
+      {emptyText === undefined ? null : <p className="text-sm text-muted-foreground">{emptyText}</p>}
       {rows.map((row) => (
         <div key={row.id} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
           <span className="min-w-0">

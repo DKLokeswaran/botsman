@@ -10,7 +10,7 @@ export default function RoutineRunsScreen() {
   const { routineId } = useLocalSearchParams<{ routineId: string }>();
   const { colors } = useTheme();
   const routine = useRoutine(routineId);
-  const { rows, subtitle, loading, error } = useRoutineRuns(routine);
+  const { rows, subtitle, loading, emptyText, error } = useRoutineRuns(routine);
   if (routine === undefined)
     return (
       <Page title="History">
@@ -23,7 +23,7 @@ export default function RoutineRunsScreen() {
       <Note>The last 100 runs. Open shows a posted result in the bot's chat.</Note>
       <ErrorText>{error}</ErrorText>
       {loading ? <Note>Loading…</Note> : null}
-      {!loading && rows.length === 0 ? <Note>No runs yet.</Note> : null}
+      {emptyText === undefined ? null : <Note>{emptyText}</Note>}
       {rows.map((row) => (
         <View key={row.id} style={[styles.row, { borderColor: colors.border }]}>
           <View style={styles.text}>

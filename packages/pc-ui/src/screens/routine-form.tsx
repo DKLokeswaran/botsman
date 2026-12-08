@@ -112,7 +112,7 @@ function ScheduleFields({ form }: { form: Form }) {
         {form.preview}
       </p>
       <Button variant="text" className="self-start" onClick={form.toggleCron}>
-        {draft.cronOn ? "Hide cron" : "Advanced: cron"}
+        {form.cronLabel}
       </Button>
       <Field label="Time zone" spellCheck={false} maxLength={form.limits.timeZone} value={draft.timeZone} hint="Times are on this clock. New routines start with this device's time zone." onChange={(event) => change({ timeZone: event.target.value })} />
     </div>
@@ -159,12 +159,12 @@ function Choices({ form }: { form: Form }) {
 
 // A saved routine's other buttons.
 function RoutineTools({ routine, back }: { routine: Routine; back: string }) {
-  const { pause, runNow, error, canRunNow } = useRoutineActions(routine);
+  const { pause, pauseLabel, runNow, error, canRunNow } = useRoutineActions(routine);
   return (
     <div className="flex flex-col gap-2 border-t border-border pt-4">
       <div className="flex flex-wrap gap-2">
         <Button disabled={pause.busy} onClick={() => void pause.run()}>
-          {routine.status === "paused" ? "Resume" : "Pause"}
+          {pauseLabel}
         </Button>
         <Button disabled={!canRunNow || runNow.busy} onClick={() => void runNow.run()}>
           Run now

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ChatController } from "../chat-controller.ts";
 import type { ChatItem } from "../chat-items.ts";
 import { applyTemplate, blankDraft, deviceTimeZone, draftFromRoutine, draftProblem, draftToCreate, draftToUpdate, type RoutineDraft, schedulePreview, toggleCron, toggleDay } from "../routine-form.ts";
-import { routineCard, routineGroups, runRow, scheduleLabel } from "../routines-view.ts";
+import { pauseLabel, routineCard, routineGroups, runRow, scheduleLabel } from "../routines-view.ts";
 import { useBotsmanClient } from "./client-context.tsx";
 import { useAction } from "./use-action.ts";
 import { useLoaded } from "./use-loaded.ts";
@@ -32,12 +32,12 @@ export function useRoutine(routineId: string): Routine | undefined {
   return useServerState().routines.find((routine) => routine.id === routineId);
 }
 
-// A routine card's buttons: pause or resume, and run now.
+// A routine's buttons: pause or resume, with its label, and run now.
 export function useRoutineActions(routine: Routine) {
   const client = useBotsmanClient();
   const pause = useAction(() => (routine.status === "paused" ? client.resumeRoutine(routine.id) : client.pauseRoutine(routine.id)));
   const runNow = useAction(() => client.runRoutine(routine.id));
-  return { pause, runNow, error: pause.error ?? runNow.error, canRunNow: !routine.running };
+  return { pause, pauseLabel: pauseLabel(routine), runNow, error: pause.error ?? runNow.error, canRunNow: !routine.running };
 }
 
 // A routine card's text, kept current with the bot list.
@@ -64,6 +64,7 @@ export function useRoutineForm(routine: Routine | undefined, botId: string | und
     template: (templateId: string) => setDraft((current) => applyTemplate(current, templateId)),
     toggleDay: (day: number) => setDraft((current) => toggleDay(current, day)),
     toggleCron: () => setDraft((current) => toggleCron(current)),
+    cronLabel: draft.cronOn ? "Hide cron" : "Advanced: cron",
     preview,
     // Why Save is off, unless the schedule line already says it.
     saveHint: problem === preview ? undefined : problem,
@@ -85,14 +86,16 @@ export function useDeleteRoutine(routine: Routine, onDeleted: () => void) {
   return { asking, setAsking, question, remove: () => void remove.run(), busy: remove.busy, error: remove.error };
 }
 
-// A routine's history, newest first. It loads again whenever the routine's last run changes.
+// A routine's history, newest first, and what to say when it has no runs. It loads again whenever the routine's last
+// run changes.
 export function useRoutineRuns(routine: Routine | undefined) {
   const client = useBotsmanClient();
   const last = routine?.lastRun;
   const loaded = useLoaded(() => (routine === undefined ? Promise.resolve([]) : client.routineRuns(routine.id)), [client, routine?.id, last?.id, last?.outcome]);
   const rows = useMemo(() => (routine === undefined ? [] : (loaded.value ?? []).map((run) => runRow(run, routine.timeZone))), [loaded.value, routine]);
   const subtitle = routine === undefined ? "" : `History · ${scheduleLabel(routine.schedule)}`;
-  return { rows, subtitle, loading: loaded.value === undefined && loaded.error === undefined, error: loaded.error };
+  const loading = loaded.value === undefined && loaded.error === undefined;
+  return { rows, subtitle, loading, emptyText: !loading && rows.length === 0 ? "No runs yet." : undefined, error: loaded.error };
 }
 
 // A message to show in a chat, such as the result a routine posted: earlier history loads until it is there.

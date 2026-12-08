@@ -44,7 +44,7 @@ function RoutineCardView({ routine }: { routine: Routine }) {
         {card.createdBy === undefined ? null : <Text style={[styles.tag, { color: colors.mutedForeground, borderColor: colors.border, borderWidth: 1 }]}>{card.createdBy}</Text>}
       </View>
       <CardLines card={card} />
-      <RoutineButtons routine={routine} card={card} />
+      <RoutineButtons routine={routine} />
     </View>
   );
 }
@@ -64,12 +64,12 @@ function CardLines({ card }: { card: RoutineCard }) {
 }
 
 // Pause or Resume, Run now, Edit, and History.
-function RoutineButtons({ routine, card }: { routine: Routine; card: RoutineCard }) {
-  const { pause, runNow, error, canRunNow } = useRoutineActions(routine);
+function RoutineButtons({ routine }: { routine: Routine }) {
+  const { pause, pauseLabel, runNow, error, canRunNow } = useRoutineActions(routine);
   return (
     <>
       <View style={styles.buttons}>
-        <Button label={card.pauseLabel} disabled={pause.busy} onPress={() => void pause.run()} />
+        <Button label={pauseLabel} disabled={pause.busy} onPress={() => void pause.run()} />
         <Button label="Run now" disabled={!canRunNow || runNow.busy} onPress={() => void runNow.run()} />
         <Button label="Edit" onPress={() => router.push({ pathname: "/routine-edit/[routineId]", params: { routineId: routine.id } })} />
         <Button label="History" onPress={() => router.push({ pathname: "/routine-runs/[routineId]", params: { routineId: routine.id } })} />

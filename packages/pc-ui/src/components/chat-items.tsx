@@ -39,7 +39,7 @@ function OwnerMessage({ text, note, muted = false }: { text: string; note?: stri
 
 // A routine run's result: the routine's name, the result, how long the run took and what it cost, and Copy and Reply. Reply quotes it in the next message.
 function RoutineResult({ item, chat, botName, focused }: { item: ItemOf<"routine">; chat: ChatController; botName: string; focused: boolean }) {
-  const { copied, copy } = useCopied((text) => navigator.clipboard.writeText(text));
+  const { label: copyLabel, copy } = useCopied((text) => navigator.clipboard.writeText(text));
   return (
     <article id={`message-${item.id}`} className={`flex scroll-mt-6 flex-col gap-2 rounded-xl border bg-card p-4 ${focused ? "border-primary" : "border-border"}`}>
       <div className="flex flex-wrap items-baseline gap-x-2">
@@ -56,7 +56,7 @@ function RoutineResult({ item, chat, botName, focused }: { item: ItemOf<"routine
           Reply
         </button>
         <button type="button" className="rounded-md px-1.5 py-0.5 font-semibold hover:bg-accent hover:text-foreground" onClick={() => void copy(item.text)}>
-          {copied ? "Copied" : "Copy"}
+          {copyLabel}
         </button>
       </div>
     </article>
@@ -116,7 +116,7 @@ function Run({ item, botName }: { item: RunItem; botName: string }) {
 
 // Under a finished run: its tokens and cost, and Copy for everything it said.
 function RunFooter({ item }: { item: RunItem }) {
-  const { copied, copy } = useCopied((text) => navigator.clipboard.writeText(text));
+  const { label: copyLabel, copy } = useCopied((text) => navigator.clipboard.writeText(text));
   const footer = runFooter(item);
   if (footer === undefined) return null;
   const { usage, copyText } = footer;
@@ -125,7 +125,7 @@ function RunFooter({ item }: { item: RunItem }) {
       {usage === undefined ? null : <span>{usage}</span>}
       {copyText === undefined ? null : (
         <button type="button" className="rounded-md px-1.5 py-0.5 font-semibold hover:bg-accent hover:text-foreground" onClick={() => void copy(copyText)}>
-          {copied ? "Copied" : "Copy"}
+          {copyLabel}
         </button>
       )}
     </div>

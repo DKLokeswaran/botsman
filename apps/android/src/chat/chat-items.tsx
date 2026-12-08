@@ -36,7 +36,7 @@ function BotItem({ item, chat, botName, focused }: { item: ItemOf<"run" | "routi
 // cost, and Reply and Copy. Reply quotes it in the next message.
 function RoutineResult({ item, chat, botName, focused }: { item: ItemOf<"routine">; chat: ChatController; botName: string; focused: boolean }) {
   const { colors } = useTheme();
-  const { copied, copy } = useCopied(Clipboard.setStringAsync);
+  const { label: copyLabel, copy } = useCopied(Clipboard.setStringAsync);
   return (
     <View style={[styles.routine, { backgroundColor: colors.card, borderColor: focused ? colors.primary : colors.border }]}>
       <View style={styles.nameLine}>
@@ -53,7 +53,7 @@ function RoutineResult({ item, chat, botName, focused }: { item: ItemOf<"routine
           <Text style={[styles.small, styles.copy, { color: colors.mutedForeground }]}>Reply</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={() => void copy(item.text)} hitSlop={8}>
-          <Text style={[styles.small, styles.copy, { color: colors.mutedForeground }]}>{copied ? "Copied" : "Copy"}</Text>
+          <Text style={[styles.small, styles.copy, { color: colors.mutedForeground }]}>{copyLabel}</Text>
         </Pressable>
       </View>
     </View>
@@ -131,7 +131,7 @@ function Run({ item, botName }: { item: RunItem; botName: string }) {
 // Under a finished run: its tokens and cost, and Copy for everything it said.
 function RunFooter({ item }: { item: RunItem }) {
   const { colors } = useTheme();
-  const { copied, copy } = useCopied(Clipboard.setStringAsync);
+  const { label: copyLabel, copy } = useCopied(Clipboard.setStringAsync);
   const footer = runFooter(item);
   if (footer === undefined) return null;
   const { usage, copyText } = footer;
@@ -140,7 +140,7 @@ function RunFooter({ item }: { item: RunItem }) {
       {usage === undefined ? null : <Text style={[styles.small, { color: colors.mutedForeground }]}>{usage}</Text>}
       {copyText === undefined ? null : (
         <Pressable accessibilityRole="button" onPress={() => void copy(copyText)} hitSlop={8}>
-          <Text style={[styles.small, styles.copy, { color: colors.mutedForeground }]}>{copied ? "Copied" : "Copy"}</Text>
+          <Text style={[styles.small, styles.copy, { color: colors.mutedForeground }]}>{copyLabel}</Text>
         </Pressable>
       )}
     </View>

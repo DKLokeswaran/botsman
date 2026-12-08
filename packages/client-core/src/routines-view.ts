@@ -99,7 +99,6 @@ export type RoutineCard = {
   next: string;
   lastRun: string | undefined;
   createdBy: string | undefined;
-  pauseLabel: "Pause" | "Resume";
 };
 
 // What a routine's card shows.
@@ -114,8 +113,12 @@ export function routineCard(routine: Routine, bots: readonly Bot[]): RoutineCard
     next: nextRunLine(routine),
     lastRun: last === null ? undefined : `Last run: ${runOutcomeLabel(last)} · ${formatRoutineTime(last.scheduledFor ?? last.startedAt, routine.timeZone)}`,
     createdBy: maker === undefined ? undefined : `Created by ${maker}`,
-    pauseLabel: routine.status === "paused" ? "Resume" : "Pause",
   };
+}
+
+// The button that pauses a routine, or resumes a paused one.
+export function pauseLabel(routine: Routine): "Pause" | "Resume" {
+  return routine.status === "paused" ? "Resume" : "Pause";
 }
 
 export type RoutineGroup = { bot: Bot; cards: RoutineCard[] };

@@ -26,7 +26,7 @@ import {
   toggleCron,
   toggleDay,
 } from "../src/index.ts";
-import { routineStats } from "../src/routines-view.ts";
+import { pauseLabel, routineStats } from "../src/routines-view.ts";
 
 const KOLKATA = "Asia/Kolkata";
 // Tuesday 8 December 2026, 06:00 in Kolkata.
@@ -75,8 +75,14 @@ test("a card says when the routine runs next, or why it won't", () => {
   expect(nextRunLine(routine({ status: "paused" }))).toMatch(/^Paused/);
   expect(nextRunLine(routine({ status: "finished", nextRunAt: null }))).toMatch(/^Finished/);
   const card = routineCard(routine({ createdBy: "b1", running: true, lastRun: run({ outcome: "no_result" }) }), [bot("b1", "Atlas")]);
-  expect(card).toMatchObject({ tag: "Running", createdBy: "Created by Atlas", details: `Alert on · Memory off · ${KOLKATA}`, pauseLabel: "Pause" });
+  expect(card).toMatchObject({ tag: "Running", createdBy: "Created by Atlas", details: `Alert on · Memory off · ${KOLKATA}` });
   expect(card.lastRun).toBe("Last run: No result · Tue 8 Dec, 07:00");
+});
+
+test("a paused routine's button resumes it, and any other status pauses it", () => {
+  expect(pauseLabel(routine({ status: "paused" }))).toBe("Resume");
+  expect(pauseLabel(routine())).toBe("Pause");
+  expect(pauseLabel(routine({ status: "finished", nextRunAt: null }))).toBe("Pause");
 });
 
 test("names every history outcome", () => {
