@@ -41,7 +41,7 @@ function RoutineResult({ item, chat, botName, focused }: { item: ItemOf<"routine
     <View style={[styles.routine, { backgroundColor: colors.card, borderColor: focused ? colors.primary : colors.border }]}>
       <View style={styles.nameLine}>
         <Text style={[styles.name, { color: colors.foreground }]}>{botName.toUpperCase()}</Text>
-        <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: "/routine-runs/[routineId]", params: { routineId: item.routineId } })} hitSlop={8}>
+        <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: "/routine-runs/[routineId]", params: { routineId: item.routineId } })} hitSlop={8} style={styles.shrink}>
           <Text style={[styles.small, styles.copy, { color: colors.primary }]}>Routine · {item.name}</Text>
         </Pressable>
         <Text style={[styles.small, { color: colors.mutedForeground }]}>{messageTime(item.at)}</Text>
@@ -207,7 +207,9 @@ const styles = StyleSheet.create({
   routine: { gap: space[2], borderWidth: 1, borderRadius: radius.lg, padding: space[4] },
   tool: { gap: space[2] },
   row: { flexDirection: "row", gap: space[2] },
-  nameLine: { flexDirection: "row", alignItems: "baseline", gap: space[2] },
+  // A long routine name wraps, and the time moves to the next line when it no longer fits.
+  nameLine: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: space[2] },
+  shrink: { flexShrink: 1 },
   name: { fontFamily: fontFamilies.display, fontSize: 13 },
   body: { fontFamily: fontFamilies.body, fontSize: 15, lineHeight: 23 },
   small: { fontFamily: fontFamilies.body, fontSize: 12 },

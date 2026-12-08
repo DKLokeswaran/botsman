@@ -42,12 +42,12 @@ function RoutineResult({ item, chat, botName, focused }: { item: ItemOf<"routine
   const { copied, copy } = useCopied((text) => navigator.clipboard.writeText(text));
   return (
     <article id={`message-${item.id}`} className={`flex scroll-mt-6 flex-col gap-2 rounded-xl border bg-card p-4 ${focused ? "border-primary" : "border-border"}`}>
-      <div className="flex items-baseline gap-2">
-        <span className="font-display text-sm font-bold uppercase">{botName}</span>
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span className="font-display text-sm font-bold whitespace-nowrap uppercase">{botName}</span>
         <a href={routineRunsHref(item.routineId)} className="text-xs font-semibold text-primary hover:underline">
           Routine · {item.name}
         </a>
-        <span className="text-xs text-muted-foreground">{messageTime(item.at)}</span>
+        <span className="text-xs whitespace-nowrap text-muted-foreground">{messageTime(item.at)}</span>
       </div>
       <Markdown text={item.text} />
       <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
