@@ -63,13 +63,13 @@ function CardLines({ card }: { card: RoutineCard }) {
   );
 }
 
-// Pause or Resume, Run now, Edit, and History.
+// Pause or Resume unless finished, Run now, Edit, and History.
 function RoutineButtons({ routine }: { routine: Routine }) {
   const { pause, pauseLabel, runNow, error, canRunNow } = useRoutineActions(routine);
   return (
     <>
       <View style={styles.buttons}>
-        <Button label={pauseLabel} disabled={pause.busy} onPress={() => void pause.run()} />
+        {pauseLabel !== undefined && <Button label={pauseLabel} disabled={pause.busy} onPress={() => void pause.run()} />}
         <Button label="Run now" disabled={!canRunNow || runNow.busy} onPress={() => void runNow.run()} />
         <Button label="Edit" onPress={() => router.push({ pathname: "/routine-edit/[routineId]", params: { routineId: routine.id } })} />
         <Button label="History" onPress={() => router.push({ pathname: "/routine-runs/[routineId]", params: { routineId: routine.id } })} />

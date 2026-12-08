@@ -1,4 +1,4 @@
-import type { RoutineSchedule } from "./routines.ts";
+import { DATE_PATTERN, type RoutineSchedule, TIME_OF_DAY_PATTERN } from "./routines.ts";
 
 // A parsed five-field cron expression: the allowed values of each field, and whether the day fields were restricted.
 export type CronSpec = {
@@ -75,8 +75,18 @@ export function scheduleProblem(schedule: RoutineSchedule): string | undefined {
     const parsed = parseCron(schedule.cron);
     return "error" in parsed ? parsed.error : undefined;
   }
+  if (!new RegExp(TIME_OF_DAY_PATTERN).test(schedule.time)) return "Times run from 00:00 to 23:59.";
   if (schedule.kind === "weekly" && schedule.days.length === 0) return "Pick at least one day.";
+  if (schedule.kind === "once" && !isRealDate(schedule.date)) return "That date isn't on the calendar.";
   return undefined;
+}
+
+// Whether a YYYY-MM-DD date is on the calendar, so 2026-02-31 isn't.
+function isRealDate(date: string): boolean {
+  if (!new RegExp(DATE_PATTERN).test(date)) return false;
+  const [year, month, day] = date.split("-").map(Number) as [number, number, number];
+  const at = new Date(Date.UTC(year, month - 1, day));
+  return at.getUTCMonth() === month - 1 && at.getUTCDate() === day;
 }
 
 // Whether a name is a time zone this runtime knows, such as `Asia/Kolkata`.
@@ -149,8 +159,9 @@ function dateParts(date: string, time: string): LocalTime {
 // time skipped when clocks go forward moves forward by the change.
 export function localToUtc(local: LocalTime, timeZone: string): number {
   const asUtc = Date.UTC(local.year, local.month - 1, local.day, local.hour, local.minute);
-  // The zone's offset half a day either side covers any one clock change that day.
-  const candidates = [asUtc - offsetAt(asUtc - DAY_MS / 2, timeZone), asUtc - offsetAt(asUtc + DAY_MS / 2, timeZone)];
+  // The zone's offset a day either side of the local time read as UTC brackets the real instant in any zone, whose
+  // offset is at most 14 hours, so it covers any one clock change that day.
+  const candidates = [asUtc - offsetAt(asUtc - DAY_MS, timeZone), asUtc - offsetAt(asUtc + DAY_MS, timeZone)];
   const exact = candidates.filter((instant) => sameLocalTime(zonedParts(instant, timeZone), local));
   return exact.length > 0 ? Math.min(...exact) : Math.max(...candidates);
 }

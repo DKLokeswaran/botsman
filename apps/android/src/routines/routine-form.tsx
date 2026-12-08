@@ -115,13 +115,13 @@ function DayPicker({ form }: { form: Form }) {
   );
 }
 
-// A saved routine's other buttons: Pause or Resume, Run now, History, and Delete.
+// A saved routine's other buttons: Pause or Resume unless finished, Run now, History, and Delete.
 export function RoutineTools({ routine }: { routine: Routine }) {
   const { pause, pauseLabel, runNow, error, canRunNow } = useRoutineActions(routine);
   return (
     <>
       <View style={styles.wrap}>
-        <Button label={pauseLabel} disabled={pause.busy} onPress={() => void pause.run()} />
+        {pauseLabel !== undefined && <Button label={pauseLabel} disabled={pause.busy} onPress={() => void pause.run()} />}
         <Button label="Run now" disabled={!canRunNow || runNow.busy} onPress={() => void runNow.run()} />
         <Button label="History" onPress={() => router.push({ pathname: "/routine-runs/[routineId]", params: { routineId: routine.id } })} />
       </View>

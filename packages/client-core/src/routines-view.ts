@@ -116,8 +116,9 @@ export function routineCard(routine: Routine, bots: readonly Bot[]): RoutineCard
   };
 }
 
-// The button that pauses a routine, or resumes a paused one.
-export function pauseLabel(routine: Routine): "Pause" | "Resume" {
+// The button that pauses a routine, or resumes a paused one. A finished routine has none: only an edit gives it a time.
+export function pauseLabel(routine: Routine): "Pause" | "Resume" | undefined {
+  if (routine.status === "finished") return undefined;
   return routine.status === "paused" ? "Resume" : "Pause";
 }
 

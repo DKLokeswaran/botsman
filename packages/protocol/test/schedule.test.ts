@@ -62,6 +62,13 @@ describe("next run", () => {
     expect(localToUtc({ year: 2026, month: 11, day: 1, hour: 1, minute: 30 }, "America/New_York")).toBe(utc("2026-11-01T05:30:00Z"));
   });
 
+  it("handles both clock changes in a zone far ahead of UTC", () => {
+    // On 2026-09-27 Auckland's clocks jump from 02:00 to 03:00, so 02:30 runs at 03:30, 14:30 UTC the day before.
+    expect(localToUtc({ year: 2026, month: 9, day: 27, hour: 2, minute: 30 }, "Pacific/Auckland")).toBe(utc("2026-09-26T14:30:00Z"));
+    // On 2026-04-05 Auckland's 02:30 happens at 13:30 and again at 14:30 UTC the day before.
+    expect(localToUtc({ year: 2026, month: 4, day: 5, hour: 2, minute: 30 }, "Pacific/Auckland")).toBe(utc("2026-04-04T13:30:00Z"));
+  });
+
   it("is the given time for once, and null once it has passed", () => {
     const schedule = { kind: "once", date: "2026-12-24", time: "18:00" } as const;
     expect(nextRunAt(schedule, "UTC", utc("2026-12-01T00:00:00Z"))).toBe(utc("2026-12-24T18:00:00Z"));
@@ -82,6 +89,12 @@ describe("schedule checks", () => {
   it("report a bad cron and accept a good one", () => {
     expect(scheduleProblem({ kind: "cron", cron: "nope" })).toBeDefined();
     expect(scheduleProblem({ kind: "cron", cron: "0 * * * *" })).toBeUndefined();
+  });
+
+  it("refuse a time of day or a date that doesn't exist", () => {
+    expect(scheduleProblem({ kind: "daily", time: "25:00" })).toBe("Times run from 00:00 to 23:59.");
+    expect(scheduleProblem({ kind: "once", date: "2026-02-31", time: "07:00" })).toBe("That date isn't on the calendar.");
+    expect(scheduleProblem({ kind: "once", date: "2028-02-29", time: "07:00" })).toBeUndefined();
   });
 
   it("know real time zones", () => {

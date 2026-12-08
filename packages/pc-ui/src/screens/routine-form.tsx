@@ -163,9 +163,11 @@ function RoutineTools({ routine, back }: { routine: Routine; back: string }) {
   return (
     <div className="flex flex-col gap-2 border-t border-border pt-4">
       <div className="flex flex-wrap gap-2">
-        <Button disabled={pause.busy} onClick={() => void pause.run()}>
-          {pauseLabel}
-        </Button>
+        {pauseLabel !== undefined && (
+          <Button disabled={pause.busy} onClick={() => void pause.run()}>
+            {pauseLabel}
+          </Button>
+        )}
         <Button disabled={!canRunNow || runNow.busy} onClick={() => void runNow.run()}>
           Run now
         </Button>

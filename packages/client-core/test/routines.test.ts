@@ -82,7 +82,7 @@ test("a card says when the routine runs next, or why it won't", () => {
 test("a paused routine's button resumes it, and any other status pauses it", () => {
   expect(pauseLabel(routine({ status: "paused" }))).toBe("Resume");
   expect(pauseLabel(routine())).toBe("Pause");
-  expect(pauseLabel(routine({ status: "finished", nextRunAt: null }))).toBe("Pause");
+  expect(pauseLabel(routine({ status: "finished", nextRunAt: null }))).toBeUndefined();
 });
 
 test("names every history outcome", () => {
@@ -131,6 +131,13 @@ test("the schedule preview gives the next run, or what is wrong", () => {
   expect(draftProblem(passed, NOW)).toBe("That time has already passed. Pick a later one.");
   expect(schedulePreview({ ...draft, cronOn: true, cron: "61 * * * *" }, NOW)).toMatch(/minute/);
   expect(schedulePreview({ ...draft, cronOn: true, cron: "0 0 30 2 *" }, NOW)).toBe("This expression never runs.");
+});
+
+test("a time zone still being typed, a time past 23:59, or a date not on the calendar stops the form", () => {
+  const draft = { ...blankDraft("b1", KOLKATA, NOW), name: "A", prompt: "B" };
+  for (const timeZone of ["Asia/K", ""]) expect(draftProblem({ ...draft, timeZone }, NOW)).toBe("Write a time zone, such as Europe/London.");
+  expect(schedulePreview({ ...draft, time: "25:00" }, NOW)).toBe("Times run from 00:00 to 23:59.");
+  expect(schedulePreview({ ...draft, frequency: "once", date: "2027-02-31" }, NOW)).toBe("That date isn't on the calendar.");
 });
 
 test("the cron field starts from the form's schedule, and a weekly routine keeps one day", () => {

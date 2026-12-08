@@ -1,4 +1,5 @@
-import type { Bot, Routine, RoutineSchedule, RoutineUpdate } from "@botsman/protocol";
+import { type Bot, type Routine, RoutineCreate, type RoutineSchedule, RoutineUpdate } from "@botsman/protocol";
+import { compile, type Validator } from "@earendil-works/pi-schema";
 import { ApiError } from "../errors.ts";
 import type { RoutineService } from "./routine-service.ts";
 
@@ -34,16 +35,25 @@ export async function runRoutineTool(routines: RoutineService, bot: Bot, args: R
 
 class ToolProblem extends Error {}
 
+// The tool's fields pass the same checks and limits as the apps' requests.
+const createCheck = compile(RoutineCreate);
+const updateCheck = compile(RoutineUpdate);
+
+function checked<T>(check: Validator<T>, value: T): T {
+  // Fields the bot left out are undefined here, and absent in a request.
+  const errors = check.errors(JSON.parse(JSON.stringify(value)));
+  if (errors.length > 0) throw new ToolProblem(errors.map((error) => `${error.path || "/"} ${error.message}`).join("; "));
+  return value;
+}
+
 const ACTIONS: Record<string, Action> = {
   list: async (bot, _args, routines) => routines.list(bot.id).map(describe).join("\n") || "You have no routines yet.",
   create: async (bot, args, routines) => {
-    const routine = await routines.create(
-      { botId: bot.id, name: required(args.name, "name"), prompt: required(args.prompt, "prompt"), schedule: scheduleOf(args), timeZone: required(args.time_zone, "time_zone"), memory: args.memory, alert: args.alert },
-      bot.id,
-    );
+    const request = { botId: bot.id, name: required(args.name, "name"), prompt: required(args.prompt, "prompt"), schedule: scheduleOf(args), timeZone: required(args.time_zone, "time_zone"), memory: args.memory, alert: args.alert };
+    const routine = await routines.create(checked(createCheck, request), bot.id);
     return `Created ${describe(routine)}. The owner was told.`;
   },
-  edit: async (bot, args, routines) => describe(await routines.update(own(bot, args, routines).id, changeOf(args))),
+  edit: async (bot, args, routines) => describe(await routines.update(own(bot, args, routines).id, checked(updateCheck, changeOf(args)))),
   pause: async (bot, args, routines) => describe(await routines.pause(own(bot, args, routines).id)),
   resume: async (bot, args, routines) => describe(await routines.resume(own(bot, args, routines).id)),
   delete: async (bot, args, routines) => {
@@ -75,7 +85,6 @@ function scheduleOf(args: ToolArgs): RoutineSchedule {
   const kind = required(args.schedule_kind, "schedule_kind") as RoutineSchedule["kind"];
   if (kind === "cron") return { kind, cron: required(args.cron, "cron") };
   const time = required(args.time, "time");
-  if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(time)) throw new ToolProblem("time must be HH:MM, 24-hour.");
   if (kind === "weekly") return { kind, time, days: args.days ?? [] };
   if (kind === "once") return { kind, time, date: required(args.date, "date") };
   return { kind, time };

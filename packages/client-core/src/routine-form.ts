@@ -1,4 +1,4 @@
-import { cronOf, nextRunAt, type Routine, type RoutineCreate, RoutineLimits, type RoutineSchedule, type RoutineUpdate, scheduleProblem, zonedParts } from "@botsman/protocol";
+import { cronOf, isTimeZone, nextRunAt, type Routine, type RoutineCreate, RoutineLimits, type RoutineSchedule, type RoutineUpdate, scheduleProblem, zonedParts } from "@botsman/protocol";
 import { formatRoutineTime } from "./routines-view.ts";
 
 export type Frequency = "daily" | "weekdays" | "weekly" | "once";
@@ -96,13 +96,14 @@ export function draftProblem(draft: RoutineDraft, now: number): string | undefin
   return scheduleIssue(draft, now);
 }
 
-// What is wrong with the form's schedule: a bad time or expression, or one that never runs again.
+// What is wrong with the form's schedule: a bad time, date, expression, or time zone, or one that never runs again.
 function scheduleIssue(draft: RoutineDraft, now: number): string | undefined {
   const missing = missingField(draft);
   if (missing !== undefined) return missing;
   const schedule = draftSchedule(draft);
   const problem = scheduleProblem(schedule);
   if (problem !== undefined) return problem;
+  if (!isTimeZone(draft.timeZone)) return "Write a time zone, such as Europe/London.";
   if (nextRunAt(schedule, draft.timeZone, now) !== null) return undefined;
   return schedule.kind === "once" ? "That time has already passed. Pick a later one." : "This expression never runs.";
 }

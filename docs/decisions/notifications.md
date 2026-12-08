@@ -61,6 +61,8 @@ The owner turns each alert type on or off in the apps. The server stores these s
 
 Every type starts on. The settings live in `server.db`, are read and changed at `/api/settings/alerts`, and reach every open app through the `server` stream. An alert that was off when it happened is not sent later when the type is turned back on.
 
+Settings lists the types that can happen so far: approvals, failures (a reply or a routine run), routine results, and new routines a bot created. A routine result alerts only when both its routine's own alert and the routine results type are on.
+
 ## Alert content
 
 The alerts stream carries the bot and the event. The app fetches message content from the server. When UnifiedPush arrives, a push will carry only an ID, so no chat text passes through a third-party server.

@@ -215,7 +215,7 @@ function createBotService(parts: BotServiceParts): BotService {
         if (sandbox.status.ok) await engine.configure(bot);
       },
       deleted: async (botId: string) => {
-        await routines.botDeleted(botId);
+        routines.botDeleted(botId);
         policy.cancelAll(botId);
         await engine.close(botId);
         feed.forget(botId);

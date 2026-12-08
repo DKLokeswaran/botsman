@@ -61,15 +61,17 @@ function CardLines({ card }: { card: RoutineCard }) {
   );
 }
 
-// Pause or Resume, Run now, Edit, and History.
+// Pause or Resume unless finished, Run now, Edit, and History.
 function RoutineButtons({ routine }: { routine: Routine }) {
   const { pause, pauseLabel, runNow, error, canRunNow } = useRoutineActions(routine);
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        <Button disabled={pause.busy} onClick={() => void pause.run()}>
-          {pauseLabel}
-        </Button>
+        {pauseLabel !== undefined && (
+          <Button disabled={pause.busy} onClick={() => void pause.run()}>
+            {pauseLabel}
+          </Button>
+        )}
         <Button disabled={!canRunNow || runNow.busy} onClick={() => void runNow.run()}>
           Run now
         </Button>

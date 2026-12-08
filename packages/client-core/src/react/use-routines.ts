@@ -32,7 +32,7 @@ export function useRoutine(routineId: string): Routine | undefined {
   return useServerState().routines.find((routine) => routine.id === routineId);
 }
 
-// A routine's buttons: pause or resume, with its label, and run now.
+// A routine's buttons: pause or resume, with its label or undefined when it has neither, and run now.
 export function useRoutineActions(routine: Routine) {
   const client = useBotsmanClient();
   const pause = useAction(() => (routine.status === "paused" ? client.resumeRoutine(routine.id) : client.pauseRoutine(routine.id)));

@@ -57,8 +57,9 @@ describe("routines", () => {
     await server.client.deleteRoutine(created.id);
   });
 
-  it("refuses a bad cron, an unknown time zone, and a once time that has passed", async () => {
+  it("refuses a bad cron, an unknown time zone, a date not on the calendar, and a once time that has passed", async () => {
     await expect(server.client.createRoutine(routine({ schedule: { kind: "cron", cron: "nope" } }))).rejects.toMatchObject({ status: 400 });
+    await expect(server.client.createRoutine(routine({ schedule: { kind: "once", date: "2099-02-31", time: "07:00" } }))).rejects.toMatchObject({ status: 400 });
     await expect(server.client.createRoutine(routine({ timeZone: "Mars/Olympus" }))).rejects.toMatchObject({ status: 400 });
     await expect(server.client.createRoutine(routine({ schedule: { kind: "once", date: "2020-01-01", time: "07:00" } }))).rejects.toMatchObject({ status: 400 });
   });
@@ -158,6 +159,7 @@ describe("routines", () => {
     await server.client.updateRoutine(created.id, { schedule: { kind: "once", date: "2099-01-02", time: "07:00" } });
     await finishedRun(created.id);
     await vi.waitFor(async () => expect(await server.client.routine(created.id)).toMatchObject({ status: "finished", nextRunAt: null }), WAIT);
+    expect(await server.client.routineAction(created.id, "pause")).toMatchObject({ status: "finished" });
     timing.next = () => undefined;
     await server.client.deleteRoutine(created.id);
   });
@@ -197,12 +199,28 @@ describe("routines", () => {
     await server.client.deleteRoutine(made.id);
   });
 
-  it("pauses a deleted bot's routines", async () => {
+  it("refuses a bot's routine whose fields break the limits or name a date not on the calendar", async () => {
+    const name = "x".repeat(81);
+    const refusals = async () => (await chatMessages()).filter((message) => message.type === "assistant" && message.text.includes("That didn't work")).length;
+    const before = await refusals();
+    await server.client.send(botId, `tool routines {"action":"create","name":"${name}","prompt":"hi","schedule_kind":"daily","time":"08:15","time_zone":"UTC"}`);
+    await vi.waitFor(async () => expect(await refusals()).toBe(before + 1), WAIT);
+    await server.client.send(botId, 'tool routines {"action":"create","name":"Bad date","prompt":"hi","schedule_kind":"once","date":"2099-02-31","time":"08:15","time_zone":"UTC"}');
+    await vi.waitFor(async () => expect(await refusals()).toBe(before + 2), WAIT);
+    expect((await server.client.routines(botId)).routines.map((candidate) => candidate.name)).not.toEqual(expect.arrayContaining([name, "Bad date"]));
+  });
+
+  it("pauses a deleted bot's routines, and a run it stopped keeps that reason", async () => {
     const other = await server.client.createBot({ name: "Other", defaultModel: { provider: "script", modelId: "script-1" } });
-    const created = await server.client.createRoutine(routine({ botId: other.id }));
+    const created = await server.client.createRoutine(routine({ botId: other.id, prompt: "slow 3000" }));
+    await server.client.runRoutine(created.id);
+    await new Promise((resolve) => setTimeout(resolve, 300));
     await server.client.request("DELETE", `/api/bots/${other.id}`);
     expect((await server.client.routines()).routines.map((candidate) => candidate.id)).not.toContain(created.id);
-    expect(new RoutineStore(server.botsman.services.db).find(created.id)).toMatchObject({ status: "paused", nextRunAt: null });
+    const store = new RoutineStore(server.botsman.services.db);
+    expect(store.find(created.id)).toMatchObject({ status: "paused", nextRunAt: null });
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    expect(store.runs(created.id)[0]).toMatchObject({ outcome: "failed", error: "The bot was deleted." });
   });
 
   it("records a time missed while the server was down, without running it", async () => {
