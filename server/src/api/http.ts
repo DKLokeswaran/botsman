@@ -4,7 +4,7 @@ import { compile } from "@earendil-works/pi-schema";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { ACCESS_COOKIE, readCookie, requireOwnPage } from "../auth/cookies.ts";
-import { ApiError } from "../errors.ts";
+import { ApiError, schemaErrorText } from "../errors.ts";
 import type { Services } from "../services.ts";
 import { registerAlertsSocket } from "./alerts-socket.ts";
 import { registerApprovalRoutes } from "./approval-routes.ts";
@@ -47,7 +47,7 @@ export async function buildHttp(services: Services): Promise<FastifyInstance> {
     const validator = compile(schema as object, { coerce: true });
     return (data: unknown) => {
       const result = validator.parse(data);
-      return result.ok ? { value: result.value } : { error: new Error(result.errors.map((error) => `${error.path || "/"} ${error.message}`).join("; ")) };
+      return result.ok ? { value: result.value } : { error: new Error(schemaErrorText(result.errors)) };
     };
   });
   app.setErrorHandler((error, _request, reply) => sendError(reply, error));

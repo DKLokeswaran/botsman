@@ -1,6 +1,6 @@
 import { type Bot, type Routine, RoutineCreate, type RoutineSchedule, RoutineUpdate } from "@botsman/protocol";
 import { compile, type Validator } from "@earendil-works/pi-schema";
-import { ApiError } from "../errors.ts";
+import { ApiError, schemaErrorText } from "../errors.ts";
 import type { RoutineService } from "./routine-service.ts";
 
 type ToolArgs = {
@@ -42,7 +42,7 @@ const updateCheck = compile(RoutineUpdate);
 function checked<T>(check: Validator<T>, value: T): T {
   // Fields the bot left out are undefined here, and absent in a request.
   const errors = check.errors(JSON.parse(JSON.stringify(value)));
-  if (errors.length > 0) throw new ToolProblem(errors.map((error) => `${error.path || "/"} ${error.message}`).join("; "));
+  if (errors.length > 0) throw new ToolProblem(schemaErrorText(errors));
   return value;
 }
 

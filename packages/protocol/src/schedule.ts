@@ -84,7 +84,7 @@ export function scheduleProblem(schedule: RoutineSchedule): string | undefined {
 // Whether a YYYY-MM-DD date is on the calendar, so 2026-02-31 isn't.
 function isRealDate(date: string): boolean {
   if (!new RegExp(DATE_PATTERN).test(date)) return false;
-  const [year, month, day] = date.split("-").map(Number) as [number, number, number];
+  const { year, month, day } = calendarDay(date);
   const at = new Date(Date.UTC(year, month - 1, day));
   return at.getUTCMonth() === month - 1 && at.getUTCDate() === day;
 }
@@ -149,10 +149,15 @@ function firstTimeOnDay(spec: CronSpec, timeZone: string, day: Date, after: numb
   return null;
 }
 
-function dateParts(date: string, time: string): LocalTime {
+// A YYYY-MM-DD date's year, month, and day of month.
+function calendarDay(date: string): { year: number; month: number; day: number } {
   const [year, month, day] = date.split("-").map(Number) as [number, number, number];
+  return { year, month, day };
+}
+
+function dateParts(date: string, time: string): LocalTime {
   const [hour, minute] = time.split(":").map(Number) as [number, number];
-  return { year, month, day, hour, minute };
+  return { ...calendarDay(date), hour, minute };
 }
 
 // The instant a local time names in a time zone. A time that happens twice, when clocks go back, is the first one. A
