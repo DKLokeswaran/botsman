@@ -1,9 +1,10 @@
 import { FREQUENCIES, ROUTINE_TEMPLATES, type Routine, WEEK_DAYS } from "@botsman/client-core";
-import { useDeleteRoutine, useRoutine, useRoutineActions, useRoutineForm } from "@botsman/client-core/react";
+import { useDeleteRoutine, useRoutine, useRoutineForm } from "@botsman/client-core/react";
 import { ErrorText, Page, Segmented, ToggleRow } from "../components/page.tsx";
+import { RoutineButtons } from "../components/routine-buttons.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { Field } from "../components/ui/field.tsx";
-import { routineRunsHref, routinesHref } from "../use-route.ts";
+import { routinesHref } from "../use-route.ts";
 
 type Form = ReturnType<typeof useRoutineForm>;
 
@@ -157,25 +158,11 @@ function Choices({ form }: { form: Form }) {
   );
 }
 
-// A saved routine's other buttons.
+// A saved routine's other buttons, and Delete.
 function RoutineTools({ routine, back }: { routine: Routine; back: string }) {
-  const { pause, pauseLabel, runNow, error, canRunNow } = useRoutineActions(routine);
   return (
     <div className="flex flex-col gap-2 border-t border-border pt-4">
-      <div className="flex flex-wrap gap-2">
-        {pauseLabel !== undefined && (
-          <Button disabled={pause.busy} onClick={() => void pause.run()}>
-            {pauseLabel}
-          </Button>
-        )}
-        <Button disabled={!canRunNow || runNow.busy} onClick={() => void runNow.run()}>
-          Run now
-        </Button>
-        <a href={routineRunsHref(routine.id)} className="rounded-lg border border-border px-3 py-1.5 text-sm font-semibold hover:bg-accent">
-          History
-        </a>
-      </div>
-      <ErrorText>{error}</ErrorText>
+      <RoutineButtons routine={routine} withEdit={false} />
       <DeleteRoutine routine={routine} back={back} />
     </div>
   );

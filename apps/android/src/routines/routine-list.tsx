@@ -1,10 +1,11 @@
 import type { Routine, RoutineCard, RoutineGroup } from "@botsman/client-core";
-import { useRoutineActions, useRoutineCard, useRoutines } from "@botsman/client-core/react";
+import { useRoutineCard, useRoutines } from "@botsman/client-core/react";
 import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { fontFamilies, radius, space, useTheme } from "../theme";
 import { Button } from "../ui/button";
-import { ErrorText, Note, Page, SectionTitle } from "../ui/page";
+import { Note, Page, SectionTitle } from "../ui/page";
+import { RoutineButtons } from "./routine-buttons";
 
 // Every bot's routines under its name, or one bot's routines when `botId` is given.
 export function RoutineListScreen({ botId }: { botId?: string | undefined }) {
@@ -44,7 +45,7 @@ function RoutineCardView({ routine }: { routine: Routine }) {
         {card.createdBy === undefined ? null : <Text style={[styles.tag, { color: colors.mutedForeground, borderColor: colors.border, borderWidth: 1 }]}>{card.createdBy}</Text>}
       </View>
       <CardLines card={card} />
-      <RoutineButtons routine={routine} />
+      <RoutineButtons routine={routine} withEdit />
     </View>
   );
 }
@@ -63,22 +64,6 @@ function CardLines({ card }: { card: RoutineCard }) {
   );
 }
 
-// Pause or Resume unless finished, Run now, Edit, and History.
-function RoutineButtons({ routine }: { routine: Routine }) {
-  const { pause, pauseLabel, runNow, error, canRunNow } = useRoutineActions(routine);
-  return (
-    <>
-      <View style={styles.buttons}>
-        {pauseLabel !== undefined && <Button label={pauseLabel} disabled={pause.busy} onPress={() => void pause.run()} />}
-        <Button label="Run now" disabled={!canRunNow || runNow.busy} onPress={() => void runNow.run()} />
-        <Button label="Edit" onPress={() => router.push({ pathname: "/routine-edit/[routineId]", params: { routineId: routine.id } })} />
-        <Button label="History" onPress={() => router.push({ pathname: "/routine-runs/[routineId]", params: { routineId: routine.id } })} />
-      </View>
-      <ErrorText>{error}</ErrorText>
-    </>
-  );
-}
-
 const styles = StyleSheet.create({
   group: { gap: space[3] },
   card: { borderWidth: 1, borderRadius: radius.md, padding: space[3], gap: space[2] },
@@ -86,5 +71,4 @@ const styles = StyleSheet.create({
   title: { fontFamily: fontFamilies.bodySemiBold, fontSize: 14 },
   tag: { fontFamily: fontFamilies.bodySemiBold, fontSize: 12, borderRadius: radius.md, paddingHorizontal: space[1], overflow: "hidden" },
   small: { fontFamily: fontFamilies.body, fontSize: 12 },
-  buttons: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
 });

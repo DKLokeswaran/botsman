@@ -1,11 +1,12 @@
 import { FREQUENCIES, ROUTINE_TEMPLATES, type Routine, WEEK_DAYS } from "@botsman/client-core";
-import { useDeleteRoutine, useRoutineActions, useRoutineForm } from "@botsman/client-core/react";
+import { useDeleteRoutine, useRoutineForm } from "@botsman/client-core/react";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { fontFamilies, radius, space, useTheme } from "../theme";
 import { Button } from "../ui/button";
 import { Field } from "../ui/field";
 import { ErrorText, Note, Segmented, ToggleRow } from "../ui/page";
+import { RoutineButtons } from "./routine-buttons";
 
 type Form = ReturnType<typeof useRoutineForm>;
 
@@ -115,17 +116,11 @@ function DayPicker({ form }: { form: Form }) {
   );
 }
 
-// A saved routine's other buttons: Pause or Resume unless finished, Run now, History, and Delete.
+// A saved routine's other buttons, and Delete.
 export function RoutineTools({ routine }: { routine: Routine }) {
-  const { pause, pauseLabel, runNow, error, canRunNow } = useRoutineActions(routine);
   return (
     <>
-      <View style={styles.wrap}>
-        {pauseLabel !== undefined && <Button label={pauseLabel} disabled={pause.busy} onPress={() => void pause.run()} />}
-        <Button label="Run now" disabled={!canRunNow || runNow.busy} onPress={() => void runNow.run()} />
-        <Button label="History" onPress={() => router.push({ pathname: "/routine-runs/[routineId]", params: { routineId: routine.id } })} />
-      </View>
-      <ErrorText>{error}</ErrorText>
+      <RoutineButtons routine={routine} withEdit={false} />
       <DeleteRoutine routine={routine} />
     </>
   );

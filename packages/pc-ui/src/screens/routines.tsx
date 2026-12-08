@@ -1,8 +1,8 @@
 import type { Routine, RoutineCard, RoutineGroup } from "@botsman/client-core";
-import { useRoutineActions, useRoutineCard, useRoutineRuns, useRoutines, useRoutine } from "@botsman/client-core/react";
+import { useRoutineCard, useRoutineRuns, useRoutines, useRoutine } from "@botsman/client-core/react";
 import { ErrorText, Page } from "../components/page.tsx";
-import { Button } from "../components/ui/button.tsx";
-import { botInfoHref, chatHref, editRoutineHref, newRoutineHref, routineRunsHref, routinesHref } from "../use-route.ts";
+import { RoutineButtons } from "../components/routine-buttons.tsx";
+import { botInfoHref, chatHref, newRoutineHref, routinesHref } from "../use-route.ts";
 
 // Every bot's routines under its name, or one bot's routines when `botId` is given.
 export function RoutinesScreen({ botId }: { botId?: string }) {
@@ -45,7 +45,7 @@ function RoutineCardView({ routine }: { routine: Routine }) {
         {card.createdBy === undefined ? null : <span className="rounded border border-border px-1.5 text-xs text-muted-foreground">{card.createdBy}</span>}
       </div>
       <CardLines card={card} />
-      <RoutineButtons routine={routine} />
+      <RoutineButtons routine={routine} withEdit />
     </article>
   );
 }
@@ -58,32 +58,6 @@ function CardLines({ card }: { card: RoutineCard }) {
       <span>{card.next}</span>
       {card.lastRun === undefined ? null : <span>{card.lastRun}</span>}
     </div>
-  );
-}
-
-// Pause or Resume unless finished, Run now, Edit, and History.
-function RoutineButtons({ routine }: { routine: Routine }) {
-  const { pause, pauseLabel, runNow, error, canRunNow } = useRoutineActions(routine);
-  return (
-    <>
-      <div className="flex flex-wrap gap-2">
-        {pauseLabel !== undefined && (
-          <Button disabled={pause.busy} onClick={() => void pause.run()}>
-            {pauseLabel}
-          </Button>
-        )}
-        <Button disabled={!canRunNow || runNow.busy} onClick={() => void runNow.run()}>
-          Run now
-        </Button>
-        <a href={editRoutineHref(routine.id)} className="rounded-lg border border-border px-3 py-1.5 text-sm font-semibold hover:bg-accent">
-          Edit
-        </a>
-        <a href={routineRunsHref(routine.id)} className="rounded-lg border border-border px-3 py-1.5 text-sm font-semibold hover:bg-accent">
-          History
-        </a>
-      </div>
-      <ErrorText>{error}</ErrorText>
-    </>
   );
 }
 
