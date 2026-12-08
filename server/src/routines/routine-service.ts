@@ -186,8 +186,8 @@ export class RoutineService {
     const bot = this.#bot(routine.botId);
     const request = { runId, routineId: routine.id, name: routine.name, prompt: routine.prompt, memory: routine.memory };
     const conversationId = run.conversationId ?? (await this.#parts.engine.createRunConversation(bot, request));
-    // A routine deleted before its run had a conversation to stop ends here, before the prompt runs.
-    if (this.#store.getRun(runId) === undefined) return undefined;
+    // A run ended while its conversation was being made, by its routine's or its bot's deletion, stops before the prompt.
+    if (this.#store.getRun(runId)?.outcome !== "running") return undefined;
     if (run.conversationId === null) this.#store.updateRun(runId, { conversationId });
     const result = await this.#parts.engine.runRoutine(bot, conversationId, request);
     // A routine deleted while it ran posts nothing; its history went with it.
