@@ -49,7 +49,8 @@ body {
   letter-spacing: 0.01em;
 }
 
-/* Markdown in replies. Paragraph text stays the body colour, and code uses the mono face. */
+/* Markdown in replies. Paragraph text stays the body colour, headings are the body face in semibold, and code uses the
+   mono face. */
 .markdown {
   display: flex;
   flex-direction: column;
@@ -57,9 +58,7 @@ body {
   overflow-wrap: anywhere;
 }
 .markdown :is(h1, h2, h3, h4) {
-  font-family: var(--font-display);
-  font-weight: 700;
-  text-transform: uppercase;
+  font-weight: 600;
   line-height: 1.4;
 }
 .markdown h1 { font-size: 22px; }

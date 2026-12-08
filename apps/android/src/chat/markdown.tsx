@@ -21,7 +21,7 @@ function openLink({ url }: { url: string }) {
 // the muted background with no border, and tables and code blocks sit on the card colour with a border.
 function markdownStyle({ colors }: Theme): MarkdownStyle {
   const text = { fontFamily: fontFamilies.body, fontSize: 16, lineHeight: 25, color: colors.foreground };
-  const heading = (fontSize: number) => ({ fontFamily: fontFamilies.display, fontSize, color: colors.foreground, marginTop: 8, marginBottom: 4 });
+  const heading = (fontSize: number) => ({ fontFamily: fontFamilies.bodySemiBold, fontSize, color: colors.foreground, marginTop: 8, marginBottom: 4 });
   return {
     paragraph: { ...text, marginBottom: 8 },
     h1: heading(22),
