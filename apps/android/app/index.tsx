@@ -38,6 +38,9 @@ export default function BotListScreen() {
         <Pressable accessibilityRole="button" onPress={() => router.push("/new-bot")} style={styles.newBot}>
           <Text style={[styles.needs, { color: colors.primary }]}>New bot</Text>
         </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => router.push("/routines")} style={styles.newBot}>
+          <Text style={[styles.needs, { color: colors.primary }]}>Routines</Text>
+        </Pressable>
       </ScrollView>
       <View style={[styles.footer, { borderTopColor: colors.border }]}>
         <Text numberOfLines={1} accessibilityRole="text" style={[styles.status, { color: colors.mutedForeground }]}>

@@ -2,6 +2,7 @@ import { type ChatController, type ChatItem, messageTime, queuedNote, type RunIt
 
 type WorkStep = Extract<RunStep, { kind: "work" }>;
 import { useAction, useCopied } from "@botsman/client-core/react";
+import { routineRunsHref } from "../use-route.ts";
 import { ApprovalCard } from "./approval-card.tsx";
 import { Markdown } from "./markdown.tsx";
 import { Button } from "./ui/button.tsx";
@@ -9,12 +10,21 @@ import { Button } from "./ui/button.tsx";
 type ItemOf<Kind extends ChatItem["kind"]> = Extract<ChatItem, { kind: Kind }>;
 
 // Draws one item of a chat.
-export function ChatItemView({ item, chat, botName }: { item: ChatItem; chat: ChatController; botName: string }) {
+// Draws one item of a chat. `focused` marks the message the chat was opened at, such as a routine result opened from
+// its history.
+export function ChatItemView({ item, chat, botName, focused = false }: { item: ChatItem; chat: ChatController; botName: string; focused?: boolean }) {
   if (item.kind === "user") return <OwnerMessage text={item.text} note={messageTime(item.at)} />;
-  if (item.kind === "run") return <Run item={item} botName={botName} />;
   if (item.kind === "queued") return <OwnerMessage text={item.text} note={queuedNote(item.mode)} muted />;
   if (item.kind === "pending") return <PendingMessage item={item} chat={chat} />;
   if (item.kind === "failure") return <Failure text={item.text} chat={chat} />;
+  return <BotItem item={item} chat={chat} botName={botName} focused={focused} />;
+}
+
+// What the bot and its routines put in the chat, and notices.
+function BotItem({ item, chat, botName, focused }: { item: ItemOf<"run" | "routine" | "routine_approval" | "notice">; chat: ChatController; botName: string; focused: boolean }) {
+  if (item.kind === "run") return <Run item={item} botName={botName} />;
+  if (item.kind === "routine") return <RoutineResult item={item} chat={chat} botName={botName} focused={focused} />;
+  if (item.kind === "routine_approval") return <ApprovalCard approvalId={item.approvalId} />;
   return <p className="text-center text-xs text-muted-foreground">{item.text}</p>;
 }
 
@@ -24,6 +34,32 @@ function OwnerMessage({ text, note, muted = false }: { text: string; note?: stri
       <div className={`max-w-[85%] rounded-xl border border-border bg-card px-4 py-2.5 whitespace-pre-wrap ${muted ? "opacity-60" : ""}`}>{text}</div>
       {note === undefined ? null : <span className="text-xs text-muted-foreground">{note}</span>}
     </div>
+  );
+}
+
+// A routine run's result: the routine's name, the result, how long the run took and what it cost, and Copy and Reply. Reply quotes it in the next message.
+function RoutineResult({ item, chat, botName, focused }: { item: ItemOf<"routine">; chat: ChatController; botName: string; focused: boolean }) {
+  const { label: copyLabel, copy } = useCopied((text) => navigator.clipboard.writeText(text));
+  return (
+    <article id={`message-${item.id}`} className={`flex scroll-mt-6 flex-col gap-2 rounded-xl border bg-card p-4 ${focused ? "border-primary" : "border-border"}`}>
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span className="font-display text-sm font-bold whitespace-nowrap uppercase">{botName}</span>
+        <a href={routineRunsHref(item.routineId)} className="text-xs font-semibold text-primary hover:underline">
+          Routine · {item.name}
+        </a>
+        <span className="text-xs whitespace-nowrap text-muted-foreground">{messageTime(item.at)}</span>
+      </div>
+      <Markdown text={item.text} />
+      <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+        {item.stats === undefined ? null : <span className="mr-2">{item.stats}</span>}
+        <button type="button" className="rounded-md px-1.5 py-0.5 font-semibold hover:bg-accent hover:text-foreground" onClick={() => chat.replyTo.set({ name: item.name, text: item.text })}>
+          Reply
+        </button>
+        <button type="button" className="rounded-md px-1.5 py-0.5 font-semibold hover:bg-accent hover:text-foreground" onClick={() => void copy(item.text)}>
+          {copyLabel}
+        </button>
+      </div>
+    </article>
   );
 }
 
@@ -80,7 +116,7 @@ function Run({ item, botName }: { item: RunItem; botName: string }) {
 
 // Under a finished run: its tokens and cost, and Copy for everything it said.
 function RunFooter({ item }: { item: RunItem }) {
-  const { copied, copy } = useCopied((text) => navigator.clipboard.writeText(text));
+  const { label: copyLabel, copy } = useCopied((text) => navigator.clipboard.writeText(text));
   const footer = runFooter(item);
   if (footer === undefined) return null;
   const { usage, copyText } = footer;
@@ -89,7 +125,7 @@ function RunFooter({ item }: { item: RunItem }) {
       {usage === undefined ? null : <span>{usage}</span>}
       {copyText === undefined ? null : (
         <button type="button" className="rounded-md px-1.5 py-0.5 font-semibold hover:bg-accent hover:text-foreground" onClick={() => void copy(copyText)}>
-          {copied ? "Copied" : "Copy"}
+          {copyLabel}
         </button>
       )}
     </div>

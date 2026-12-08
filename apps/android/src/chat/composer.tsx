@@ -18,12 +18,13 @@ export function Composer({ chat, bot, settings, sendModes, busy }: { chat: ChatC
   const [picking, setPicking] = useState(false);
   // The box grows with the text up to 40% of the screen, then scrolls.
   const maxHeight = useWindowDimensions().height * 0.4;
-  const { text, setText, label, placeholder, matches, empty, send, command, stop } = useComposer(chat, bot.name, busy, openScreen);
+  const { text, setText, label, placeholder, matches, empty, send, command, stop, replyChip, cancelReply } = useComposer(chat, bot.name, busy, openScreen);
 
   return (
     <View style={[styles.composer, { backgroundColor: colors.card, borderColor: colors.border }]}>
       {matches === undefined ? null : <SlashMenu matches={matches} onPick={(picked) => void command.run(picked)} />}
       {command.error === undefined ? null : <Text style={[styles.hint, { color: colors.destructive }]}>{command.error}</Text>}
+      <ReplyChip text={replyChip} onCancel={cancelReply} />
       <TextInput
         value={text}
         onChangeText={setText}
@@ -64,6 +65,20 @@ export function Composer({ chat, bot, settings, sendModes, busy }: { chat: ChatC
 }
 
 // A toolbar button for a feature that hasn't arrived yet: shown, but disabled.
+// The routine result the next message replies to, with a way to stop replying.
+function ReplyChip({ text, onCancel }: { text: string | undefined; onCancel: () => void }) {
+  const { colors } = useTheme();
+  if (text === undefined) return null;
+  return (
+    <View style={[styles.replyChip, { backgroundColor: colors.muted }]}>
+      <Text style={[styles.chipText, { color: colors.foreground }]}>{text}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Stop replying" onPress={onCancel} hitSlop={8}>
+        <Text style={[styles.chipText, { color: colors.foreground }]}>×</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function ComingSoon({ label, paths }: { label: string; paths: readonly string[] }) {
   const { colors } = useTheme();
   return (
@@ -95,6 +110,7 @@ function openScreen(screen: SlashScreen, botId: string): void {
 }
 
 const styles = StyleSheet.create({
+  replyChip: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: space[2], borderRadius: radius.md, paddingHorizontal: space[2], paddingVertical: space[1] },
   menu: { borderBottomWidth: 1, paddingBottom: space[2] },
   option: { paddingHorizontal: space[2], paddingVertical: space[2], gap: 2 },
   command: { fontFamily: fontFamilies.mono, fontSize: 14 },

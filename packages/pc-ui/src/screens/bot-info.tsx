@@ -8,7 +8,7 @@ import { ErrorText, LinkRow, Page } from "../components/page.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { Field } from "../components/ui/field.tsx";
 import { shrinkPhoto } from "../photo.ts";
-import { botSettingsHref, chatHref, memoryHref, notesHref } from "../use-route.ts";
+import { botSettingsHref, chatHref, memoryHref, notesHref, routinesHref } from "../use-route.ts";
 
 // A bot's name, description, and face, with links to its other pages, and delete.
 export function BotInfoScreen({ botId }: { botId: string }) {
@@ -21,6 +21,7 @@ export function BotInfoScreen({ botId }: { botId: string }) {
       <ModelDefault bot={bot} />
       <LinkRow href={memoryHref(bot.id)} title="Memory" detail="The four files this bot loads" />
       <LinkRow href={notesHref(bot.id)} title="Notes" detail="Longer records this bot keeps" />
+      <LinkRow href={routinesHref(bot.id)} title="Routines" detail="Prompts this bot runs on a schedule" />
       <LinkRow href={botSettingsHref(bot.id)} title="Bot settings" detail="Permissions, approval wait, network" />
       <DeleteBot bot={bot} />
     </Page>

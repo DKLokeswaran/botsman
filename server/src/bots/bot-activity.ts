@@ -50,19 +50,25 @@ export class BotActivityTracker {
   }
 }
 
-// The activity line for one chat, given its messages and the time it was last read.
+// The activity line for one chat, given its messages and the time it was last read. Replies and routine results
+// count as unread, and the newest one with words is the preview.
 export function botActivity(botId: string, messages: readonly ChatMessage[], readAt: number): BotActivity {
-  const spoken = messages.filter(hasText);
+  const spoken = messages.flatMap(spokenLine);
   const times = messages.flatMap((message) => ("at" in message && message.at !== null ? [message.at] : []));
-  const unread = spoken.filter((message) => message.type === "assistant" && message.at !== null && message.at > readAt).length;
-  return { botId, lastAt: times.length === 0 ? null : Math.max(...times), preview: previewOf(spoken.at(-1)), unread };
+  const unread = spoken.filter((line) => line.fromBot && line.at !== null && line.at > readAt).length;
+  return { botId, lastAt: times.length === 0 ? null : Math.max(...times), preview: previewOf(spoken.at(-1)?.text), unread };
 }
 
-function hasText(message: ChatMessage): message is Extract<ChatMessage, { type: "user" | "assistant" }> {
-  return (message.type === "user" || message.type === "assistant") && message.text.trim() !== "";
+type SpokenLine = { text: string; at: number | null; fromBot: boolean };
+
+// A message with words in it, as the bot list sees it. A routine result reads as its routine's name and its result.
+function spokenLine(message: ChatMessage): SpokenLine[] {
+  if (message.type === "routine_result") return [{ text: `${message.name}: ${message.text}`, at: message.at, fromBot: true }];
+  if ((message.type !== "user" && message.type !== "assistant") || message.text.trim() === "") return [];
+  return [{ text: message.text, at: message.at, fromBot: message.type === "assistant" }];
 }
 
-function previewOf(message: { text: string } | undefined): string {
-  const line = (message?.text ?? "").replace(/\s+/g, " ").trim();
+function previewOf(text: string | undefined): string {
+  const line = (text ?? "").replace(/\s+/g, " ").trim();
   return line.length > PREVIEW_LENGTH ? `${line.slice(0, PREVIEW_LENGTH - 1)}…` : line;
 }

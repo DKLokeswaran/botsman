@@ -19,6 +19,9 @@ import { PermissionPolicy } from "./permissions/permission-policy.ts";
 import { SealedCredentialStore } from "./providers/credential-store.ts";
 import { ProviderCatalog } from "./providers/provider-catalog.ts";
 import { ProviderLogins } from "./providers/provider-logins.ts";
+import { RoutineService, type RoutineServiceParts } from "./routines/routine-service.ts";
+import { RoutineStore } from "./routines/routine-store.ts";
+import { runRoutineTool } from "./routines/routine-tool.ts";
 import { SandboxManager } from "./sandbox/sandbox-manager.ts";
 import { UsageLog } from "./usage/usage-log.ts";
 import { LatestRelease } from "./release/latest-release.ts";
@@ -33,7 +36,31 @@ export type ServiceOptions = {
   readonly extraProviders?: readonly { provider: Provider; methods: readonly ("api_key" | "oauth")[] }[];
   readonly cacheLifetimeMs?: number;
   readonly log?: (message: string) => void;
+  // For tests: when routine timers fire, and how late a timer may be before its time counts as missed.
+  readonly routineTiming?: Pick<RoutineServiceParts, "nextTime" | "lateLimitMs">;
 };
+
+type RoutineServiceInputs = Pick<RoutineServiceParts, "engine" | "publish" | "alert" | "log"> & {
+  db: Database;
+  registry: BotRegistry;
+  usage: UsageLog;
+  timing: ServiceOptions["routineTiming"];
+};
+
+// Routines run on live bots, publish their changes, and log each run's usage.
+function createRoutineService({ db, engine, registry, publish, alert, usage, log, timing }: RoutineServiceInputs): RoutineService {
+  return new RoutineService({
+    store: new RoutineStore(db),
+    engine,
+    liveBot: (botId) => registry.get(botId),
+    liveBotIds: () => registry.list().map((bot) => bot.id),
+    publish,
+    alert,
+    recordUsage: (botId, at, entry) => usage.record(botId, at, entry),
+    log,
+    ...timing,
+  });
+}
 
 // Every server service, wired together. The HTTP layer and the tests both start from here.
 export type Services = Awaited<ReturnType<typeof createServices>>;
@@ -81,8 +108,12 @@ export async function createServices(config: Config, options: ServiceOptions = {
   });
   const logins = new ProviderLogins(catalog, () => deviceId(db), (login) => publish({ type: "login", login }));
 
-  const engine = createEngine({ paths, catalog, registry, sandbox, policy, notes, memoryFiles, memoryEdits, feed, activity, log, cacheLifetimeMs: options.cacheLifetimeMs });
-  const bots = createBotService({ config, paths, registry, memoryFiles, sandbox, engine, policy, feed, activity, publish });
+  // The engine calls into routines, which need the engine, so the engine reaches them through this late binding.
+  const routineCalls: RoutineCalls = { service: undefined };
+  const engine = createEngine({ paths, catalog, registry, sandbox, policy, notes, memoryFiles, memoryEdits, feed, activity, log, cacheLifetimeMs: options.cacheLifetimeMs, routines: routineCalls });
+  const routines = createRoutineService({ db, engine, registry, publish, alert, usage, log, timing: options.routineTiming });
+  routineCalls.service = routines;
+  const bots = createBotService({ config, paths, registry, memoryFiles, sandbox, engine, policy, feed, activity, publish, routines });
 
   async function close(): Promise<void> {
     latestRelease.stop();
@@ -92,17 +123,21 @@ export async function createServices(config: Config, options: ServiceOptions = {
     db.close();
   }
 
-  return { config, paths, db, hub, alerts, auth, registry, bots, memoryFiles, notes, approvalStore, policy, sandbox, catalog, logins, engine, feed, activity, alertSettings, usage, latestRelease, publish, resumeBots: () => resumeBots(engine, registry, sandbox, log), close };
+  return { config, paths, db, hub, alerts, auth, registry, bots, memoryFiles, notes, approvalStore, policy, sandbox, catalog, logins, engine, feed, activity, alertSettings, usage, latestRelease, routines, publish, resumeBots: () => resumeBots(engine, registry, sandbox, routines, log), close };
 }
 
-// Opens every bot's Harness, so work a crash interrupted resumes without waiting for a message.
-async function resumeBots(engine: Engine, registry: BotRegistry, sandbox: SandboxManager, log: (message: string) => void): Promise<void> {
+// Opens every bot's Harness, so work a crash interrupted resumes without waiting for a message, then gives routines
+// their timers and lets interrupted runs carry on.
+async function resumeBots(engine: Engine, registry: BotRegistry, sandbox: SandboxManager, routines: RoutineService, log: (message: string) => void): Promise<void> {
   if (!sandbox.status.ok) {
     log(`Bots are not running: ${sandbox.status.reason}`);
     return;
   }
   for (const bot of registry.list()) await engine.open(bot).catch((error) => log(`bot ${bot.id} failed to open: ${String(error)}`));
+  await routines.resumeAll().catch((error) => log(`routines failed to resume: ${String(error)}`));
 }
+
+type RoutineCalls = { service: RoutineService | undefined };
 
 type DataPaths = ReturnType<typeof dataPaths>;
 
@@ -119,6 +154,7 @@ type EngineParts = {
   activity: BotActivityTracker;
   log: (message: string) => void;
   cacheLifetimeMs: number | undefined;
+  routines: RoutineCalls;
 };
 
 // The engine, with each bot's settings, sandbox, permission checks, and memory tool wired in.
@@ -146,6 +182,8 @@ function createEngine(parts: EngineParts): Engine {
       feed.update(botId, view);
       activity.refresh(botId);
     },
+    routineTimerFired: async (_botId, routineId, at, firedAt) => parts.routines.service?.timerFired(routineId, at, firedAt),
+    routineTool: async (bot, args) => (parts.routines.service === undefined ? "Routines aren't ready yet." : runRoutineTool(parts.routines.service, bot, args)),
     log: parts.log,
     cacheLifetimeMs: parts.cacheLifetimeMs,
   });
@@ -155,11 +193,12 @@ type BotServiceParts = Pick<EngineParts, "paths" | "registry" | "memoryFiles" | 
   config: Config;
   engine: Engine;
   publish: (event: StreamEvent) => void;
+  routines: RoutineService;
 };
 
 // Bot storage, and what follows when a bot changes or is deleted: open chats, its sandbox, and the engine.
 function createBotService(parts: BotServiceParts): BotService {
-  const { config, paths, registry, memoryFiles, sandbox, engine, policy, feed, activity, publish } = parts;
+  const { config, paths, registry, memoryFiles, sandbox, engine, policy, feed, activity, publish, routines } = parts;
   return new BotService({
     registry,
     paths,
@@ -176,6 +215,7 @@ function createBotService(parts: BotServiceParts): BotService {
         if (sandbox.status.ok) await engine.configure(bot);
       },
       deleted: async (botId: string) => {
+        routines.botDeleted(botId);
         policy.cancelAll(botId);
         await engine.close(botId);
         feed.forget(botId);

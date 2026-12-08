@@ -36,6 +36,9 @@ export const ChatMessage = union([
   }),
   obj({ type: lit("tool_result"), id: str(), toolCallId: str(), toolName: str(), output: str(), isError: bool() }),
   obj({ type: lit("notice"), id: str(), kind: oneOf(["compaction", "pre_compaction_save", "reset"]), text: str() }),
+  // A routine run's result, posted into the chat without starting a reply.
+  // `tookMs` is how long the run took, and `usage` its tokens and cost.
+  obj({ type: lit("routine_result"), id: str(), at: nullable(int()), routineId: str(), runId: str(), name: str(), text: str(), tookMs: nullable(int()), usage: nullable(Usage) }),
 ]);
 export type ChatMessage =
   | { type: "user"; id: string; at: number | null; text: string }
@@ -52,7 +55,8 @@ export type ChatMessage =
       error: string | null;
     }
   | { type: "tool_result"; id: string; toolCallId: string; toolName: string; output: string; isError: boolean }
-  | { type: "notice"; id: string; kind: "compaction" | "pre_compaction_save" | "reset"; text: string };
+  | { type: "notice"; id: string; kind: "compaction" | "pre_compaction_save" | "reset"; text: string }
+  | { type: "routine_result"; id: string; at: number | null; routineId: string; runId: string; name: string; text: string; tookMs: number | null; usage: Usage | null };
 
 export const LiveTool = obj({
   callId: str(),

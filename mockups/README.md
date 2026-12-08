@@ -29,7 +29,7 @@ Open `http://127.0.0.1:8000/`. The index lists every screen in a phone frame (39
 9. **Clarifying questions.** Up to five questions on one card.
 10. **Routines for one bot.** Pause, resume, run now, edit, history. A routine a bot created says so.
 11. **All routines.** The same list, grouped by bot.
-12. **New routine.** Templates, schedule picker, advanced cron, delivery, and the memory toggle, off by default.
+12. **New routine.** Templates, schedule picker, advanced cron, the alert toggle, on by default, and the memory toggle, off by default. Every result posts into the bot's chat.
 13. **Edit routine.**
 14. **Run history.** Open jumps to that run's message and highlights it.
 15. **Channel.** Standup has three bots. A bot replies only when mentioned or asked.

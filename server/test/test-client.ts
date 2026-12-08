@@ -8,6 +8,10 @@ import type {
   ChatSnapshot,
   MemoryFiles,
   NoteSearchResult,
+  Routine,
+  RoutineCreate,
+  RoutineRun,
+  RoutineUpdate,
   SendMessageResponse,
   ServerMessage,
   StreamEvent,
@@ -94,6 +98,42 @@ export class BotsmanClient {
 
   searchNotes(botId: string, q: string): Promise<NoteSearchResult> {
     return this.request("GET", `/api/bots/${botId}/notes-search?q=${encodeURIComponent(q)}`);
+  }
+
+  createRoutine(routine: RoutineCreate): Promise<Routine> {
+    return this.request("POST", "/api/routines", routine);
+  }
+
+  routines(botId?: string): Promise<{ routines: Routine[] }> {
+    return this.request("GET", `/api/routines${botId === undefined ? "" : `?botId=${botId}`}`);
+  }
+
+  routine(id: string): Promise<Routine> {
+    return this.request("GET", `/api/routines/${id}`);
+  }
+
+  updateRoutine(id: string, change: RoutineUpdate): Promise<Routine> {
+    return this.request("PATCH", `/api/routines/${id}`, change);
+  }
+
+  routineAction(id: string, action: "pause" | "resume"): Promise<Routine> {
+    return this.request("POST", `/api/routines/${id}/${action}`);
+  }
+
+  runRoutine(id: string): Promise<RoutineRun> {
+    return this.request("POST", `/api/routines/${id}/run`);
+  }
+
+  deleteRoutine(id: string): Promise<unknown> {
+    return this.request("DELETE", `/api/routines/${id}`);
+  }
+
+  routineRuns(id: string): Promise<{ runs: RoutineRun[] }> {
+    return this.request("GET", `/api/routines/${id}/runs`);
+  }
+
+  saveMemory(botId: string, file: string, content: string): Promise<unknown> {
+    return this.request("PUT", `/api/bots/${botId}/memory/${file}`, { content });
   }
 
   saveKey(providerId: string, key: string): Promise<unknown> {

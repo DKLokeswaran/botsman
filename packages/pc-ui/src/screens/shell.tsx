@@ -13,6 +13,8 @@ import { MemoryScreen } from "./memory.tsx";
 import { NewBotScreen } from "./new-bot.tsx";
 import { NoteScreen, NotesScreen } from "./notes.tsx";
 import { ProvidersScreen } from "./providers.tsx";
+import { EditRoutineScreen, NewRoutineScreen } from "./routine-form.tsx";
+import { RoutineRunsScreen, RoutinesScreen } from "./routines.tsx";
 import { type NotificationChoice, SettingsScreen, type ThemeChoice } from "./settings.tsx";
 import { UsageScreen } from "./usage.tsx";
 
@@ -39,8 +41,21 @@ function MainPane({ app, route, loading, botId, notifications, autostart, theme 
   if (route.name === "providers") return <ProvidersScreen />;
   if (route.name === "usage") return <UsageScreen />;
   if (route.name === "settings") return <SettingsScreen app={app} notifications={notifications} autostart={autostart} theme={theme} />;
-  if (loading || botId === undefined) return <p className="p-6 text-muted-foreground">Loading…</p>;
+  if (loading) return <p className="p-6 text-muted-foreground">Loading…</p>;
+  const routinePage = routineScreen(route);
+  if (routinePage !== null) return routinePage;
+  if (botId === undefined) return <p className="p-6 text-muted-foreground">Loading…</p>;
   return <BotPage route={route} botId={botId} />;
+}
+
+// The routine pages: all routines or one bot's, the form, and a routine's history.
+function routineScreen(route: Route) {
+  if (route.name === "all-routines") return <RoutinesScreen />;
+  if (route.name === "routines") return <RoutinesScreen key={route.botId} botId={route.botId} />;
+  if (route.name === "new-routine") return <NewRoutineScreen key={route.botId} botId={route.botId} />;
+  if (route.name === "edit-routine") return <EditRoutineScreen key={route.routineId} routineId={route.routineId} />;
+  if (route.name === "routine-runs") return <RoutineRunsScreen key={route.routineId} routineId={route.routineId} />;
+  return null;
 }
 
 // One bot's pages. Its home is its chat.
@@ -50,7 +65,9 @@ function BotPage({ route, botId }: { route: Route; botId: string }) {
   if (route.name === "memory") return <MemoryScreen key={botId} botId={botId} />;
   if (route.name === "notes") return <NotesScreen key={botId} botId={botId} />;
   if (route.name === "note") return <NoteScreen key={`${botId}/${route.note}`} botId={botId} name={route.note} />;
-  return <ChatScreen key={botId} botId={botId} />;
+  // Opening the chat at a message, or leaving it, draws the chat afresh, so it scrolls to that message or the newest one.
+  const messageId = route.name === "chat" ? route.messageId : undefined;
+  return <ChatScreen key={`${botId}/${messageId ?? ""}`} botId={botId} messageId={messageId} />;
 }
 
 function Sidebar({ openBotId }: { openBotId: string | undefined }) {
@@ -136,6 +153,9 @@ function SidebarFooter() {
   return (
     <footer className="flex flex-col gap-2 border-t border-border p-3">
       <nav className="flex gap-1">
+        <a href="#/routines" className="flex-1 rounded-lg px-2 py-1.5 text-center text-sm font-semibold hover:bg-accent">
+          Routines
+        </a>
         <a href="#/usage" className="flex-1 rounded-lg px-2 py-1.5 text-center text-sm font-semibold hover:bg-accent">
           Usage
         </a>

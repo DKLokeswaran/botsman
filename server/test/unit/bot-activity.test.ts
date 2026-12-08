@@ -14,6 +14,11 @@ describe("bot activity", () => {
     expect(botActivity("b", messages, 300).unread).toBe(0);
   });
 
+  it("counts a routine result as unread and previews it with its routine's name", () => {
+    const result: ChatMessage = { type: "routine_result", id: "2", at: 200, routineId: "r", runId: "x", name: "Server pulse", text: "Host: devbox", tookMs: 1000, usage: null };
+    expect(botActivity("b", [user("1", 100, "hi"), result], 150)).toEqual({ botId: "b", lastAt: 200, preview: "Server pulse: Host: devbox", unread: 1 });
+  });
+
   it("shortens a long preview, and leaves an empty chat blank", () => {
     expect(botActivity("b", [user("1", 1, "x".repeat(200))], 0).preview).toHaveLength(140);
     expect(botActivity("b", [], 0)).toEqual({ botId: "b", lastAt: null, preview: "", unread: 0 });

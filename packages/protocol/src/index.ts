@@ -12,3 +12,5 @@ export * from "./stream.ts";
 export * from "./system.ts";
 export * from "./version.ts";
 export * from "./usage.ts";
+export * from "./routines.ts";
+export * from "./schedule.ts";

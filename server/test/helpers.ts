@@ -6,6 +6,7 @@ import type { Approval } from "@botsman/protocol";
 import { vi } from "vitest";
 import type { Config } from "../src/config.ts";
 import { type Botsman, startBotsman } from "../src/server.ts";
+import type { ServiceOptions } from "../src/services.ts";
 import { SCRIPT_MODEL, SCRIPT_PROVIDER } from "../src/testing/script-model.ts";
 import { BotsmanClient } from "./test-client.ts";
 
@@ -41,8 +42,8 @@ export function testConfig(home: string, dataDir: string, root: string): Config 
 
 export type TestServer = { botsman: Botsman; client: BotsmanClient; baseUrl: string; root: ReturnType<typeof tempRoot> };
 
-export async function startTestServer(root = tempRoot()): Promise<TestServer> {
-  const botsman = await startBotsman(testConfig(root.home, root.dataDir, root.root), { backups: false, log: () => {} });
+export async function startTestServer(root = tempRoot(), options: ServiceOptions = {}): Promise<TestServer> {
+  const botsman = await startBotsman(testConfig(root.home, root.dataDir, root.root), { backups: false, log: () => {}, ...options });
   const { port } = botsman.http.server.address() as AddressInfo;
   const baseUrl = `http://127.0.0.1:${port}`;
   return { botsman, client: new BotsmanClient(baseUrl), baseUrl, root };

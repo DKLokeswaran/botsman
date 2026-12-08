@@ -32,11 +32,11 @@ function Link({ href, children }: AnchorHTMLAttributes<HTMLAnchorElement>) {
 }
 
 function CodeBlock({ children }: { children?: ReactNode }) {
-  const { copied, copy } = useCopied((text) => navigator.clipboard.writeText(text));
+  const { label: copyLabel, copy } = useCopied((text) => navigator.clipboard.writeText(text));
   return (
     <div className="relative">
       <button type="button" onClick={(event) => void copy(event.currentTarget.parentElement?.querySelector("code")?.textContent ?? "")} className="absolute right-2 top-2 rounded-lg border border-border bg-card px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground">
-        {copied ? "Copied" : "Copy"}
+        {copyLabel}
       </button>
       <pre>{children}</pre>
     </div>

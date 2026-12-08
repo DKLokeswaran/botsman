@@ -44,7 +44,7 @@ function MemoryEditCard({ approval }: { approval: Approval }) {
 }
 
 function ApprovalDetails({ approval }: { approval: Approval }) {
-  const { countdown, answer } = useApprovalCard(approval);
+  const { countdown, answer, source, allowLater } = useApprovalCard(approval);
   return (
     <section aria-label="Approval" className="flex flex-col gap-3 rounded-xl border border-primary bg-card p-4">
       <header className="flex items-baseline justify-between gap-4">
@@ -53,6 +53,7 @@ function ApprovalDetails({ approval }: { approval: Approval }) {
           {countdown}
         </span>
       </header>
+      {source === undefined ? null : <p className="text-xs font-semibold text-primary">{source}</p>}
       <p className="text-sm">{approval.description}</p>
       <p className="text-sm text-muted-foreground">{approval.reason}</p>
       <pre className="max-h-64 overflow-auto rounded-lg border border-border bg-background p-3 font-mono text-xs whitespace-pre-wrap text-green">{approval.command}</pre>
@@ -62,7 +63,7 @@ function ApprovalDetails({ approval }: { approval: Approval }) {
           Allow once
         </Button>
         <Button disabled={answer.busy} onClick={() => void answer.run("allow_chat")}>
-          Allow for this chat
+          {allowLater}
         </Button>
         <Button variant="danger" disabled={answer.busy} onClick={() => void answer.run("deny")}>
           Deny

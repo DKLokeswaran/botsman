@@ -1,6 +1,7 @@
-import type { ChatMessage, LiveState, LiveTool, ModelRef, ToolCall, Usage } from "@botsman/protocol";
+import { type Approval, type ChatMessage, type LiveState, type LiveTool, type ModelRef, routineIdOfConversation, type ToolCall, type Usage } from "@botsman/protocol";
 import type { ChatState, PendingSend } from "./chat-state.ts";
 import { formatMessageTime, formatUsage } from "./format.ts";
+import { routineStats } from "./routines-view.ts";
 
 // One tool call as a chat shows it: what ran, how far it got, and its result once there is one.
 export type ToolLine = {
@@ -26,6 +27,10 @@ export type ChatItem =
   | { kind: "user"; id: string; at: number | null; text: string }
   | RunItem
   | { kind: "notice"; id: string; text: string }
+  // A routine run's result, posted on its own, with no message from the owner before it.
+  | { kind: "routine"; id: string; at: number | null; routineId: string; name: string; text: string; stats: string | undefined }
+  // A routine run waiting for the owner. Its run happens outside the chat, so the approval shows on its own.
+  | { kind: "routine_approval"; id: string; approvalId: string }
   | { kind: "queued"; id: string; text: string; mode: "steer" | "queue" }
   | { kind: "pending"; id: string; text: string; failed: string | undefined }
   | { kind: "failure"; id: string; text: string };
@@ -39,11 +44,19 @@ const LIVE_ID = "live";
 const FADE_LIMIT = 4_000;
 const SUMMARY_LENGTH = 120;
 
-export function chatItems(state: ChatState): ChatItem[] {
+// `approvals` are everything waiting for the owner. The ones this bot's routine runs asked for show at the end.
+export function chatItems(state: ChatState, botId?: string, approvals: readonly Approval[] = []): ChatItem[] {
   const context: Context = { results: toolResults(state.messages), waiting: waitingApprovals(state.live) };
   const items = groupRuns(state.messages, context);
   const withLive = addLive(items, state.live);
-  return [...withLive, ...failureItems(state.live), ...state.live.queued.map(queuedItem), ...state.pending.map(pendingItem)];
+  const routineApprovals = approvals.filter((approval) => approval.botId === botId && routineIdOfConversation(approval.conversation) !== undefined);
+  return [
+    ...withLive,
+    ...failureItems(state.live),
+    ...routineApprovals.map((approval): ChatItem => ({ kind: "routine_approval", id: `approval-${approval.id}`, approvalId: approval.id })),
+    ...state.live.queued.map(queuedItem),
+    ...state.pending.map(pendingItem),
+  ];
 }
 
 // A reply that failed shows why, with Retry. One the owner stopped shows a plain note instead.
@@ -80,13 +93,20 @@ function groupRuns(messages: ChatMessage[], context: Context): ChatItem[] {
   };
   for (const message of messages) {
     if (message.type === "assistant") run.push(message);
-    else if (message.type === "user" || message.type === "notice") {
+    else if (message.type === "user" || message.type === "notice" || message.type === "routine_result") {
       closeRun();
-      items.push(message.type === "user" ? { kind: "user", id: message.id, at: message.at, text: message.text } : { kind: "notice", id: message.id, text: message.text });
+      items.push(standaloneItem(message));
     }
   }
   closeRun();
   return items;
+}
+
+// A message drawn on its own, between runs.
+function standaloneItem(message: Extract<ChatMessage, { type: "user" | "notice" | "routine_result" }>): ChatItem {
+  if (message.type === "user") return { kind: "user", id: message.id, at: message.at, text: message.text };
+  if (message.type === "notice") return { kind: "notice", id: message.id, text: message.text };
+  return { kind: "routine", id: message.id, at: message.at, routineId: message.routineId, name: message.name, text: message.text, stats: routineStats(message.tookMs, message.usage) };
 }
 
 function runItem(messages: Assistant[], context: Context): RunItem {

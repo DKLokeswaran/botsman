@@ -10,6 +10,8 @@ import type { StreamConnection, StreamMessage } from "./stream-connection.ts";
 const HISTORY_PAGE = 50;
 // Live patches folded since the last redraw, with the hashes their texts must have when drawn.
 type WaitingLive = { live: LiveState; hashes: TextHashes };
+// A routine result the owner is replying to. The next message quotes it.
+export type ReplyQuote = { name: string; text: string };
 
 // How long live updates gather before the chat redraws: 50 ms, and 1 ms more for every 100 characters streamed so
 // far, up to a second. Each redraw lays out the whole reply again, so a long reply redraws less often, and updates
@@ -26,6 +28,7 @@ export function liveRedrawDelay(live: LiveState): number {
 export class ChatController {
   readonly botId: string;
   readonly state = new Store<ChatState>(emptyChat);
+  readonly replyTo = new Store<ReplyQuote | null>(null);
   readonly #session: Session;
   readonly #connection: StreamConnection;
   readonly #newRequestId: () => string;
@@ -106,6 +109,18 @@ export class ChatController {
     } finally {
       this.#loadingEarlier = false;
     }
+  }
+
+  // Loads earlier history until a message is shown, such as a routine result opened from its history. Answers whether
+  // the chat still holds it.
+  async findMessage(messageId: string): Promise<boolean> {
+    const shown = () => this.state.get().messages.some((message) => message.id === messageId);
+    while (!shown() && this.state.get().hasEarlier && this.state.get().status === "ready") {
+      const before = this.state.get().messages.length;
+      await this.loadEarlier();
+      if (this.state.get().messages.length === before) break;
+    }
+    return shown();
   }
 
   async #post(requestId: string, text: string, mode: SendMode): Promise<void> {

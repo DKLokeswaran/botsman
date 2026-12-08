@@ -2,11 +2,13 @@ import type { AlertKind, DeviceSession } from "@botsman/protocol";
 import type { BackgroundStatus } from "./background-alerts.ts";
 import { formatMessageTime } from "./format.ts";
 
-// The alert kinds that can happen today, as settings lists them. Routine, question, channel, and skill alerts arrive
-// with the milestones that add them.
+// The alert kinds that can happen today, as settings lists them. Question, channel, and skill alerts arrive with the
+// milestones that add them.
 export const ALERT_CHOICES: readonly { kind: AlertKind; label: string; detail: string }[] = [
   { kind: "approval", label: "Approvals", detail: "A bot asks before an action or a memory edit" },
-  { kind: "failure", label: "Failures", detail: "A reply stops with an error" },
+  { kind: "failure", label: "Failures", detail: "A reply or a routine run stops with an error" },
+  { kind: "routine_result", label: "Routine results", detail: "A routine with its alert on posts a result" },
+  { kind: "routine_created", label: "New routines", detail: "A bot creates a routine of its own" },
 ];
 
 // Signed-in devices that still work, this one first, then the most recently used.

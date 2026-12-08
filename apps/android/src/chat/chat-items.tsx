@@ -3,6 +3,7 @@ import { type ChatController, type ChatItem, messageTime, queuedNote, type RunIt
 type WorkStep = Extract<RunStep, { kind: "work" }>;
 import { useAction, useCopied } from "@botsman/client-core/react";
 import * as Clipboard from "expo-clipboard";
+import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { fontFamilies, radius, space, useTheme } from "../theme";
@@ -12,15 +13,51 @@ import { Markdown } from "./markdown";
 
 type ItemOf<Kind extends ChatItem["kind"]> = Extract<ChatItem, { kind: Kind }>;
 
-// Draws one item of a chat.
-export function ChatItemView({ item, chat, botName }: { item: ChatItem; chat: ChatController; botName: string }) {
-  const { colors } = useTheme();
+// Draws one item of a chat. `focused` marks the message the chat was opened at, such as a routine result opened from
+// its history.
+export function ChatItemView({ item, chat, botName, focused = false }: { item: ChatItem; chat: ChatController; botName: string; focused?: boolean }) {
   if (item.kind === "user") return <OwnerMessage text={item.text} note={messageTime(item.at)} />;
-  if (item.kind === "run") return <Run item={item} botName={botName} />;
   if (item.kind === "queued") return <OwnerMessage text={item.text} note={queuedNote(item.mode)} muted />;
   if (item.kind === "pending") return <PendingMessage item={item} chat={chat} />;
   if (item.kind === "failure") return <Failure text={item.text} chat={chat} />;
+  return <BotItem item={item} chat={chat} botName={botName} focused={focused} />;
+}
+
+// What the bot and its routines put in the chat, and notices.
+function BotItem({ item, chat, botName, focused }: { item: ItemOf<"run" | "routine" | "routine_approval" | "notice">; chat: ChatController; botName: string; focused: boolean }) {
+  const { colors } = useTheme();
+  if (item.kind === "run") return <Run item={item} botName={botName} />;
+  if (item.kind === "routine") return <RoutineResult item={item} chat={chat} botName={botName} focused={focused} />;
+  if (item.kind === "routine_approval") return <ApprovalCard approvalId={item.approvalId} />;
   return <Text style={[styles.notice, { color: colors.mutedForeground }]}>{item.text}</Text>;
+}
+
+// A routine run's result: the routine's name, which opens its history, the result, how long the run took and what it
+// cost, and Reply and Copy. Reply quotes it in the next message.
+function RoutineResult({ item, chat, botName, focused }: { item: ItemOf<"routine">; chat: ChatController; botName: string; focused: boolean }) {
+  const { colors } = useTheme();
+  const { label: copyLabel, copy } = useCopied(Clipboard.setStringAsync);
+  return (
+    <View style={[styles.routine, { backgroundColor: colors.card, borderColor: focused ? colors.primary : colors.border }]}>
+      <View style={styles.nameLine}>
+        <Text style={[styles.name, { color: colors.foreground }]}>{botName.toUpperCase()}</Text>
+        <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: "/routine-runs/[routineId]", params: { routineId: item.routineId } })} hitSlop={8} style={styles.shrink}>
+          <Text style={[styles.small, styles.copy, { color: colors.primary }]}>Routine · {item.name}</Text>
+        </Pressable>
+        <Text style={[styles.small, { color: colors.mutedForeground }]}>{messageTime(item.at)}</Text>
+      </View>
+      <Markdown text={item.text} streaming={false} />
+      <View style={styles.footer}>
+        {item.stats === undefined ? null : <Text style={[styles.small, { color: colors.mutedForeground }]}>{item.stats}</Text>}
+        <Pressable accessibilityRole="button" onPress={() => chat.replyTo.set({ name: item.name, text: item.text })} hitSlop={8}>
+          <Text style={[styles.small, styles.copy, { color: colors.mutedForeground }]}>Reply</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => void copy(item.text)} hitSlop={8}>
+          <Text style={[styles.small, styles.copy, { color: colors.mutedForeground }]}>{copyLabel}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
 }
 
 function OwnerMessage({ text, note, muted = false }: { text: string; note?: string | undefined; muted?: boolean }) {
@@ -94,7 +131,7 @@ function Run({ item, botName }: { item: RunItem; botName: string }) {
 // Under a finished run: its tokens and cost, and Copy for everything it said.
 function RunFooter({ item }: { item: RunItem }) {
   const { colors } = useTheme();
-  const { copied, copy } = useCopied(Clipboard.setStringAsync);
+  const { label: copyLabel, copy } = useCopied(Clipboard.setStringAsync);
   const footer = runFooter(item);
   if (footer === undefined) return null;
   const { usage, copyText } = footer;
@@ -103,7 +140,7 @@ function RunFooter({ item }: { item: RunItem }) {
       {usage === undefined ? null : <Text style={[styles.small, { color: colors.mutedForeground }]}>{usage}</Text>}
       {copyText === undefined ? null : (
         <Pressable accessibilityRole="button" onPress={() => void copy(copyText)} hitSlop={8}>
-          <Text style={[styles.small, styles.copy, { color: colors.mutedForeground }]}>{copied ? "Copied" : "Copy"}</Text>
+          <Text style={[styles.small, styles.copy, { color: colors.mutedForeground }]}>{copyLabel}</Text>
         </Pressable>
       )}
     </View>
@@ -167,16 +204,19 @@ const styles = StyleSheet.create({
   owner: { alignItems: "flex-end", gap: space[1] },
   bubble: { maxWidth: "88%", borderWidth: 1, borderRadius: radius.lg, paddingHorizontal: space[4], paddingVertical: space[3] },
   reply: { gap: space[2] },
+  routine: { gap: space[2], borderWidth: 1, borderRadius: radius.lg, padding: space[4] },
   tool: { gap: space[2] },
   row: { flexDirection: "row", gap: space[2] },
-  nameLine: { flexDirection: "row", alignItems: "baseline", gap: space[2] },
+  // A long routine name wraps, and the time moves to the next line when it no longer fits.
+  nameLine: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: space[2] },
+  shrink: { flexShrink: 1 },
   name: { fontFamily: fontFamilies.display, fontSize: 13 },
   body: { fontFamily: fontFamilies.body, fontSize: 15, lineHeight: 23 },
   small: { fontFamily: fontFamilies.body, fontSize: 12 },
   notice: { fontFamily: fontFamilies.body, fontSize: 12, textAlign: "center" },
   failure: { borderWidth: 1, borderRadius: radius.md, padding: space[3], gap: space[2] },
   failureText: { fontFamily: fontFamilies.body, fontSize: 14 },
-  footer: { flexDirection: "row", alignItems: "center", gap: space[3] },
+  footer: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space[3] },
   copy: { fontFamily: fontFamilies.bodySemiBold },
   fold: { borderLeftWidth: 1, paddingLeft: space[3], gap: space[2] },
   thinkingText: { fontFamily: fontFamilies.body, fontSize: 14, lineHeight: 21 },
