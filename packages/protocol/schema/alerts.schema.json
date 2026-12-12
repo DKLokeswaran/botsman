@@ -212,7 +212,7 @@
     "pongWithinMs": 10000,
     "firstRetryMs": 1000,
     "longestRetryMs": 30000,
-    "unknownKindKey": "unknown_kind",
-    "unnamedBotKey": "unnamed_bot"
+    "unknownKindTemplate": "{bot} needs you",
+    "unnamedBot": "A bot"
   }
 }

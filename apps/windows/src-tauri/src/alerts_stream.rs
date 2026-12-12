@@ -11,8 +11,8 @@ pub mod connection {
     pub const PONG_WITHIN_MS: u64 = 10000;
     pub const FIRST_RETRY_MS: u64 = 1000;
     pub const LONGEST_RETRY_MS: u64 = 30000;
-    pub const UNKNOWN_KIND_KEY: &str = "unknown_kind";
-    pub const UNNAMED_BOT_KEY: &str = "unnamed_bot";
+    pub const UNKNOWN_KIND_TEMPLATE: &str = "{bot} needs you";
+    pub const UNNAMED_BOT: &str = "A bot";
 }
 
 // Unknown stands for a value added after this build.

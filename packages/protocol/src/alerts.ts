@@ -64,14 +64,15 @@ export const AlertsServerMessage = union([
 export type AlertsServerMessage = Static<typeof AlertsServerMessage>;
 
 // How every app holds the alerts stream: a JSON ping on a timer, the socket counted as lost when no pong comes back in
-// time, and a retry delay that doubles from the first to the longest. The wording keys name the two fallbacks in the
-// wording an app hands its background connection. The Windows and Android connections get these generated.
+// time, and a retry delay that doubles from the first to the longest. It also holds the notification text for an alert
+// kind added after the build, and the name for a bot the app hasn't named yet. The Windows and Android connections get
+// these generated, so a background connection words those two without anything the app saved.
 export const ALERTS_CONNECTION = {
   path: API.alertsSocket,
   pingEveryMs: 25_000,
   pongWithinMs: 10_000,
   firstRetryMs: 1_000,
   longestRetryMs: 30_000,
-  unknownKindKey: "unknown_kind",
-  unnamedBotKey: "unnamed_bot",
+  unknownKindTemplate: "{bot} needs you",
+  unnamedBot: "A bot",
 } as const;

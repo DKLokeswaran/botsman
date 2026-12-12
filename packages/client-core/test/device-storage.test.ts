@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type DeviceStorage, loadThemeMode, type Tokens, saveThemeMode, savedServerIn, STORAGE_KEYS, tokenStoreIn } from "../src/index.ts";
+import { type DeviceStorage, loadThemeMode, type Tokens, saveThemeMode, savedServerIn, STORAGE_KEYS, themeModeNow, tokenStoreIn } from "../src/index.ts";
 
 function memoryStorage(): DeviceStorage & { values: Map<string, string> } {
   const values = new Map<string, string>();
@@ -43,5 +43,12 @@ describe("device storage", () => {
     const broken: DeviceStorage = { get: () => Promise.reject(new Error("locked")), set: () => Promise.reject(new Error("locked")), remove: async () => undefined };
     expect(await loadThemeMode(broken)).toBe("system");
     await expect(saveThemeMode(broken, "dark")).resolves.toBeUndefined();
+  });
+
+  it("reads the theme choice at once only from a storage that can", () => {
+    const storage = memoryStorage();
+    storage.values.set(STORAGE_KEYS.theme, "dark");
+    expect(themeModeNow(storage)).toBe("system");
+    expect(themeModeNow({ ...storage, getNow: (key) => storage.values.get(key) })).toBe("dark");
   });
 });

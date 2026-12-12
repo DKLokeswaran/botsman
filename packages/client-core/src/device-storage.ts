@@ -5,6 +5,8 @@ import type { TokenStore } from "./session.ts";
 // A device's own key-value storage. Each app passes its own; client-core decides the keys and what goes in them.
 export type DeviceStorage = {
   get(key: string): Promise<string | undefined>;
+  // A storage that can read at once, such as the browser's, also answers here, so the first draw can use what was saved.
+  getNow?(key: string): string | undefined;
   set(key: string, value: string): Promise<void>;
   remove(key: string): Promise<void>;
 };
@@ -36,7 +38,15 @@ export function savedServerIn(storage: DeviceStorage): SavedServer {
 
 // This device's theme choice. Anything unreadable or unknown counts as System.
 export async function loadThemeMode(storage: DeviceStorage): Promise<ThemeMode> {
-  const value = await storage.get(STORAGE_KEYS.theme).catch(() => undefined);
+  return themeModeFrom(await storage.get(STORAGE_KEYS.theme).catch(() => undefined));
+}
+
+// The theme choice when the storage can read at once, and System when it can only read later.
+export function themeModeNow(storage: DeviceStorage): ThemeMode {
+  return themeModeFrom(storage.getNow?.(STORAGE_KEYS.theme));
+}
+
+function themeModeFrom(value: string | undefined): ThemeMode {
   return isThemeMode(value) ? value : "system";
 }
 

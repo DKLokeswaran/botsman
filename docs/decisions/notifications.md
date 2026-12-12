@@ -4,7 +4,7 @@ While an app is open, its screens use their own WebSocket. Alerts need something
 
 ## The connection
 
-Every app holds the alerts stream the same way, with the settings in `ALERTS_CONNECTION` in `protocol`: the `/api/alerts` path, a JSON ping every 25 seconds, the socket counted as lost when no pong comes back within 10 seconds, and a retry delay that starts at 1 second and doubles up to 30 seconds. The Windows and Android connections get these as constants generated from the alerts schema. The stream's place is a 64-bit number on every app. `client-core` sends the background connections all of their notification wording: a template for each alert kind, the text for a kind added after the build, "{bot} needs you", and the name for a bot the app hasn't named yet, "A bot".
+Every app holds the alerts stream the same way, with the settings in `ALERTS_CONNECTION` in `protocol`: the `/api/alerts` path, a JSON ping every 25 seconds, the socket counted as lost when no pong comes back within 10 seconds, and a retry delay that starts at 1 second and doubles up to 30 seconds. The Windows and Android connections get these as constants generated from the alerts schema. The stream's place is a 64-bit number on every app. `client-core` sends the background connections a template for each alert kind. The text for a kind added after the build, "{bot} needs you", and the name for a bot the app hasn't named yet, "A bot", are in `ALERTS_CONNECTION` too, so a background connection that starts before the app sends its wording, such as after an update or a restart, still words both.
 
 ## Android
 

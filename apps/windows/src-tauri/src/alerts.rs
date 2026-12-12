@@ -192,10 +192,9 @@ fn notify<R: Runtime>(app: &AppHandle<R>, saved: &Saved, alert: &Alert) {
     if window_in_front(app) {
         return;
     }
-    // The wording the app sent also holds the text for an unknown kind and the name for an unknown bot.
-    let wording = |key: &str| saved.templates.get(key).map(String::as_str).unwrap_or("");
-    let name = saved.names.get(&alert.bot_id).map(String::as_str).unwrap_or_else(|| wording(connection::UNNAMED_BOT_KEY));
-    let template = saved.templates.get(alert.kind.as_str()).map(String::as_str).unwrap_or_else(|| wording(connection::UNKNOWN_KIND_KEY));
+    // The templates and names the app sent, with the protocol's wording for an unknown kind or bot.
+    let name = saved.names.get(&alert.bot_id).map(String::as_str).unwrap_or(connection::UNNAMED_BOT);
+    let template = saved.templates.get(alert.kind.as_str()).map(String::as_str).unwrap_or(connection::UNKNOWN_KIND_TEMPLATE);
     // The product name, so a preview app's notifications say Botsman Preview.
     let _ = app.notification().builder().title(&app.package_info().name).body(template.replace("{bot}", name)).show();
 }

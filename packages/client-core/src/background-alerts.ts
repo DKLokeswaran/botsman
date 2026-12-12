@@ -1,6 +1,6 @@
 import type { AlertsToken } from "@botsman/protocol";
 import { API } from "@botsman/protocol";
-import { ALERT_WORDING } from "./alerts-connection.ts";
+import { ALERT_TEMPLATES } from "./alerts-connection.ts";
 import type { BotsmanClient } from "./botsman-client.ts";
 import { Store } from "./store.ts";
 
@@ -66,7 +66,7 @@ export class BackgroundAlerts {
 
   async #start(client: BotsmanClient): Promise<void> {
     const { token } = await client.session.request<AlertsToken>("POST", API.alertsToken);
-    await this.#service.start(client.baseUrl, token, ALERT_WORDING);
+    await this.#service.start(client.baseUrl, token, ALERT_TEMPLATES);
     this.#unfollowBots?.();
     let last = "";
     const sendNames = () => {

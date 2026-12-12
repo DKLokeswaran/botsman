@@ -11,8 +11,8 @@ object AlertsConnection {
   const val PONG_WITHIN_MS = 10000L
   const val FIRST_RETRY_MS = 1000L
   const val LONGEST_RETRY_MS = 30000L
-  const val UNKNOWN_KIND_KEY = "unknown_kind"
-  const val UNNAMED_BOT_KEY = "unnamed_bot"
+  const val UNKNOWN_KIND_TEMPLATE = "{bot} needs you"
+  const val UNNAMED_BOT = "A bot"
 }
 
 // UNKNOWN stands for a value added after this build.

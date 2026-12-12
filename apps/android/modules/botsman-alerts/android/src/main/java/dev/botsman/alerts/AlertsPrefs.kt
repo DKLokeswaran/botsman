@@ -34,12 +34,11 @@ class AlertsPrefs(context: Context) {
     prefs.edit().putString("names", json).apply()
   }
 
-  // The notification text for an alert, from the wording and names the app sent. The wording also holds the text for
-  // an unknown kind and the name for an unknown bot.
+  // The notification text for an alert, from the templates and names the app sent, with the protocol's wording for an
+  // unknown kind or bot.
   fun alertBody(kind: String, botId: String): String {
-    val wording = JSONObject(prefs.getString("templates", "{}") ?: "{}")
-    val name = JSONObject(prefs.getString("names", "{}") ?: "{}").optString(botId, wording.optString(AlertsConnection.UNNAMED_BOT_KEY))
-    val template = wording.optString(kind, wording.optString(AlertsConnection.UNKNOWN_KIND_KEY))
+    val name = JSONObject(prefs.getString("names", "{}") ?: "{}").optString(botId, AlertsConnection.UNNAMED_BOT)
+    val template = JSONObject(prefs.getString("templates", "{}") ?: "{}").optString(kind, AlertsConnection.UNKNOWN_KIND_TEMPLATE)
     return template.replace("{bot}", name)
   }
 }

@@ -96,21 +96,10 @@ export const ALERT_TEMPLATES: Record<Alert["kind"], string> = {
   skill_created: "{bot} created a skill",
 };
 
-// The wording for an alert kind added after this build, and the name for a bot the app hasn't heard of yet.
-const UNKNOWN_KIND_TEMPLATE = "{bot} needs you";
-const UNNAMED_BOT = "A bot";
-
-// Everything a background connection words its notifications with: each kind's template, and the two fallbacks under
-// the keys the protocol names.
-export const ALERT_WORDING: Record<string, string> = {
-  ...ALERT_TEMPLATES,
-  [ALERTS_CONNECTION.unknownKindKey]: UNKNOWN_KIND_TEMPLATE,
-  [ALERTS_CONNECTION.unnamedBotKey]: UNNAMED_BOT,
-};
 
 // How a notification words an alert, titled with the app's name.
 export function alertText(appName: string, alert: Alert, bots: readonly Pick<Bot, "id" | "name">[]): { title: string; body: string } {
-  const name = bots.find((bot) => bot.id === alert.botId)?.name ?? UNNAMED_BOT;
+  const name = bots.find((bot) => bot.id === alert.botId)?.name ?? ALERTS_CONNECTION.unnamedBot;
   const template: string | undefined = ALERT_TEMPLATES[alert.kind];
-  return { title: appName, body: (template ?? UNKNOWN_KIND_TEMPLATE).replace("{bot}", name) };
+  return { title: appName, body: (template ?? ALERTS_CONNECTION.unknownKindTemplate).replace("{bot}", name) };
 }
