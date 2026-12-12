@@ -47,7 +47,7 @@ function RoutineForm({ routine, botId, back }: { routine: Routine | undefined; b
       <Field label="Name" value={draft.name} maxLength={form.limits.name} onChange={(event) => change({ name: event.target.value })} />
       <label className="flex flex-col gap-1.5 text-sm">
         <span className="font-medium">Instructions</span>
-        <textarea rows={5} maxLength={form.limits.prompt} className="rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-ring" value={draft.prompt} onChange={(event) => change({ prompt: event.target.value })} />
+        <textarea rows={5} maxLength={form.limits.prompt} className="rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:border-ring" value={draft.prompt} onChange={(event) => change({ prompt: event.target.value })} />
         <span className="text-xs text-muted-foreground">Each run starts fresh, with only these instructions. Its final reply is posted into the bot's chat.</span>
       </label>
       <ScheduleFields form={form} />
@@ -58,7 +58,7 @@ function RoutineForm({ routine, botId, back }: { routine: Routine | undefined; b
         <Button type="submit" variant="primary" disabled={!form.canSave}>
           Save
         </Button>
-        <a href={back} className="rounded-lg px-3 py-1.5 text-sm font-semibold hover:bg-accent">
+        <a href={back} className="rounded-md px-3 py-1.5 text-sm font-semibold hover:bg-accent">
           Cancel
         </a>
       </div>
@@ -87,7 +87,7 @@ function BotChoice({ form }: { form: Form }) {
   return (
     <label className="flex flex-col gap-1.5 text-sm">
       <span className="font-medium">Bot</span>
-      <select className="rounded-lg border border-input bg-background px-3 py-2 text-sm" value={form.draft.botId} onChange={(event) => form.change({ botId: event.target.value })}>
+      <select className="rounded-md border border-input bg-background px-3 py-2 text-sm" value={form.draft.botId} onChange={(event) => form.change({ botId: event.target.value })}>
         {form.bots.map((bot) => (
           <option key={bot.id} value={bot.id}>
             {bot.name}
@@ -138,7 +138,7 @@ function DayPicker({ form }: { form: Form }) {
       {WEEK_DAYS.map((entry) => {
         const on = form.draft.days.includes(entry.day);
         return (
-          <button key={entry.day} type="button" aria-label={entry.short} aria-pressed={on} onClick={() => form.toggleDay(entry.day)} className={`size-9 rounded-lg border text-sm font-semibold ${on ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-accent"}`}>
+          <button key={entry.day} type="button" aria-label={entry.short} aria-pressed={on} onClick={() => form.toggleDay(entry.day)} className={`size-9 rounded-md border text-sm font-semibold ${on ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-accent"}`}>
             {entry.letter}
           </button>
         );
@@ -177,7 +177,7 @@ function DeleteRoutine({ routine, back }: { routine: Routine; back: string }) {
       </Button>
     );
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-destructive p-3 text-sm">
+    <div className="flex flex-col gap-2 rounded-md border border-destructive p-3 text-sm">
       <p>{question}</p>
       <ErrorText>{error}</ErrorText>
       <div className="flex gap-2">

@@ -1,10 +1,11 @@
 // How an app picks its colours: follow the device, or always light or dark. Each device keeps its own choice.
 export type ThemeMode = "system" | "light" | "dark";
 
-export const THEME_MODES: readonly { mode: ThemeMode; label: string }[] = [
-  { mode: "system", label: "System" },
-  { mode: "light", label: "Light" },
-  { mode: "dark", label: "Dark" },
+// The choices, shaped for the settings screens' segmented control.
+export const THEME_MODES: readonly { value: ThemeMode; label: string }[] = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
 ];
 
 export function isThemeMode(value: unknown): value is ThemeMode {

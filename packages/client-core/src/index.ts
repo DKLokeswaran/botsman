@@ -25,6 +25,7 @@ export * from "./background-alerts.ts";
 export * from "./local-cache.ts";
 export * from "./memory-diff.ts";
 export * from "./theme-mode.ts";
+export * from "./device-storage.ts";
 export * from "./routines-view.ts";
 export * from "./routine-form.ts";
 

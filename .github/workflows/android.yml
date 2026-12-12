@@ -37,10 +37,9 @@ jobs:
         with:
           fetch-depth: 2
       - id: diff
-        run: |
-          used="$(git diff --name-only HEAD^1 HEAD | grep -Ev '(^|/)test/|\.md$' | grep -E '^(apps/android/|packages/(client-core|protocol|tokens)/|pnpm-lock\.yaml$|\.github/workflows/android\.yml$|\.github/actions/setup/)' || true)"
-          echo "build=$([ -n "$used" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "${used:-No file this build uses changed.}"
+        uses: ./.github/actions/changed-files
+        with:
+          paths: '^(apps/android/|packages/(client-core|protocol|tokens)/|pnpm-lock\.yaml$|\.github/workflows/android\.yml$|\.github/actions/setup/)'
 
   apk:
     name: Build the APK
@@ -48,7 +47,8 @@ jobs:
     # On a pull request it builds when the change touches this app and the pull request is ready for review, or is a
     # draft with the `build-apps` label. A skipped build counts as passed, which lets through a draft, which can't
     # merge, and a change with nothing for this app. If finding the changes failed, it builds anyway. A pull request
-    # from a fork never builds, because this takes the slowest runners and would run anyone's code.
+    # from a fork never builds, because this takes the slowest runners and would run anyone's code. GitHub reads a job's
+    # condition only from its workflow file, so windows.yml has the same condition.
     if: >-
       !cancelled() && (github.event_name != 'pull_request' || (
         github.event.pull_request.head.repo.full_name == github.repository &&
@@ -121,10 +121,7 @@ jobs:
           version="${GITHUB_REF_NAME#android-v}"
           apk="$RUNNER_TEMP/botsman-$version.apk"
           cp apps/android/android/app/build/outputs/apk/release/app-release.apk "$apk"
-          gh release create "$GITHUB_REF_NAME" "$apk" --title "Android $version" --generate-notes --latest=false
-          node scripts/release.ts manifest android "$GITHUB_REF_NAME" "$apk" > "$RUNNER_TEMP/android.json"
-          gh release view updates > /dev/null 2>&1 || gh release create updates --title "Update manifests" --notes "The files installed apps read to find newer builds. Nothing here is meant to be downloaded by hand." --latest=false
-          gh release upload updates "$RUNNER_TEMP/android.json" --clobber
+          node scripts/release.ts publish android "$GITHUB_REF_NAME" "$apk"
       # Preview apps read android.json from the `preview` release. Without the keystore, the APK stays a workflow
       # artifact to install by hand.
       - name: Publish the preview and its update manifest
@@ -134,6 +131,4 @@ jobs:
         run: |
           apk="$RUNNER_TEMP/botsman-preview.apk"
           cp apps/android/android/app/build/outputs/apk/release/app-release.apk "$apk"
-          node scripts/release.ts manifest android preview "$apk" > "$RUNNER_TEMP/android.json"
-          gh release view preview > /dev/null 2>&1 || gh release create preview --prerelease --latest=false --title "Preview builds" --notes "Test builds from the preview workflow. Only the Botsman Preview apps read these files." || gh release view preview > /dev/null
-          gh release upload preview "$apk" "$RUNNER_TEMP/android.json" --clobber
+          node scripts/release.ts publish android preview "$apk"

@@ -1,4 +1,6 @@
 import {
+  API,
+  apiPath,
   type Alert,
   type AlertSettings,
   type AlertSettingsUpdate,
@@ -75,7 +77,7 @@ export class BotsmanClient {
     this.#createSocket = options.createSocket;
     this.#cache = options.cache === undefined ? undefined : { store: options.cache, writer: new CacheWriter(options.cache), prefix: `${this.#api.baseUrl}|` };
     this.connection = new StreamConnection({
-      url: `${this.#api.baseUrl.replace(/^http/, "ws")}/api/ws`,
+      url: `${this.#api.baseUrl.replace(/^http/, "ws")}${API.socket}`,
       createSocket: options.createSocket,
       token: () => this.session.socketToken(),
       onUnauthorized: () => this.session.renew(),
@@ -101,78 +103,78 @@ export class BotsmanClient {
   }
 
   createBot(bot: BotCreate): Promise<Bot> {
-    return this.session.request("POST", "/api/bots", bot);
+    return this.session.request("POST", API.bots, bot);
   }
 
   updateBot(botId: string, change: BotUpdate): Promise<Bot> {
-    return this.session.request("PATCH", `/api/bots/${botId}`, change);
+    return this.session.request("PATCH", apiPath(API.bot, { id: botId }), change);
   }
 
   deleteBot(botId: string): Promise<Ok> {
-    return this.session.request("DELETE", `/api/bots/${botId}`);
+    return this.session.request("DELETE", apiPath(API.bot, { id: botId }));
   }
 
   answerApproval(approvalId: string, decision: ApprovalAnswer["decision"]): Promise<Approval> {
-    return this.session.request("POST", `/api/approvals/${approvalId}/answer`, { decision });
+    return this.session.request("POST", apiPath(API.approvalAnswer, { id: approvalId }), { decision });
   }
 
   memory(botId: string): Promise<MemoryFiles> {
-    return this.session.request("GET", `/api/bots/${botId}/memory`);
+    return this.session.request("GET", apiPath(API.memory, { id: botId }));
   }
 
   // The owner's own edit to a memory file. Bots get the change with their next message.
   saveMemory(botId: string, file: MemoryFileName, content: string): Promise<MemoryFile> {
-    return this.session.request("PUT", `/api/bots/${botId}/memory/${file}`, { content });
+    return this.session.request("PUT", apiPath(API.memoryFile, { id: botId, file }), { content });
   }
 
   async notes(botId: string): Promise<NoteInfo[]> {
-    return (await this.session.request<NoteList>("GET", `/api/bots/${botId}/notes`)).notes;
+    return (await this.session.request<NoteList>("GET", apiPath(API.notes, { id: botId }))).notes;
   }
 
   async searchNotes(botId: string, query: string): Promise<NoteSearchHit[]> {
-    return (await this.session.request<NoteSearchResult>("GET", `/api/bots/${botId}/notes-search?q=${encodeURIComponent(query)}`)).hits;
+    return (await this.session.request<NoteSearchResult>("GET", `${apiPath(API.notesSearch, { id: botId })}?q=${encodeURIComponent(query)}`)).hits;
   }
 
   note(botId: string, name: string): Promise<Note> {
-    return this.session.request("GET", `/api/bots/${botId}/notes/${encodeURIComponent(name)}`);
+    return this.session.request("GET", apiPath(API.note, { id: botId, name }));
   }
 
   // Saves a note, and removes the old file when the owner renamed it. A new note or a new name never replaces
   // another note.
   async saveNote(botId: string, name: string, content: string, previousName?: string): Promise<Note> {
-    const note = await this.session.request<Note>("PUT", `/api/bots/${botId}/notes/${encodeURIComponent(name)}`, { content, onlyNew: name !== previousName });
+    const note = await this.session.request<Note>("PUT", apiPath(API.note, { id: botId, name }), { content, onlyNew: name !== previousName });
     if (previousName !== undefined && previousName !== name) await this.deleteNote(botId, previousName);
     return note;
   }
 
   deleteNote(botId: string, name: string): Promise<Ok> {
-    return this.session.request("DELETE", `/api/bots/${botId}/notes/${encodeURIComponent(name)}`);
+    return this.session.request("DELETE", apiPath(API.note, { id: botId, name }));
   }
 
   async providers(): Promise<Provider[]> {
-    return (await this.session.request<ProviderList>("GET", "/api/providers")).providers;
+    return (await this.session.request<ProviderList>("GET", API.providers)).providers;
   }
 
   saveApiKey(providerId: string, key: string): Promise<Ok> {
-    return this.session.request("PUT", `/api/providers/${providerId}/key`, { key });
+    return this.session.request("PUT", apiPath(API.providerKey, { id: providerId }), { key });
   }
 
   disconnectProvider(providerId: string): Promise<Ok> {
-    return this.session.request("DELETE", `/api/providers/${providerId}`);
+    return this.session.request("DELETE", apiPath(API.provider, { id: providerId }));
   }
 
   // Starts a browser sign-in on the server. Its steps then arrive on the server stream.
   async startLogin(providerId: string): Promise<ProviderLogin> {
-    return this.#keepLogin(await this.session.request<ProviderLogin>("POST", `/api/providers/${providerId}/login`));
+    return this.#keepLogin(await this.session.request<ProviderLogin>("POST", apiPath(API.providerLogin, { id: providerId })));
   }
 
   // Later steps arrive on the server stream, which can be ahead of these answers, so they don't replace what it sent.
   answerLogin(loginId: string, promptId: string, value: string): Promise<ProviderLogin> {
-    return this.session.request<ProviderLogin>("POST", `/api/provider-logins/${loginId}/answer`, { promptId, value });
+    return this.session.request<ProviderLogin>("POST", apiPath(API.providerLoginAnswer, { loginId }), { promptId, value });
   }
 
   cancelLogin(loginId: string): Promise<ProviderLogin> {
-    return this.session.request<ProviderLogin>("POST", `/api/provider-logins/${loginId}/cancel`);
+    return this.session.request<ProviderLogin>("POST", apiPath(API.providerLoginCancel, { loginId }));
   }
 
   // Keeps a sign-in's first copy, unless the stream already brought a newer one.
@@ -183,69 +185,69 @@ export class BotsmanClient {
 
   // Models from every connected provider.
   async models(): Promise<ModelInfo[]> {
-    return (await this.session.request<ModelList>("GET", "/api/models")).models;
+    return (await this.session.request<ModelList>("GET", API.models)).models;
   }
 
   // Free space on the disk that would hold a folder, and whether the server accepts that folder. No path means the default.
   freeSpace(path: string): Promise<FreeSpace> {
     const query = path.trim() === "" ? "" : `?path=${encodeURIComponent(path.trim())}`;
-    return this.session.request("GET", `/api/server/free-space${query}`);
+    return this.session.request("GET", `${API.freeSpace}${query}`);
   }
 
   async sessions(): Promise<DeviceSession[]> {
-    return (await this.session.request<DeviceSessionList>("GET", "/api/auth/sessions")).sessions;
+    return (await this.session.request<DeviceSessionList>("GET", API.sessions)).sessions;
   }
 
   // Signs another device out. It loses its access within a minute.
   revokeSession(sessionId: string): Promise<Ok> {
-    return this.session.request("DELETE", `/api/auth/sessions/${sessionId}`);
+    return this.session.request("DELETE", apiPath(API.session, { id: sessionId }));
   }
 
   // Spending over the last `days` days, by day and by bot, with days on this device's clock.
   usage(days: number): Promise<UsageReport> {
-    return this.session.request("GET", `/api/usage?days=${days}&tzOffset=${new Date().getTimezoneOffset()}`);
+    return this.session.request("GET", `${API.usage}?days=${days}&tzOffset=${new Date().getTimezoneOffset()}`);
   }
 
   async routines(botId?: string): Promise<Routine[]> {
     const query = botId === undefined ? "" : `?botId=${encodeURIComponent(botId)}`;
-    return (await this.session.request<RoutineList>("GET", `/api/routines${query}`)).routines;
+    return (await this.session.request<RoutineList>("GET", `${API.routines}${query}`)).routines;
   }
 
   createRoutine(routine: RoutineCreate): Promise<Routine> {
-    return this.session.request("POST", "/api/routines", routine);
+    return this.session.request("POST", API.routines, routine);
   }
 
   updateRoutine(routineId: string, change: RoutineUpdate): Promise<Routine> {
-    return this.session.request("PATCH", `/api/routines/${routineId}`, change);
+    return this.session.request("PATCH", apiPath(API.routine, { id: routineId }), change);
   }
 
   pauseRoutine(routineId: string): Promise<Routine> {
-    return this.session.request("POST", `/api/routines/${routineId}/pause`);
+    return this.session.request("POST", apiPath(API.routinePause, { id: routineId }));
   }
 
   resumeRoutine(routineId: string): Promise<Routine> {
-    return this.session.request("POST", `/api/routines/${routineId}/resume`);
+    return this.session.request("POST", apiPath(API.routineResume, { id: routineId }));
   }
 
   // Starts a run straight away, whatever the routine's status. The server refuses while a run is going.
   runRoutine(routineId: string): Promise<RoutineRun> {
-    return this.session.request("POST", `/api/routines/${routineId}/run`);
+    return this.session.request("POST", apiPath(API.routineRun, { id: routineId }));
   }
 
   // Deletes a routine and its history, and stops a run in progress.
   deleteRoutine(routineId: string): Promise<Ok> {
-    return this.session.request("DELETE", `/api/routines/${routineId}`);
+    return this.session.request("DELETE", apiPath(API.routine, { id: routineId }));
   }
 
   // A routine's runs, newest first.
   async routineRuns(routineId: string): Promise<RoutineRun[]> {
-    return (await this.session.request<RoutineRunList>("GET", `/api/routines/${routineId}/runs`)).runs;
+    return (await this.session.request<RoutineRunList>("GET", apiPath(API.routineRuns, { id: routineId }))).runs;
   }
 
   // Follows the alerts stream while the app is open, for apps that notify from the page itself.
   followAlerts(onAlert: (alert: Alert) => void): () => void {
     const alerts = new AlertsConnection({
-      url: `${this.#api.baseUrl.replace(/^http/, "ws")}/api/alerts`,
+      url: `${this.#api.baseUrl.replace(/^http/, "ws")}${API.alertsSocket}`,
       createSocket: this.#createSocket,
       token: () => this.session.socketToken(),
       onAlert,
@@ -256,7 +258,7 @@ export class BotsmanClient {
 
   // Turns alert kinds on or off for every device. The server stream brings the result to every open app.
   updateAlertSettings(change: AlertSettingsUpdate): Promise<AlertSettings> {
-    return this.session.request("PATCH", "/api/settings/alerts", change);
+    return this.session.request("PATCH", API.alertSettings, change);
   }
 
   // The connection runs while the owner is signed in, and stops when they sign out.

@@ -1,4 +1,4 @@
-import { type AlertsToken, IdParams, LoginRequest, RefreshRequest, SetupRequest, type DeviceSessionList, type Ok, type SessionInfo, type SetupStatus, type Tokens } from "@botsman/protocol";
+import { API, type AlertsToken, IdParams, LoginRequest, RefreshRequest, SetupRequest, type DeviceSessionList, type Ok, type SessionInfo, type SetupStatus, type Tokens } from "@botsman/protocol";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { REFRESH_COOKIE, clearedCookies, readCookie, requireOwnPage, sessionCookies, sessionInfo } from "../auth/cookies.ts";
 import { RateLimiter } from "../auth/rate-limit.ts";
@@ -42,10 +42,10 @@ export function registerAuthRoutes(app: FastifyInstance, services: Services): vo
   // Setup has its own ten attempts per address.
   const setups = new RateLimiter(10, 15 * 60_000);
 
-  app.get("/api/setup", { config: PUBLIC }, async (): Promise<SetupStatus> => ({ needsSetup: !auth.hasOwner() }));
+  app.get(API.setup, { config: PUBLIC }, async (): Promise<SetupStatus> => ({ needsSetup: !auth.hasOwner() }));
 
   // First-run setup: sets the password, creates the main bot, and signs this device in.
-  app.post<{ Body: SetupRequest }>("/api/setup", { config: PUBLIC, schema: { body: SetupRequest } }, async (request, reply): Promise<Tokens | SessionInfo> => {
+  app.post<{ Body: SetupRequest }>(API.setup, { config: PUBLIC, schema: { body: SetupRequest } }, async (request, reply): Promise<Tokens | SessionInfo> => {
     if (request.body.cookie) requireOwnPage(request);
     if (!setups.allows(request.ip)) throw refuse();
     setups.record(request.ip);
@@ -56,14 +56,14 @@ export function registerAuthRoutes(app: FastifyInstance, services: Services): vo
     return signedIn(reply, auth.startSession(request.body.deviceName), request.body.cookie === true);
   });
 
-  app.post<{ Body: LoginRequest }>("/api/auth/login", { config: PUBLIC, schema: { body: LoginRequest } }, async (request, reply): Promise<Tokens | SessionInfo> => {
+  app.post<{ Body: LoginRequest }>(API.login, { config: PUBLIC, schema: { body: LoginRequest } }, async (request, reply): Promise<Tokens | SessionInfo> => {
     if (request.body.cookie) requireOwnPage(request);
     const tokens = await signIn(request.ip, () => auth.login(request.body.password, request.body.deviceName));
     return signedIn(reply, tokens, request.body.cookie === true);
   });
 
   // An app sends its refresh token in the body. The dashboard sends none, and the server reads its cookie.
-  app.post<{ Body: RefreshRequest | undefined }>("/api/auth/refresh", { config: PUBLIC, schema: { body: RefreshRequest } }, async (request, reply): Promise<Tokens | SessionInfo> => {
+  app.post<{ Body: RefreshRequest | undefined }>(API.refresh, { config: PUBLIC, schema: { body: RefreshRequest } }, async (request, reply): Promise<Tokens | SessionInfo> => {
     const fromBody = request.body?.refreshToken;
     if (fromBody !== undefined) return auth.refresh(fromBody);
     requireOwnPage(request);
@@ -72,18 +72,18 @@ export function registerAuthRoutes(app: FastifyInstance, services: Services): vo
     return signedIn(reply, auth.refresh(fromCookie), true);
   });
 
-  app.post("/api/auth/logout", async (request, reply): Promise<Ok> => {
+  app.post(API.logout, async (request, reply): Promise<Ok> => {
     auth.revoke(request.sessionId!);
     reply.header("set-cookie", clearedCookies());
     return { ok: true };
   });
 
   // Gives this device a token for its background alerts connection.
-  app.post("/api/auth/alerts-token", async (request): Promise<AlertsToken> => ({ token: auth.alertsToken(request.sessionId!) }));
+  app.post(API.alertsToken, async (request): Promise<AlertsToken> => ({ token: auth.alertsToken(request.sessionId!) }));
 
-  app.get("/api/auth/sessions", async (request): Promise<DeviceSessionList> => ({ sessions: auth.listSessions(request.sessionId) }));
+  app.get(API.sessions, async (request): Promise<DeviceSessionList> => ({ sessions: auth.listSessions(request.sessionId) }));
 
-  app.delete<{ Params: IdParams }>("/api/auth/sessions/:id", { schema: { params: IdParams } }, async (request): Promise<Ok> => {
+  app.delete<{ Params: IdParams }>(API.session, { schema: { params: IdParams } }, async (request): Promise<Ok> => {
     auth.revoke(request.params.id);
     return { ok: true };
   });

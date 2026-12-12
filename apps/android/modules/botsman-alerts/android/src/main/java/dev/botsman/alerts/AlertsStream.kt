@@ -4,6 +4,17 @@ package dev.botsman.alerts
 
 import org.json.JSONObject
 
+// How the app holds the alerts stream.
+object AlertsConnection {
+  const val PATH = "/api/alerts"
+  const val PING_EVERY_MS = 25000L
+  const val PONG_WITHIN_MS = 10000L
+  const val FIRST_RETRY_MS = 1000L
+  const val LONGEST_RETRY_MS = 30000L
+  const val UNKNOWN_KIND_KEY = "unknown_kind"
+  const val UNNAMED_BOT_KEY = "unnamed_bot"
+}
+
 // UNKNOWN stands for a value added after this build.
 enum class AlertKind(val value: String) {
   APPROVAL("approval"),

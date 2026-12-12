@@ -192,6 +192,7 @@ The repo is public, so standard GitHub-hosted runners are free.
 - The `Preview apps` workflow builds and publishes preview apps from a chosen branch. It runs only when started by hand, which needs write access.
 - A `server-v*` tag runs a check that the tag names the version in `server/package.json`.
 - Build artifacts are kept for a short time.
+- The Android and Windows workflows share the step that finds a pull request's changes, `.github/actions/changed-files`, and the release publishing in `scripts/release.ts`. Each keeps its own copy of the pull request condition, because GitHub reads a job's condition only from its workflow file.
 
 ## Why pnpm
 

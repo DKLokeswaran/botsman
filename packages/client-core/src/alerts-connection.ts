@@ -1,9 +1,8 @@
 import type { Alert, AlertsServerMessage, Bot } from "@botsman/protocol";
+import { ALERTS_CONNECTION } from "@botsman/protocol";
 import type { SocketLike } from "./stream-connection.ts";
 
-const FIRST_RETRY_MS = 1_000;
-const LONGEST_RETRY_MS = 30_000;
-const PING_EVERY_MS = 25_000;
+const { firstRetryMs, longestRetryMs, pingEveryMs, pongWithinMs } = ALERTS_CONNECTION;
 
 export type AlertsConnectionOptions = {
   url: string;
@@ -19,9 +18,10 @@ export class AlertsConnection {
   #position = { epoch: "", seq: 0 };
   #socket: SocketLike | undefined;
   #running = false;
-  #retryMs = FIRST_RETRY_MS;
+  #retryMs: number = firstRetryMs;
   #retryTimer: ReturnType<typeof setTimeout> | undefined;
   #pingTimer: ReturnType<typeof setInterval> | undefined;
+  #pongTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(options: AlertsConnectionOptions) {
     this.#options = options;
@@ -49,13 +49,21 @@ export class AlertsConnection {
     socket.onmessage = (event: { data: unknown }) => this.#receive(JSON.parse(String(event.data)) as AlertsServerMessage);
     socket.onclose = () => this.#socket === socket && this.#retry();
     socket.onerror = () => socket.close();
-    this.#pingTimer = setInterval(() => socket.send(JSON.stringify({ type: "ping" })), PING_EVERY_MS);
+    this.#pingTimer = setInterval(() => this.#ping(socket), pingEveryMs);
+  }
+
+  // A socket that stops answering pings is treated as lost, so a silent drop still reconnects.
+  #ping(socket: SocketLike): void {
+    socket.send(JSON.stringify({ type: "ping" }));
+    clearTimeout(this.#pongTimer);
+    this.#pongTimer = setTimeout(() => this.#socket === socket && this.#retry(), pongWithinMs);
   }
 
   #receive(message: AlertsServerMessage): void {
-    if (message.type === "ready") this.#retryMs = FIRST_RETRY_MS;
+    if (message.type === "pong") return clearTimeout(this.#pongTimer);
+    if (message.type === "ready") this.#retryMs = firstRetryMs;
     if (message.type === "alert" || message.type === "reset") {
-      this.#retryMs = FIRST_RETRY_MS;
+      this.#retryMs = firstRetryMs;
       this.#position = { epoch: message.epoch, seq: message.seq };
     }
     if (message.type === "alert") this.#options.onAlert(message.alert);
@@ -65,11 +73,12 @@ export class AlertsConnection {
     this.#drop();
     if (!this.#running) return;
     this.#retryTimer = setTimeout(() => void this.#connect(), this.#retryMs);
-    this.#retryMs = Math.min(this.#retryMs * 2, LONGEST_RETRY_MS);
+    this.#retryMs = Math.min(this.#retryMs * 2, longestRetryMs);
   }
 
   #drop(): void {
     clearInterval(this.#pingTimer);
+    clearTimeout(this.#pongTimer);
     const socket = this.#socket;
     this.#socket = undefined;
     socket?.close();
@@ -87,8 +96,21 @@ export const ALERT_TEMPLATES: Record<Alert["kind"], string> = {
   skill_created: "{bot} created a skill",
 };
 
+// The wording for an alert kind added after this build, and the name for a bot the app hasn't heard of yet.
+const UNKNOWN_KIND_TEMPLATE = "{bot} needs you";
+const UNNAMED_BOT = "A bot";
+
+// Everything a background connection words its notifications with: each kind's template, and the two fallbacks under
+// the keys the protocol names.
+export const ALERT_WORDING: Record<string, string> = {
+  ...ALERT_TEMPLATES,
+  [ALERTS_CONNECTION.unknownKindKey]: UNKNOWN_KIND_TEMPLATE,
+  [ALERTS_CONNECTION.unnamedBotKey]: UNNAMED_BOT,
+};
+
 // How a notification words an alert, titled with the app's name.
 export function alertText(appName: string, alert: Alert, bots: readonly Pick<Bot, "id" | "name">[]): { title: string; body: string } {
-  const name = bots.find((bot) => bot.id === alert.botId)?.name ?? "A bot";
-  return { title: appName, body: ALERT_TEMPLATES[alert.kind].replace("{bot}", name) };
+  const name = bots.find((bot) => bot.id === alert.botId)?.name ?? UNNAMED_BOT;
+  const template: string | undefined = ALERT_TEMPLATES[alert.kind];
+  return { title: appName, body: (template ?? UNKNOWN_KIND_TEMPLATE).replace("{bot}", name) };
 }

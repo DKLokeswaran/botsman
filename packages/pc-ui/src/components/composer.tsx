@@ -1,6 +1,6 @@
 import { type ChatController, modelChipLabel, type SendMode, type SlashCommand, type SlashScreen, type Bot, type ChatSettings } from "@botsman/client-core";
 import { useComposer, useModels } from "@botsman/client-core/react";
-import { ICONS } from "@botsman/tokens";
+import { ICONS, SEND_ARROW, STOP_SQUARE } from "@botsman/tokens";
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MarkIcon } from "./avatar.tsx";
 import { memoryHref, notesHref } from "../use-route.ts";
@@ -22,7 +22,7 @@ export function Composer({ chat, bot, settings, sendModes, busy }: { chat: ChatC
 
   const box = useCloseOnOutside(picking, () => setPicking(false));
   return (
-    <div ref={box} className="relative flex flex-col gap-2 rounded-xl border border-border bg-card p-3">
+    <div ref={box} className="relative flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
       {picking ? <ModelPicker chat={{ controller: chat, settings }} bot={bot} onClose={() => setPicking(false)} className="absolute right-0 bottom-full z-10 mb-2 w-80" /> : null}
       {matches === undefined ? null : <SlashMenu matches={matches} onPick={(picked) => void command.run(picked)} />}
       {command.error === undefined ? null : <p className="text-sm text-destructive">{command.error}</p>}
@@ -58,7 +58,7 @@ function ReplyChip({ text, onCancel }: { text: string | undefined; onCancel: () 
   return (
     <div className="flex items-center gap-2 self-start rounded-md bg-muted px-2.5 py-1 text-xs font-semibold">
       <span>{text}</span>
-      <button type="button" aria-label="Stop replying" className="rounded px-1 hover:bg-accent" onClick={onCancel}>
+      <button type="button" aria-label="Stop replying" className="rounded-md px-1 hover:bg-accent" onClick={onCancel}>
         ×
       </button>
     </div>
@@ -80,14 +80,12 @@ function SendButtons({ busy, sendModes, empty, send, stop }: { busy: boolean; se
         </Button>
       ) : null}
       <Button variant="danger" disabled={stop.busy} onClick={() => void stop.run()}>
-        <span aria-hidden className="size-2.5 rounded-[1px] bg-current" /> Stop
+        <span aria-hidden className="bg-current" style={{ width: STOP_SQUARE.size, height: STOP_SQUARE.size, borderRadius: STOP_SQUARE.corner }} /> Stop
       </Button>
     </>
   ) : (
-    <button type="button" aria-label="Send" disabled={empty} onClick={() => send("send")} className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-40">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d="M12 19V5M5 12l7-7 7 7" />
-      </svg>
+    <button type="button" aria-label="Send" disabled={empty} onClick={() => send("send")} className="flex size-9 items-center justify-center rounded-md bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-40">
+      <MarkIcon paths={SEND_ARROW.paths} size={18} stroke={SEND_ARROW.stroke} />
     </button>
   );
 }

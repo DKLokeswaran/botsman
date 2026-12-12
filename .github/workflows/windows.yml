@@ -37,10 +37,9 @@ jobs:
         with:
           fetch-depth: 2
       - id: diff
-        run: |
-          used="$(git diff --name-only HEAD^1 HEAD | grep -Ev '(^|/)test/|\.md$' | grep -E '^(apps/windows/|packages/(pc-ui|client-core|protocol|tokens)/|pnpm-lock\.yaml$|\.github/workflows/windows\.yml$|\.github/actions/setup/)' || true)"
-          echo "build=$([ -n "$used" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "${used:-No file this build uses changed.}"
+        uses: ./.github/actions/changed-files
+        with:
+          paths: '^(apps/windows/|packages/(pc-ui|client-core|protocol|tokens)/|pnpm-lock\.yaml$|\.github/workflows/windows\.yml$|\.github/actions/setup/)'
 
   installer:
     name: Build the installer
@@ -48,7 +47,8 @@ jobs:
     # On a pull request it builds when the change touches this app and the pull request is ready for review, or is a
     # draft with the `build-apps` label. A skipped build counts as passed, which lets through a draft, which can't
     # merge, and a change with nothing for this app. If finding the changes failed, it builds anyway. A pull request
-    # from a fork never builds, because this takes the slowest runners and would run anyone's code.
+    # from a fork never builds, because this takes the slowest runners and would run anyone's code. GitHub reads a job's
+    # condition only from its workflow file, so android.yml has the same condition.
     if: >-
       !cancelled() && (github.event_name != 'pull_request' || (
         github.event.pull_request.head.repo.full_name == github.repository &&
@@ -113,10 +113,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#windows-v}"
           installer="apps/windows/src-tauri/target/release/bundle/nsis/Botsman_${version}_x64-setup.exe"
-          gh release create "$GITHUB_REF_NAME" "$installer" "$installer.sig" --title "Windows $version" --generate-notes --latest=false
-          node scripts/release.ts manifest windows "$GITHUB_REF_NAME" "$installer" "$installer.sig" > "$RUNNER_TEMP/windows.json"
-          gh release view updates > /dev/null 2>&1 || gh release create updates --title "Update manifests" --notes "The files installed apps read to find newer builds. Nothing here is meant to be downloaded by hand." --latest=false
-          gh release upload updates "$RUNNER_TEMP/windows.json" --clobber
+          node scripts/release.ts publish windows "$GITHUB_REF_NAME" "$installer" "$installer.sig"
       # Preview apps read windows.json from the `preview` release. Without the signing key, the installer stays a
       # workflow artifact to install by hand.
       - name: Publish the preview and its update manifest
@@ -130,6 +127,4 @@ jobs:
           installer="$RUNNER_TEMP/botsman-preview-setup.exe"
           cp "$built" "$installer"
           cp "$built.sig" "$installer.sig"
-          node scripts/release.ts manifest windows preview "$installer" "$installer.sig" > "$RUNNER_TEMP/windows.json"
-          gh release view preview > /dev/null 2>&1 || gh release create preview --prerelease --latest=false --title "Preview builds" --notes "Test builds from the preview workflow. Only the Botsman Preview apps read these files." || gh release view preview > /dev/null
-          gh release upload preview "$installer" "$installer.sig" "$RUNNER_TEMP/windows.json" --clobber
+          node scripts/release.ts publish windows preview "$installer" "$installer.sig"

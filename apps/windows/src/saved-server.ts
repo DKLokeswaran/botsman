@@ -1,10 +1,4 @@
-import type { AppEnvironment } from "@botsman/pc-ui";
-
-const KEY = "botsman.server";
+import { browserStorage, savedServerIn } from "@botsman/pc-ui";
 
 // The server address from last time. It is not a secret, so it stays in the window's own storage.
-export const savedServer: NonNullable<AppEnvironment["savedServer"]> = {
-  load: async () => localStorage.getItem(KEY) ?? undefined,
-  save: async (address) => localStorage.setItem(KEY, address),
-  clear: async () => localStorage.removeItem(KEY),
-};
+export const savedServer = savedServerIn(browserStorage);

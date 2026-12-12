@@ -8,7 +8,7 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ChatItemView } from "../../src/chat/chat-items";
 import { Composer } from "../../src/chat/composer";
-import { fontFamilies, space, useTheme } from "../../src/theme";
+import { fontFamilies, radius, space, useTheme } from "../../src/theme";
 import { Avatar } from "../../src/ui/avatar";
 import { Button } from "../../src/ui/button";
 
@@ -101,7 +101,7 @@ function ChatHeader({ bot, subtitle }: { bot: Bot; subtitle: string }) {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   header: { flexDirection: "row", alignItems: "center", gap: space[3], paddingHorizontal: space[3], paddingVertical: space[2], borderBottomWidth: 1 },
-  problem: { marginHorizontal: space[3], marginBottom: space[2], borderWidth: 1, borderRadius: 4, padding: space[3], gap: space[1] },
+  problem: { marginHorizontal: space[3], marginBottom: space[2], borderWidth: 1, borderRadius: radius.md, padding: space[3], gap: space[1] },
   headerText: { flex: 1, minWidth: 0 },
   back: { fontSize: 30, lineHeight: 32, paddingHorizontal: space[1] },
   name: { fontFamily: fontFamilies.display, fontSize: 15 },

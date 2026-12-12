@@ -11,7 +11,7 @@ export function RoutinesScreen({ botId }: { botId?: string }) {
     <Page title={title} subtitle={subtitle} back={botId === undefined ? "#/" : botInfoHref(botId)}>
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">{lede}</p>
-        <a href={newRoutineHref(botId)} className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground hover:opacity-90">
+        <a href={newRoutineHref(botId)} className="shrink-0 rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground hover:opacity-90">
           New routine
         </a>
       </div>
@@ -38,11 +38,11 @@ function BotRoutines({ group, showName }: { group: RoutineGroup; showName: boole
 function RoutineCardView({ routine }: { routine: Routine }) {
   const card = useRoutineCard(routine);
   return (
-    <article className="flex flex-col gap-2 rounded-lg border border-border px-3 py-3">
+    <article className="flex flex-col gap-2 rounded-md border border-border px-3 py-3">
       <div className="flex flex-wrap items-baseline gap-2">
         <h3 className="text-sm font-semibold">{routine.name}</h3>
-        {card.tag === undefined ? null : <span className="rounded bg-muted px-1.5 text-xs font-semibold">{card.tag}</span>}
-        {card.createdBy === undefined ? null : <span className="rounded border border-border px-1.5 text-xs text-muted-foreground">{card.createdBy}</span>}
+        {card.tag === undefined ? null : <span className="rounded-md bg-muted px-1.5 text-xs font-semibold">{card.tag}</span>}
+        {card.createdBy === undefined ? null : <span className="rounded-md border border-border px-1.5 text-xs text-muted-foreground">{card.createdBy}</span>}
       </div>
       <CardLines card={card} />
       <RoutineButtons routine={routine} withEdit />
@@ -73,7 +73,7 @@ export function RoutineRunsScreen({ routineId }: { routineId: string }) {
       {loading ? <p className="text-sm text-muted-foreground">Loading…</p> : null}
       {emptyText === undefined ? null : <p className="text-sm text-muted-foreground">{emptyText}</p>}
       {rows.map((row) => (
-        <div key={row.id} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
+        <div key={row.id} className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2.5">
           <span className="min-w-0">
             <span className={`block text-sm font-semibold ${row.failed ? "text-destructive" : ""}`}>{row.title}</span>
             <span className="block text-xs text-muted-foreground">{row.when}</span>

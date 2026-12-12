@@ -31,7 +31,7 @@ export function SettingsScreen({ app, notifications, autostart, theme }: { app: 
       <LinkRow href="#/providers" title="Model providers" detail="Keys and sign-ins for the models your bots use" />
       <Devices />
       <h2 className="font-display text-sm font-bold uppercase">Mode</h2>
-      <Segmented label="Mode" options={THEME_MODES.map((option) => ({ value: option.mode, label: option.label }))} value={theme[0]} onChange={theme[1]} />
+      <Segmented label="Mode" options={THEME_MODES} value={theme[0]} onChange={theme[1]} />
       <h2 className="font-display text-sm font-bold uppercase">Server</h2>
       <ServerVersion app={app} />
       <h2 className="font-display text-sm font-bold uppercase">This app</h2>
@@ -61,7 +61,7 @@ const PERMISSION_TEXT: Record<NotificationPermission, string> = {
 function BrowserNotifications({ choice }: { choice: NotificationChoice }) {
   if (choice.ask === undefined) return null;
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
+    <div className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2.5">
       <span>
         <span className="block text-sm font-semibold">Browser notifications</span>
         <span className="block text-xs text-muted-foreground">{PERMISSION_TEXT[choice.permission]}</span>
@@ -87,7 +87,7 @@ function Devices() {
 
 function DeviceRow({ session, busy, onRevoke }: { session: DeviceSession; busy: boolean; onRevoke: () => void }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
+    <div className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2.5">
       <span>
         <span className="block text-sm font-semibold">{session.deviceName}</span>
         <span className="block text-xs text-muted-foreground">{deviceDetail(session)}</span>

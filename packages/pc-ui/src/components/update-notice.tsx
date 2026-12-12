@@ -8,7 +8,7 @@ export function UpdateNotice({ updates }: { updates: UpdateChecker | undefined }
   const notice = useUpdateNotice(updates);
   if (updates === undefined || notice === undefined) return null;
   return (
-    <div role="status" className="flex flex-col gap-2 rounded-lg border border-primary p-3 text-sm">
+    <div role="status" className="flex flex-col gap-2 rounded-md border border-primary p-3 text-sm">
       <p>{notice.notice}</p>
       {notice.error === undefined ? null : <p className="text-destructive">{notice.error}</p>}
       {notice.install === undefined ? null : (

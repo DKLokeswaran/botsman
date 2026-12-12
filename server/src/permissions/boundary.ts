@@ -1,6 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isInside, resolveReal } from "../bots/folder-policy.ts";
+import { resolveReal } from "../bots/folder-policy.ts";
+import { isInside } from "../paths.ts";
 
 export type BoundaryCheck =
   | { readonly leaves: false }

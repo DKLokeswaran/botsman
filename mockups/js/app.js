@@ -4,7 +4,7 @@
   const DAYNAME = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const IC = {
     back: '<path d="M15 6 L9 12 L15 18"/>',
-    up: '<path d="M12 18 V7 M7 11 L12 6 L17 11"/>',
+    up: '<path d="M12 19V5M5 12l7-7 7 7" stroke-width="2.2"/>',
     square: '<rect x="8" y="8" width="8" height="8" fill="currentColor" stroke="none"/>',
     clip: '<path d="M15.5 7.5 9 14a3 3 0 0 0 4.2 4.2l6.3-6.3a4.5 4.5 0 0 0-6.4-6.4L6.4 12.2"/>',
     image: '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.3" fill="currentColor" stroke="none"/><path d="M4 16 l5-4 3 2.5 3-2.5 5 4"/>',

@@ -90,7 +90,7 @@ function Sidebar({ openBotId }: { openBotId: string | undefined }) {
         {bots.map((bot) => (
           <BotRow key={bot.id} bot={bot} open={bot.id === openBotId} />
         ))}
-        <a href="#/new-bot" className="mt-1 block rounded-lg px-2 py-2 text-sm font-semibold text-primary hover:bg-accent">
+        <a href="#/new-bot" className="mt-1 block rounded-md px-2 py-2 text-sm font-semibold text-primary hover:bg-accent">
           New bot
         </a>
       </nav>
@@ -106,7 +106,7 @@ function SectionTitle({ children }: { children: string }) {
 function NeedsYouRow({ approval }: { approval: Approval }) {
   const { line, countdown } = useNeedsYouRow(approval);
   return (
-    <a href={chatHref(approval.botId)} className="flex items-start gap-3 rounded-lg px-2 py-2 hover:bg-accent">
+    <a href={chatHref(approval.botId)} className="flex items-start gap-3 rounded-md px-2 py-2 hover:bg-accent">
       <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />
       <span className="min-w-0 flex-1">
         <span className="block text-xs text-muted-foreground">{line}</span>
@@ -120,7 +120,7 @@ function NeedsYouRow({ approval }: { approval: Approval }) {
 function BotRow({ bot, open }: { bot: Bot; open: boolean }) {
   const row = useBotRow(bot);
   return (
-    <a href={chatHref(bot.id)} aria-current={open ? "page" : undefined} className={`flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-accent ${open ? "bg-accent" : ""}`}>
+    <a href={chatHref(bot.id)} aria-current={open ? "page" : undefined} className={`flex items-center gap-3 rounded-md px-2 py-2 hover:bg-accent ${open ? "bg-accent" : ""}`}>
       <Avatar bot={bot} />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
@@ -153,13 +153,13 @@ function SidebarFooter() {
   return (
     <footer className="flex flex-col gap-2 border-t border-border p-3">
       <nav className="flex gap-1">
-        <a href="#/routines" className="flex-1 rounded-lg px-2 py-1.5 text-center text-sm font-semibold hover:bg-accent">
+        <a href="#/routines" className="flex-1 rounded-md px-2 py-1.5 text-center text-sm font-semibold hover:bg-accent">
           Routines
         </a>
-        <a href="#/usage" className="flex-1 rounded-lg px-2 py-1.5 text-center text-sm font-semibold hover:bg-accent">
+        <a href="#/usage" className="flex-1 rounded-md px-2 py-1.5 text-center text-sm font-semibold hover:bg-accent">
           Usage
         </a>
-        <a href="#/settings" className="flex-1 rounded-lg px-2 py-1.5 text-center text-sm font-semibold hover:bg-accent">
+        <a href="#/settings" className="flex-1 rounded-md px-2 py-1.5 text-center text-sm font-semibold hover:bg-accent">
           Settings
         </a>
       </nav>

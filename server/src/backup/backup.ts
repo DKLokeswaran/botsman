@@ -1,6 +1,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import path from "node:path";
 import { backup as sqliteBackup, DatabaseSync } from "node:sqlite";
+import { isInside } from "../paths.ts";
 import type { Database } from "../store/database.ts";
 
 export type BackupSources = {
@@ -24,7 +25,7 @@ export async function writeBackup(sources: BackupSources, backupDir: string, now
     await sqliteBackup(sources.serverDb, path.join(partial, "data", "server.db"));
     await copyDataFolder(sources.dataDir, path.join(partial, "data"));
     for (const { botId, folder } of sources.botFolders) {
-      if (!isInsideFolder(folder, sources.dataDir) && existsSync(folder)) cpSync(folder, path.join(partial, "folders", botId), { recursive: true, verbatimSymlinks: true });
+      if (!isInside(folder, sources.dataDir) && existsSync(folder)) cpSync(folder, path.join(partial, "folders", botId), { recursive: true, verbatimSymlinks: true });
     }
     renameSync(partial, target);
     return target;
@@ -61,9 +62,4 @@ async function backupSqliteFile(from: string, to: string): Promise<void> {
   } finally {
     db.close();
   }
-}
-
-function isInsideFolder(inner: string, outer: string): boolean {
-  const relative = path.relative(outer, inner);
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
 }

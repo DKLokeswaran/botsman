@@ -22,7 +22,7 @@ function ApprovalWait({ ms, waits, onChange }: { ms: number; waits: ReturnType<t
   return (
     <label className="flex flex-col gap-1.5 text-sm">
       <span className="font-medium">Approval wait</span>
-      <select className="rounded-lg border border-input bg-background px-3 py-2" value={ms} onChange={(event) => onChange(Number(event.target.value))}>
+      <select className="rounded-md border border-input bg-background px-3 py-2" value={ms} onChange={(event) => onChange(Number(event.target.value))}>
         {waits.map((wait) => (
           <option key={wait.ms} value={wait.ms}>
             {wait.label}

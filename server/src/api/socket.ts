@@ -1,4 +1,4 @@
-import { botIdOfStream, type ChatSnapshot, ClientMessage, SERVER_STREAM, type ServerMessage, type ServerSnapshot, type StreamEvent, type StreamPosition } from "@botsman/protocol";
+import { API, botIdOfStream, type ChatSnapshot, ClientMessage, SERVER_STREAM, type ServerMessage, type ServerSnapshot, type StreamEvent, type StreamPosition } from "@botsman/protocol";
 import { compile } from "@earendil-works/pi-schema";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { WebSocket } from "ws";
@@ -6,14 +6,14 @@ import { socketToken } from "../auth/socket-token.ts";
 import { earlierInTranscript } from "./chat-snapshot.ts";
 import type { Sequenced } from "../events/stream-hub.ts";
 import type { Services } from "../services.ts";
+import { parseMessage, watchSession } from "./socket-messages.ts";
 
 const checkMessage = compile(ClientMessage);
-const SESSION_CHECK_MS = 60_000;
 
 // The live updates socket. A client signs in with its first message, then subscribes to streams. On subscribe it
 // sends where it left off; the server replies with what it missed, or with a fresh snapshot when it can't.
 export function registerSocket(app: FastifyInstance, services: Services): void {
-  app.get("/api/ws", { websocket: true, config: { public: true } }, (socket, request) => {
+  app.get(API.socket, { websocket: true, config: { public: true } }, (socket, request) => {
     new SocketSession(socket as unknown as WebSocket, services, request).start();
   });
 }
@@ -24,7 +24,7 @@ class SocketSession {
   readonly #request: FastifyRequest;
   readonly #subscriptions = new Map<string, () => void>();
   #sessionId: string | undefined;
-  #timer: NodeJS.Timeout | undefined;
+  #stopSessionCheck: (() => void) | undefined;
 
   constructor(socket: WebSocket, services: Services, request: FastifyRequest) {
     this.#socket = socket;
@@ -38,7 +38,7 @@ class SocketSession {
   }
 
   async #receive(text: string): Promise<void> {
-    const message = parse(text);
+    const message = parseMessage(checkMessage, text);
     if (message === undefined) return this.#send({ type: "error", error: "bad_request", message: "Unknown message" });
     if (message.type === "ping") return this.#send({ type: "pong" });
     if (message.type === "hello") return this.#hello(message.token);
@@ -55,10 +55,8 @@ class SocketSession {
       return this.#fail("unauthorized", "Access token is not valid");
     }
     // A revoked device loses its socket within a minute.
-    clearInterval(this.#timer);
-    this.#timer = setInterval(() => {
-      if (!this.#services.auth.sessionLive(this.#sessionId!)) this.#fail("unauthorized", "Signed out");
-    }, SESSION_CHECK_MS);
+    this.#stopSessionCheck?.();
+    this.#stopSessionCheck = watchSession(this.#services, this.#sessionId, () => this.#fail("unauthorized", "Signed out"));
     this.#send({ type: "ready", epoch: this.#services.hub.epoch });
   }
 
@@ -127,17 +125,8 @@ class SocketSession {
   }
 
   #closeAll(): void {
-    clearInterval(this.#timer);
+    this.#stopSessionCheck?.();
     for (const unsubscribe of this.#subscriptions.values()) unsubscribe();
     this.#subscriptions.clear();
-  }
-}
-
-function parse(text: string): ClientMessage | undefined {
-  try {
-    const value: unknown = JSON.parse(text);
-    return checkMessage.check(value) ? value : undefined;
-  } catch {
-    return undefined;
   }
 }

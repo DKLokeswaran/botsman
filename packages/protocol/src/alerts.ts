@@ -1,4 +1,5 @@
 import { bool, int, lit, obj, oneOf, opt, type Static, str, union } from "@earendil-works/pi-schema";
+import { API } from "./api-paths.ts";
 
 // Alert kinds from the PRD. The alert names the bot and the event; apps fetch any content from the server.
 // Memory edits are approvals, so they alert as `approval`.
@@ -61,3 +62,16 @@ export const AlertsServerMessage = union([
   obj({ type: lit("error"), error: str(), message: str() }),
 ]);
 export type AlertsServerMessage = Static<typeof AlertsServerMessage>;
+
+// How every app holds the alerts stream: a JSON ping on a timer, the socket counted as lost when no pong comes back in
+// time, and a retry delay that doubles from the first to the longest. The wording keys name the two fallbacks in the
+// wording an app hands its background connection. The Windows and Android connections get these generated.
+export const ALERTS_CONNECTION = {
+  path: API.alertsSocket,
+  pingEveryMs: 25_000,
+  pongWithinMs: 10_000,
+  firstRetryMs: 1_000,
+  longestRetryMs: 30_000,
+  unknownKindKey: "unknown_kind",
+  unnamedBotKey: "unnamed_bot",
+} as const;

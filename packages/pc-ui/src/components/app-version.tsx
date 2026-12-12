@@ -9,7 +9,7 @@ export function AppVersion({ updates }: { updates: UpdateChecker | undefined }) 
   if (updates === undefined) return <p className="text-sm text-muted-foreground">The dashboard updates with the server.</p>;
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
+      <div className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2.5">
         <span className="text-sm">{line}</span>
         <Button disabled={!canCheck} onClick={() => void updates.checkNow()}>
           Check for updates

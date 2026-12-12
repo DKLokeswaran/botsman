@@ -4,7 +4,7 @@ import { editRoutineHref, routineRunsHref } from "../use-route.ts";
 import { ErrorText } from "./page.tsx";
 import { Button } from "./ui/button.tsx";
 
-const LINK = "rounded-lg border border-border px-3 py-1.5 text-sm font-semibold hover:bg-accent";
+const LINK = "rounded-md border border-border px-3 py-1.5 text-sm font-semibold hover:bg-accent";
 
 // A routine's buttons: Pause or Resume unless finished, Run now, Edit when `withEdit`, and History.
 export function RoutineButtons({ routine, withEdit }: { routine: Routine; withEdit: boolean }) {

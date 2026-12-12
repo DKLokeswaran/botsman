@@ -22,7 +22,7 @@ export function NotesScreen({ botId }: { botId: string }) {
       <ErrorText>{error}</ErrorText>
       {emptyText === undefined ? null : <p className="text-sm text-muted-foreground">{emptyText}</p>}
       {rows.map((row) => (
-        <a key={row.name} href={noteHref(bot.id, row.name)} className="flex flex-col rounded-lg border border-border px-3 py-2.5 hover:bg-accent">
+        <a key={row.name} href={noteHref(bot.id, row.name)} className="flex flex-col rounded-md border border-border px-3 py-2.5 hover:bg-accent">
           <span className="text-sm font-semibold">{row.name}</span>
           <span className="truncate text-xs text-muted-foreground">{row.detail}</span>
         </a>
@@ -60,7 +60,7 @@ function NoteEditor({ botId, name, content, isNew }: { botId: string; name: stri
       <Field label="File name" spellCheck={false} value={fileName} onChange={(event) => setFileName(event.target.value)} />
       <label className="flex flex-col gap-1.5 text-sm">
         <span className="font-medium">Text</span>
-        <textarea rows={16} className="rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs outline-none focus:border-ring" value={text} onChange={(event) => setText(event.target.value)} />
+        <textarea rows={16} className="rounded-md border border-input bg-background px-3 py-2 font-mono text-xs outline-none focus:border-ring" value={text} onChange={(event) => setText(event.target.value)} />
       </label>
       <ErrorText>{problem ?? save.error}</ErrorText>
       <div className="flex flex-wrap gap-2">

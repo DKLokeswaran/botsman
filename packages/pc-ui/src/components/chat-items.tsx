@@ -31,7 +31,7 @@ function BotItem({ item, chat, botName, focused }: { item: ItemOf<"run" | "routi
 function OwnerMessage({ text, note, muted = false }: { text: string; note?: string | undefined; muted?: boolean }) {
   return (
     <div className="flex flex-col items-end gap-1">
-      <div className={`max-w-[85%] rounded-xl border border-border bg-card px-4 py-2.5 whitespace-pre-wrap ${muted ? "opacity-60" : ""}`}>{text}</div>
+      <div className={`max-w-[85%] rounded-lg border border-border bg-card px-4 py-2.5 whitespace-pre-wrap ${muted ? "opacity-60" : ""}`}>{text}</div>
       {note === undefined ? null : <span className="text-xs text-muted-foreground">{note}</span>}
     </div>
   );
@@ -41,7 +41,7 @@ function OwnerMessage({ text, note, muted = false }: { text: string; note?: stri
 function RoutineResult({ item, chat, botName, focused }: { item: ItemOf<"routine">; chat: ChatController; botName: string; focused: boolean }) {
   const { label: copyLabel, copy } = useCopied((text) => navigator.clipboard.writeText(text));
   return (
-    <article id={`message-${item.id}`} className={`flex scroll-mt-6 flex-col gap-2 rounded-xl border bg-card p-4 ${focused ? "border-primary" : "border-border"}`}>
+    <article id={`message-${item.id}`} className={`flex scroll-mt-6 flex-col gap-2 rounded-lg border bg-card p-4 ${focused ? "border-primary" : "border-border"}`}>
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span className="font-display text-sm font-bold whitespace-nowrap uppercase">{botName}</span>
         <a href={routineRunsHref(item.routineId)} className="text-xs font-semibold text-primary hover:underline">
@@ -67,7 +67,7 @@ function RoutineResult({ item, chat, botName, focused }: { item: ItemOf<"routine
 function Failure({ text, chat }: { text: string; chat: ChatController }) {
   const retry = useAction(() => chat.retryReply());
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-destructive p-3 text-sm text-destructive">
+    <div className="flex flex-col gap-2 rounded-md border border-destructive p-3 text-sm text-destructive">
       <p>{text}</p>
       {retry.error === undefined ? null : <p className="text-xs">{retry.error}</p>}
       <Button variant="text" className="self-start px-2 py-0.5 text-xs" disabled={retry.busy} onClick={() => void retry.run()}>
@@ -157,7 +157,7 @@ function ToolLineView({ tool }: { tool: ToolLine }) {
       <summary className={`cursor-pointer select-none ${tool.status === "failed" ? "text-destructive" : ""}`}>
         {toolVerb(tool.status)}: <span className="font-mono text-xs">{tool.summary}</span>
       </summary>
-      {tool.output === "" ? null : <pre className="mt-1 max-h-64 overflow-auto rounded-lg border border-border bg-card p-3 font-mono text-xs whitespace-pre-wrap">{tool.output}</pre>}
+      {tool.output === "" ? null : <pre className="mt-1 max-h-64 overflow-auto rounded-md border border-border bg-card p-3 font-mono text-xs whitespace-pre-wrap">{tool.output}</pre>}
     </details>
   );
 }

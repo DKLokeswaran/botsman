@@ -21,9 +21,9 @@ export function Avatar({ bot, size = 40 }: { bot: Pick<Bot, "name" | "avatar">; 
   );
 }
 
-export function MarkIcon({ paths, size, color }: { paths: readonly string[]; size: number; color: string }) {
+export function MarkIcon({ paths, size, color, stroke = MARK_STROKE }: { paths: readonly string[]; size: number; color: string; stroke?: number }) {
   return (
-    <Svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke={color} strokeWidth={MARK_STROKE} strokeLinecap="round" strokeLinejoin="round">
+    <Svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
       {paths.map((d) => (
         <Path key={d} d={d} />
       ))}

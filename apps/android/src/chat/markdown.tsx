@@ -1,6 +1,7 @@
 import { fadesIn, opensOutside } from "@botsman/client-core";
 import { memo, useMemo } from "react";
 import { Linking } from "react-native";
+import { markdown } from "@botsman/tokens";
 import { EnrichedMarkdownText, type MarkdownStyle } from "react-native-enriched-markdown";
 import { fontFamilies, radius, type Theme, useTheme } from "../theme";
 
@@ -17,28 +18,29 @@ function openLink({ url }: { url: string }) {
   if (opensOutside(url)) void Linking.openURL(url).catch(() => undefined);
 }
 
-// Matches the PC look in pc-ui's styles.css: a quote is a thin rule with muted text and no fill, inline code is mono on
-// the muted background with no border, and tables and code blocks sit on the card colour with a border.
+// The PC look from the shared Markdown sizes: a quote is a thin rule with muted text and no fill, inline code is mono on
+// the muted background with no border, and tables and code blocks sit on the card colour with a border. Blocks are
+// spaced by their bottom margin, which the library drops after the last block, like the PC's gap.
 function markdownStyle({ colors }: Theme): MarkdownStyle {
-  const text = { fontFamily: fontFamilies.body, fontSize: 16, lineHeight: 25, color: colors.foreground };
-  // A heading's line is 1.4 times its size, as on the PC, instead of the library's taller default.
-  const heading = (fontSize: number) => ({ fontFamily: fontFamilies.bodySemiBold, fontSize, lineHeight: Math.round(fontSize * 1.4), color: colors.foreground, marginTop: 8, marginBottom: 4 });
+  const block = { marginTop: 0, marginBottom: markdown.blockGap };
+  const text = { fontFamily: fontFamilies.body, fontSize: markdown.textSize, lineHeight: Math.round(markdown.textSize * markdown.lineHeight), color: colors.foreground, ...block };
+  const heading = (fontSize: number) => ({ ...block, fontFamily: fontFamilies.bodySemiBold, fontSize, lineHeight: Math.round(fontSize * markdown.headingLineHeight), color: colors.foreground });
   return {
-    paragraph: { ...text, marginBottom: 8 },
-    h1: heading(22),
-    h2: heading(16),
-    h3: heading(14),
-    h4: heading(14),
-    list: { ...text, bulletColor: colors.mutedForeground, markerColor: colors.mutedForeground },
-    blockquote: { ...text, color: colors.mutedForeground, borderColor: colors.border, borderWidth: 2, gapWidth: 12, backgroundColor: "transparent", padding: 0, borderRadius: 0 },
+    paragraph: text,
+    h1: heading(markdown.headingSizes.h1),
+    h2: heading(markdown.headingSizes.h2),
+    h3: heading(markdown.headingSizes.h3),
+    h4: heading(markdown.headingSizes.h4),
+    list: { ...text, marginLeft: markdown.listIndent, bulletColor: colors.mutedForeground, markerColor: colors.mutedForeground },
+    blockquote: { ...text, color: colors.mutedForeground, borderColor: colors.border, borderWidth: markdown.quoteBar, gapWidth: markdown.quoteGap, backgroundColor: "transparent", padding: 0, borderRadius: 0 },
     strong: { fontFamily: fontFamilies.bodySemiBold, color: colors.foreground },
     em: { fontStyle: "italic", color: colors.foreground },
     strikethrough: { color: colors.mutedForeground },
     link: { color: colors.primary, underline: true },
-    code: { fontFamily: fontFamilies.mono, fontSize: 13, color: colors.foreground, backgroundColor: colors.muted, borderColor: "transparent" },
-    codeBlock: { fontFamily: fontFamilies.mono, fontSize: 13, color: colors.foreground, backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, padding: 12 },
-    table: { ...text, fontSize: 14, headerFontFamily: fontFamilies.bodySemiBold, headerBackgroundColor: colors.card, headerTextColor: colors.foreground, rowEvenBackgroundColor: "transparent", rowOddBackgroundColor: "transparent", borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, cellPaddingHorizontal: 10, cellPaddingVertical: 6 },
-    thematicBreak: { color: colors.border, height: 1, marginTop: 8, marginBottom: 8 },
+    code: { fontFamily: fontFamilies.mono, fontSize: markdown.codeSize, color: colors.foreground, backgroundColor: colors.muted, borderColor: "transparent" },
+    codeBlock: { ...block, fontFamily: fontFamilies.mono, fontSize: markdown.codeSize, color: colors.foreground, backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, padding: markdown.codeBlockPadding },
+    table: { ...text, headerFontFamily: fontFamilies.bodySemiBold, headerBackgroundColor: colors.card, headerTextColor: colors.foreground, rowEvenBackgroundColor: "transparent", rowOddBackgroundColor: "transparent", borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, cellPaddingHorizontal: markdown.cellPadding.horizontal, cellPaddingVertical: markdown.cellPadding.vertical },
+    thematicBreak: { ...block, color: colors.border, height: 1 },
     taskList: { checkedColor: colors.primary, borderColor: colors.border, checkmarkColor: colors.primaryForeground, checkedTextColor: colors.mutedForeground },
   };
 }

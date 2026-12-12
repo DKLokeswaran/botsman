@@ -1,6 +1,6 @@
 import { useUsage } from "@botsman/client-core/react";
 import { StyleSheet, Text, View } from "react-native";
-import { fontFamilies, radius, space, useTheme } from "../src/theme";
+import { fontFamilies, space, useTheme } from "../src/theme";
 import { ErrorText, Note, Page, pageStyles, SectionTitle } from "../src/ui/page";
 
 // Spending over the last two weeks, by day and by bot.
@@ -47,11 +47,11 @@ export default function UsageScreen() {
 const styles = StyleSheet.create({
   total: { fontFamily: fontFamilies.display, fontSize: 28 },
   bars: { height: 128, flexDirection: "row", alignItems: "flex-end", gap: 3 },
-  bar: { flex: 1, borderRadius: 2 },
+  bar: { flex: 1 },
   labels: { flexDirection: "row", justifyContent: "space-between" },
   botRow: { flexDirection: "row", alignItems: "center", gap: space[3] },
   grow: { flex: 1, gap: space[1] },
-  meter: { height: 6, borderRadius: radius.md },
-  fill: { height: 6, borderRadius: radius.md },
+  meter: { height: 6 },
+  fill: { height: 6 },
   cost: { fontFamily: fontFamilies.mono, fontSize: 13 },
 });

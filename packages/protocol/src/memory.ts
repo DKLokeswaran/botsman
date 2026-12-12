@@ -26,7 +26,10 @@ export type MemoryFiles = Static<typeof MemoryFiles>;
 export const MemoryFileParams = obj({ id: str({ minLength: 1 }), file: MemoryFileName });
 export type MemoryFileParams = Static<typeof MemoryFileParams>;
 
-export const MemoryFileUpdate = obj({ content: str({ maxLength: 6000 }) });
+// The largest file's limit. Each file's own limit is checked when it is written.
+const LARGEST_MEMORY_FILE = Math.max(...Object.values(MemoryLimits));
+
+export const MemoryFileUpdate = obj({ content: str({ maxLength: LARGEST_MEMORY_FILE }) });
 export type MemoryFileUpdate = Static<typeof MemoryFileUpdate>;
 
 // A bot's edit to a memory file, shown with the approval that asks the owner. `previous` is the file when the bot asked.

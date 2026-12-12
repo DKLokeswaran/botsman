@@ -4,6 +4,17 @@
 
 use serde::{Deserialize, Serialize};
 
+// How the app holds the alerts stream.
+pub mod connection {
+    pub const PATH: &str = "/api/alerts";
+    pub const PING_EVERY_MS: u64 = 25000;
+    pub const PONG_WITHIN_MS: u64 = 10000;
+    pub const FIRST_RETRY_MS: u64 = 1000;
+    pub const LONGEST_RETRY_MS: u64 = 30000;
+    pub const UNKNOWN_KIND_KEY: &str = "unknown_kind";
+    pub const UNNAMED_BOT_KEY: &str = "unnamed_bot";
+}
+
 // Unknown stands for a value added after this build.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AlertKind {

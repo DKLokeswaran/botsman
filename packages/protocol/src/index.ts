@@ -14,3 +14,4 @@ export * from "./version.ts";
 export * from "./usage.ts";
 export * from "./routines.ts";
 export * from "./schedule.ts";
+export * from "./api-paths.ts";

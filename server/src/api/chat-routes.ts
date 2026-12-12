@@ -1,5 +1,4 @@
-import {
-  type Bot,
+import { API, type Bot,
   type ChatHistoryPage,
   type ChatSettings,
   ChatSettingsUpdate,
@@ -8,8 +7,7 @@ import {
   type Ok,
   PageQuery,
   SendMessageRequest,
-  type SendMessageResponse,
-} from "@botsman/protocol";
+  type SendMessageResponse, } from "@botsman/protocol";
 import type { FastifyInstance } from "fastify";
 import { ApiError, badRequest, conflict } from "../errors.ts";
 import { chatSnapshot } from "./chat-snapshot.ts";
@@ -20,13 +18,13 @@ export function registerChatRoutes(app: FastifyInstance, services: Services): vo
   const { engine } = services;
   const opts = { schema: { params: IdParams } };
 
-  app.get<{ Params: IdParams }>("/api/bots/:id/chat", opts, async (request): Promise<ChatSnapshot> => {
+  app.get<{ Params: IdParams }>(API.chat, opts, async (request): Promise<ChatSnapshot> => {
     const bot = runnableBot(services, request.params.id);
     await engine.view(bot);
     return chatSnapshot(services, bot);
   });
 
-  app.get<{ Params: IdParams; Querystring: PageQuery }>("/api/bots/:id/chat/history", { schema: { params: IdParams, querystring: PageQuery } }, async (request): Promise<ChatHistoryPage> => {
+  app.get<{ Params: IdParams; Querystring: PageQuery }>(API.chatHistory, { schema: { params: IdParams, querystring: PageQuery } }, async (request): Promise<ChatHistoryPage> => {
     const bot = runnableBot(services, request.params.id);
     const before = request.query.before === undefined ? undefined : Number(request.query.before);
     if (before !== undefined && !Number.isInteger(before)) throw badRequest("before must be a message id");
@@ -34,20 +32,20 @@ export function registerChatRoutes(app: FastifyInstance, services: Services): vo
     return { messages: page.entries.flatMap((entry) => toChatMessage(entry) ?? []), hasEarlier: page.hasEarlier };
   });
 
-  app.post<{ Params: IdParams; Body: SendMessageRequest }>("/api/bots/:id/chat/messages", { schema: { params: IdParams, body: SendMessageRequest } }, async (request): Promise<SendMessageResponse> => {
+  app.post<{ Params: IdParams; Body: SendMessageRequest }>(API.chatMessages, { schema: { params: IdParams, body: SendMessageRequest } }, async (request): Promise<SendMessageResponse> => {
     const bot = runnableBot(services, request.params.id);
     await assertModelConnected(services, bot);
     return engine.send(bot, request.body.text, request.body.mode ?? "send", request.body.requestId);
   });
 
   // Stops the reply, withdraws queued messages, and ends every process the bot started.
-  app.post<{ Params: IdParams }>("/api/bots/:id/chat/stop", opts, async (request): Promise<Ok> => {
+  app.post<{ Params: IdParams }>(API.chatStop, opts, async (request): Promise<Ok> => {
     await engine.stop(runnableBot(services, request.params.id));
     return { ok: true };
   });
 
   // Gives the bot its save turn, then compacts the chat. Progress shows in the chat's live state.
-  app.post<{ Params: IdParams }>("/api/bots/:id/chat/compact", opts, async (request): Promise<Ok> => {
+  app.post<{ Params: IdParams }>(API.chatCompact, opts, async (request): Promise<Ok> => {
     const bot = runnableBot(services, request.params.id);
     await assertModelConnected(services, bot);
     if (!(await engine.compact(bot))) throw conflict("This chat is already being compacted");
@@ -55,20 +53,20 @@ export function registerChatRoutes(app: FastifyInstance, services: Services): vo
   });
 
   // Starts a new context. Earlier messages stay in the transcript, and memory and notes are kept.
-  app.post<{ Params: IdParams }>("/api/bots/:id/chat/clear", opts, async (request): Promise<Ok> => {
+  app.post<{ Params: IdParams }>(API.chatClear, opts, async (request): Promise<Ok> => {
     await engine.clear(runnableBot(services, request.params.id));
     return { ok: true };
   });
 
   // Asks the model again after a reply failed.
-  app.post<{ Params: IdParams }>("/api/bots/:id/chat/retry", opts, async (request): Promise<Ok> => {
+  app.post<{ Params: IdParams }>(API.chatRetry, opts, async (request): Promise<Ok> => {
     const bot = runnableBot(services, request.params.id);
     await assertModelConnected(services, bot);
     if (!(await engine.retry(bot))) throw conflict("The bot is still replying");
     return { ok: true };
   });
 
-  app.patch<{ Params: IdParams; Body: ChatSettingsUpdate }>("/api/bots/:id/chat/settings", { schema: { params: IdParams, body: ChatSettingsUpdate } }, async (request): Promise<ChatSettings> =>
+  app.patch<{ Params: IdParams; Body: ChatSettingsUpdate }>(API.chatSettings, { schema: { params: IdParams, body: ChatSettingsUpdate } }, async (request): Promise<ChatSettings> =>
     updateChatSettings(services, runnableBot(services, request.params.id), request.body),
   );
 }

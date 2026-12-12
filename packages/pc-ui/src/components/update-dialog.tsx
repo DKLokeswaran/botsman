@@ -9,8 +9,8 @@ export function UpdateDialog({ updates }: { updates: UpdateChecker | undefined }
   const dialog = useUpdateDialog(updates, INSTALLING_NOTE);
   if (updates === undefined || dialog === undefined) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div role="dialog" aria-labelledby="update-title" className="flex w-full max-w-sm flex-col gap-3 rounded-xl border border-border bg-card p-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-backdrop p-4">
+      <div role="dialog" aria-labelledby="update-title" className="flex w-full max-w-sm flex-col gap-3 rounded-lg border border-border bg-card p-5">
         <h2 id="update-title" className="font-display text-base font-bold uppercase">
           {dialog.title}
         </h2>
