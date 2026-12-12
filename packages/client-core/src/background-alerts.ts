@@ -18,8 +18,8 @@ export type BackgroundStatus = {
 // tray. It remembers whether the owner wants it, so it can start again after a reboot.
 export type BackgroundAlertsService = {
   isEnabled(): Promise<boolean>;
-  // `wording` holds a template per alert kind and the two fallbacks, keyed as ALERTS_CONNECTION names them.
-  start(server: string, token: string, wording: Record<string, string>): Promise<void>;
+  // `templates` holds a template per alert kind. The wording for an unknown kind or bot comes from ALERTS_CONNECTION.
+  start(server: string, token: string, templates: Record<string, string>): Promise<void>;
   stop(): Promise<void>;
   setEnabled(enabled: boolean): Promise<void>;
   setBotNames(names: Record<string, string>): Promise<void>;

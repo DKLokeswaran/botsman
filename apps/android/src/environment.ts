@@ -9,6 +9,7 @@ import { updater } from "./updater";
 // Everything the app keeps is encrypted with a key from the Android Keystore.
 export const secureStorage: DeviceStorage = {
   get: async (key) => (await SecureStore.getItemAsync(key)) ?? undefined,
+  getNow: (key) => SecureStore.getItem(key) ?? undefined,
   set: (key, value) => SecureStore.setItemAsync(key, value),
   remove: (key) => SecureStore.deleteItemAsync(key),
 };

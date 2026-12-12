@@ -50,5 +50,6 @@ describe("device storage", () => {
     storage.values.set(STORAGE_KEYS.theme, "dark");
     expect(themeModeNow(storage)).toBe("system");
     expect(themeModeNow({ ...storage, getNow: (key) => storage.values.get(key) })).toBe("dark");
+    expect(themeModeNow({ ...storage, getNow: () => { throw new Error("locked"); } })).toBe("system");
   });
 });

@@ -29,7 +29,7 @@ FCM isn't used. A self-hosted server can't push to a published app without the a
 - It answers when the server closes the connection. OkHttp leaves that to the app, and without an answer it notices a stopped server only when a ping fails.
 - It signs in with an alerts token, which opens only the alerts stream and works while the phone's device session stays signed in. Signing the phone out from another device ends it within a minute. The service never holds the refresh token, so it can't race the app's own renewals.
 - It is on by default and starts when the owner signs in. Settings has a Keep connected switch, the connection's state, and a checklist: notifications allowed, battery unrestricted, and a link to dontkillmyapp.com for makers known to stop background apps.
-- Its notifications use the wording and bot names the app hands it, so the text matches the other apps. It posts nothing while the app is in front, and a tap opens that bot's chat.
+- Its notifications use the templates and bot names the app hands it, and the protocol's wording for an unknown kind or bot, so the text matches the other apps. It posts nothing while the app is in front, and a tap opens that bot's chat.
 - It keeps the server address, the alerts token, and its place in the stream in the app's private storage, so it can start again after a reboot without the app.
 - The ntfy author measured 0 to 1% battery over 17 hours for a similar connection, on one phone.
 
@@ -51,7 +51,7 @@ If Play rejects it, the Play build ships with UnifiedPush only, and other builds
 
 The alerts socket runs in Tauri's Rust side, and the tray shows notifications. Tauri's `backgroundThrottling` setting doesn't work on Windows, and reports disagree on whether a hidden WebView2 window gets throttled. Rust avoids the question.
 
-It works like the Android service: the same alerts-only token, the wording and bot names the app hands it, and its place in the stream, kept in `alerts.json` in the app's config folder, which the window and the connection change one at a time, and which is replaced whole on each change so a read never sees half of one. It notifies only while the window is hidden or not focused. Closing the window hides it to the tray, and the tray's Quit ends the app. Only one copy runs: starting Botsman again, for example from the Start menu, shows the running window. Settings has Keep connected and Start with Windows, which opens the app hidden in the tray. A notification's click doesn't open the chat yet; the tray's Open Botsman does.
+It works like the Android service: the same alerts-only token, the templates and bot names the app hands it with the protocol's wording for an unknown kind or bot, and its place in the stream, kept in `alerts.json` in the app's config folder, which the window and the connection change one at a time, and which is replaced whole on each change so a read never sees half of one. It notifies only while the window is hidden or not focused. Closing the window hides it to the tray, and the tray's Quit ends the app. Only one copy runs: starting Botsman again, for example from the Start menu, shows the running window. Settings has Keep connected and Start with Windows, which opens the app hidden in the tray. A notification's click doesn't open the chat yet; the tray's Open Botsman does.
 
 ## Web dashboard
 

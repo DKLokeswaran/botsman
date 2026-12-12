@@ -41,9 +41,13 @@ export async function loadThemeMode(storage: DeviceStorage): Promise<ThemeMode> 
   return themeModeFrom(await storage.get(STORAGE_KEYS.theme).catch(() => undefined));
 }
 
-// The theme choice when the storage can read at once, and System when it can only read later.
+// The theme choice when the storage can read at once, and System when it can only read later or can't read.
 export function themeModeNow(storage: DeviceStorage): ThemeMode {
-  return themeModeFrom(storage.getNow?.(STORAGE_KEYS.theme));
+  try {
+    return themeModeFrom(storage.getNow?.(STORAGE_KEYS.theme));
+  } catch {
+    return "system";
+  }
 }
 
 function themeModeFrom(value: string | undefined): ThemeMode {
