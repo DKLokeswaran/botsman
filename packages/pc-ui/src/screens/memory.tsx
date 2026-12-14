@@ -16,7 +16,7 @@ export function MemoryScreen({ botId }: { botId: string }) {
       {pending.map((approval) => (
         <ApprovalCard key={approval.id} approvalId={approval.id} />
       ))}
-      <div role="tablist" aria-label="Memory file" className="flex flex-wrap gap-1 rounded-lg border border-border p-0.5">
+      <div role="tablist" aria-label="Memory file" className="flex flex-wrap gap-1 rounded-md border border-border p-0.5">
         {MEMORY_FILES.map((candidate) => (
           <button key={candidate.name} type="button" role="tab" aria-selected={candidate.name === open} onClick={() => setOpen(candidate.name)} className={`flex-1 rounded-md px-2 py-1.5 font-mono text-xs ${candidate.name === open ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`}>
             {candidate.label}
@@ -37,7 +37,7 @@ function FileEditor({ botId, file, label, saved, onSaved, onEdit }: { botId: str
     <div className="flex flex-col gap-2">
       <span className="text-sm font-medium">{label}</span>
       {editing ? (
-        <textarea rows={14} aria-label={label} className="rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs outline-none focus:border-ring" value={text} onChange={(event) => (setText(event.target.value), onEdit())} />
+        <textarea rows={14} aria-label={label} className="rounded-md border border-input bg-background px-3 py-2 font-mono text-xs outline-none focus:border-ring" value={text} onChange={(event) => (setText(event.target.value), onEdit())} />
       ) : (
         <ReadOnlyText text={file.content} />
       )}

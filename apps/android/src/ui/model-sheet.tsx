@@ -13,7 +13,7 @@ export function ModelSheet({ visible, bot, chat, onClose }: { visible: boolean; 
   const picker = useModelPicker(bot, chat);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable accessibilityLabel="Close" style={styles.backdrop} onPress={onClose} />
+      <Pressable accessibilityLabel="Close" style={[styles.backdrop, { backgroundColor: colors.backdrop }]} onPress={onClose} />
       <SafeAreaView edges={["bottom"]} style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <View style={styles.body}>
           {picker.scopes === undefined ? null : <Segmented label="Applies to" options={picker.scopes} value={picker.scope} onChange={picker.setScope} />}
@@ -59,7 +59,7 @@ function EffortChips({ efforts, onPick }: { efforts: Picker["efforts"]; onPick: 
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)" },
+  backdrop: { flex: 1 },
   sheet: { borderTopWidth: 1, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, maxHeight: "75%" },
   body: { padding: space[4], gap: space[3] },
   label: { fontFamily: fontFamilies.bodySemiBold, fontSize: 14 },

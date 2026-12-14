@@ -15,7 +15,7 @@ export function UsageScreen() {
           </p>
           <div className="flex h-32 items-end gap-1" role="img" aria-label="Cost by day">
             {view.days.map((day) => (
-              <span key={day.day} title={`${day.label}: ${day.cost}`} className="flex-1 rounded-sm bg-primary" style={{ height: day.height, opacity: day.opacity }} />
+              <span key={day.day} title={`${day.label}: ${day.cost}`} className="flex-1 bg-primary" style={{ height: day.height, opacity: day.opacity }} />
             ))}
           </div>
           <div className="flex justify-between text-xs text-muted-foreground">
@@ -28,8 +28,8 @@ export function UsageScreen() {
             <div key={row.name} className="flex items-center gap-3 text-sm">
               <span className="flex-1">
                 {row.name}
-                <span className="mt-1 block h-1.5 rounded-sm bg-muted">
-                  <span className="block h-full rounded-sm bg-primary" style={{ width: row.width }} />
+                <span className="mt-1 block h-1.5 bg-muted">
+                  <span className="block h-full bg-primary" style={{ width: row.width }} />
                 </span>
               </span>
               <span className="font-mono">{row.cost}</span>

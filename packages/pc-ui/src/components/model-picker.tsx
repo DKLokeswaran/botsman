@@ -9,7 +9,7 @@ const POPOVER = "absolute top-full left-4 z-10 mt-2 w-80";
 export function ModelPicker({ chat, bot, onClose, className = POPOVER }: { chat?: { controller: ChatController; settings: ChatSettings }; bot: Bot; onClose: () => void; className?: string }) {
   const picker = useModelPicker(bot, chat);
   return (
-    <div role="dialog" aria-label="Model and reasoning" className={`flex flex-col gap-3 rounded-xl border border-border bg-card p-3 text-sm ${className}`}>
+    <div role="dialog" aria-label="Model and reasoning" className={`flex flex-col gap-3 rounded-lg border border-border bg-card p-3 text-sm ${className}`}>
       {picker.scopes === undefined ? null : <Segmented label="Applies to" options={picker.scopes} value={picker.scope} onChange={picker.setScope} compact />}
       <p className="text-xs text-muted-foreground">{picker.note}</p>
       <h4 className="font-semibold">Model</h4>

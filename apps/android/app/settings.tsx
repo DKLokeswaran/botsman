@@ -29,7 +29,7 @@ export default function SettingsScreen() {
       <LinkRow title="Model providers" detail="Keys and sign-ins for the models your bots use" onPress={() => router.push("/providers")} />
       <Devices />
       <SectionTitle>Mode</SectionTitle>
-      <Segmented label="Mode" options={THEME_MODES.map((option) => ({ value: option.mode, label: option.label }))} value={themeMode[0]} onChange={themeMode[1]} />
+      <Segmented label="Mode" options={THEME_MODES} value={themeMode[0]} onChange={themeMode[1]} />
       <SectionTitle>Server</SectionTitle>
       <ServerVersion app={app} />
       <SectionTitle>This app</SectionTitle>

@@ -80,12 +80,28 @@
   --blue: #0099ff;
   --mint: #78facb;
   --magenta: #c8287f;
+  --backdrop: rgba(0, 0, 0, 0.5);
   --radius: 4px;
   --radius-large: 8px;
   --font-display: "Orbitron", sans-serif;
   --font-body: "Inter", system-ui, sans-serif;
   --font-mono: "Fragment Mono", ui-monospace, monospace;
   --reading-width: 720px;
+  --markdown-text-size: 16px;
+  --markdown-line-height: 1.6;
+  --markdown-block-gap: 12px;
+  --markdown-h1-size: 22px;
+  --markdown-h2-size: 16px;
+  --markdown-h3-size: 14px;
+  --markdown-h4-size: 14px;
+  --markdown-heading-line-height: 1.4;
+  --markdown-code-size: 13px;
+  --markdown-code-block-padding: 12px;
+  --markdown-list-indent: 24px;
+  --markdown-quote-bar: 2px;
+  --markdown-quote-gap: 12px;
+  --markdown-cell-padding-y: 6px;
+  --markdown-cell-padding-x: 10px;
 }
 
 [data-theme="light"] {
@@ -113,4 +129,5 @@
   --blue: #1f6fe0;
   --mint: #0f6b52;
   --magenta: #a01f66;
+  --backdrop: rgba(0, 0, 0, 0.5);
 }

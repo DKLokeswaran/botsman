@@ -25,6 +25,8 @@ export type Palette = {
   blue: string;
   mint: string;
   magenta: string;
+  // Dims the screen behind a dialog or sheet.
+  backdrop: string;
 };
 
 export type ThemeName = "dark" | "light";
@@ -56,6 +58,7 @@ export const palettes: Record<ThemeName, Palette> = {
     blue: "#0099ff",
     mint: "#78facb",
     magenta: "#c8287f",
+    backdrop: "rgba(0, 0, 0, 0.5)",
   },
   light: {
     background: "#f2f0eb",
@@ -82,6 +85,7 @@ export const palettes: Record<ThemeName, Palette> = {
     blue: "#1f6fe0",
     mint: "#0f6b52",
     magenta: "#a01f66",
+    backdrop: "rgba(0, 0, 0, 0.5)",
   },
 };
 
@@ -118,6 +122,44 @@ export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 24, 6: 32, 7: 64, 8: 128 } a
 // Reading width of a chat column, in pixels.
 export const readingWidth = 720;
 
+// How replies draw Markdown, in pixels. Line heights are multiples of the text size.
+export const markdown = {
+  textSize: 16,
+  lineHeight: 1.6,
+  blockGap: 12,
+  headingSizes: { h1: 22, h2: 16, h3: 14, h4: 14 },
+  headingLineHeight: 1.4,
+  codeSize: 13,
+  codeBlockPadding: 12,
+  listIndent: 24,
+  quoteBar: 2,
+  quoteGap: 12,
+  cellPadding: { vertical: 6, horizontal: 10 },
+} as const;
+
+// The Markdown sizes as CSS variable lines, such as `--markdown-block-gap: 12px;`.
+function markdownCss(): string[] {
+  const px = (value: number) => `${value}px`;
+  const values: Record<string, string> = {
+    "text-size": px(markdown.textSize),
+    "line-height": String(markdown.lineHeight),
+    "block-gap": px(markdown.blockGap),
+    "h1-size": px(markdown.headingSizes.h1),
+    "h2-size": px(markdown.headingSizes.h2),
+    "h3-size": px(markdown.headingSizes.h3),
+    "h4-size": px(markdown.headingSizes.h4),
+    "heading-line-height": String(markdown.headingLineHeight),
+    "code-size": px(markdown.codeSize),
+    "code-block-padding": px(markdown.codeBlockPadding),
+    "list-indent": px(markdown.listIndent),
+    "quote-bar": px(markdown.quoteBar),
+    "quote-gap": px(markdown.quoteGap),
+    "cell-padding-y": px(markdown.cellPadding.vertical),
+    "cell-padding-x": px(markdown.cellPadding.horizontal),
+  };
+  return Object.entries(values).map(([name, value]) => `  --markdown-${name}: ${value};`);
+}
+
 // The CSS variable name for a palette key, such as `--card-foreground`.
 export function cssVariable(key: keyof Palette): string {
   return `--${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
@@ -148,6 +190,7 @@ export function themeCss(): string {
     `  --font-body: "${fonts.body}", system-ui, sans-serif;`,
     `  --font-mono: "${fonts.mono}", ui-monospace, monospace;`,
     `  --reading-width: ${readingWidth}px;`,
+    ...markdownCss(),
   ];
   const faces = Object.values(fontFaces).map(fontFaceCss).join("\n");
   return `/* Generated from src/index.ts by scripts/write-theme-css.ts. */\n${faces}\n${block(":root", palettes.dark, shared)}\n${block('[data-theme="light"]', palettes.light)}`;

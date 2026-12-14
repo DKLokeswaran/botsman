@@ -10,7 +10,7 @@ export function Field({ label, hint, className = "", ...rest }: InputHTMLAttribu
       </label>
       <input
         id={id}
-        className={`rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-ring ${className}`}
+        className={`rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:border-ring ${className}`}
         {...rest}
       />
       {hint === undefined ? null : <p className="text-xs text-muted-foreground">{hint}</p>}

@@ -14,7 +14,7 @@ Each app's first release is 0.1.0. Builds made while M2 was tested were removed 
 
 The app's workflow then checks that the tag and the config file agree, builds and signs the app, publishes a GitHub release with the build, and replaces the app's manifest in the `updates` release. Installed apps read that manifest and offer the new build. They check when they connect to the server, again every six hours while open, and whenever the owner presses Check for updates in Settings, which also shows the installed version and when it last checked. A new version brings up an "Update available" dialog with Not now and Install. Not now hides it until a newer version appears, and Settings still offers Install.
 
-`node scripts/release.ts check android android-v0.2.3` runs the same check by hand.
+`node scripts/release.ts check android android-v0.2.3` runs the same check by hand. `node scripts/release.ts publish` does the publishing for both apps' workflows, for a tag and for a preview.
 
 The installed app's version is the one in its config file. A release build never takes any other version.
 

@@ -13,7 +13,7 @@ export function UpdateDialog({ updates }: { updates: UpdateChecker | undefined }
   if (updates === undefined || dialog === undefined) return null;
   return (
     <Modal visible transparent animationType="fade" onRequestClose={() => updates.notNow()}>
-      <View style={styles.backdrop}>
+      <View style={[styles.backdrop, { backgroundColor: colors.backdrop }]}>
         <View accessibilityRole="alert" style={[styles.dialog, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.title, { color: colors.foreground }]}>{dialog.title.toUpperCase()}</Text>
           <Text style={[styles.body, { color: colors.foreground }]}>
@@ -33,7 +33,7 @@ export function UpdateDialog({ updates }: { updates: UpdateChecker | undefined }
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center", padding: space[4] },
+  backdrop: { flex: 1, alignItems: "center", justifyContent: "center", padding: space[4] },
   dialog: { width: "100%", maxWidth: 380, borderWidth: 1, borderRadius: radius.lg, padding: space[5], gap: space[3] },
   title: { fontFamily: fontFamilies.display, fontSize: 15 },
   body: { fontFamily: fontFamilies.body, fontSize: 15, lineHeight: 22 },

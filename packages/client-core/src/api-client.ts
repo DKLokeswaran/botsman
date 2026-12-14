@@ -1,4 +1,5 @@
 import type { ErrorBody, Health } from "@botsman/protocol";
+import { API } from "@botsman/protocol";
 
 // The part of `fetch` the client uses. Each app passes its own: the browser's, Tauri's HTTP plugin, or React Native's.
 export type Fetch = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<FetchResponse>;
@@ -44,7 +45,7 @@ export class ApiClient {
   }
 
   health(): Promise<Health> {
-    return this.request("GET", "/api/health");
+    return this.request("GET", API.health);
   }
 
   async request<T>(method: string, path: string, body?: unknown): Promise<T> {

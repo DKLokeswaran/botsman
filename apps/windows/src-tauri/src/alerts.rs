@@ -1,7 +1,8 @@
 // The alerts connection that keeps running while the window is hidden. It holds the alerts stream open with an
-// alerts-only token, posts a notification for each alert, and after a drop sends where it left off.
+// alerts-only token, posts a notification for each alert, and after a drop sends where it left off. A socket that
+// misses a pong counts as dropped.
 use futures_util::{SinkExt, StreamExt};
-use crate::alerts_stream::{Alert, AlertsClientMessage, AlertsServerMessage};
+use crate::alerts_stream::{connection, Alert, AlertsClientMessage, AlertsServerMessage};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,9 +12,6 @@ use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_notification::NotificationExt;
 use tokio_tungstenite::{connect_async, tungstenite::Message};
-
-const FIRST_RETRY_SECS: u64 = 1;
-const LONGEST_RETRY_SECS: u64 = 60;
 
 // What the connection keeps between launches, in the app's config folder.
 #[derive(Serialize, Deserialize, Default, Clone)]
@@ -98,16 +96,16 @@ fn halt<R: Runtime>(app: &AppHandle<R>) {
 
 // Connects, reads until the socket drops, then waits longer each time before trying again.
 async fn run<R: Runtime>(app: AppHandle<R>) {
-    let mut retry = FIRST_RETRY_SECS;
+    let mut retry = connection::FIRST_RETRY_MS;
     loop {
         match follow(&app).await {
             Ok(Ending::SignedOut) => return,
-            Ok(Ending::Dropped) => retry = FIRST_RETRY_SECS,
+            Ok(Ending::Dropped) => retry = connection::FIRST_RETRY_MS,
             Err(_) => {}
         }
         app.state::<Alerts>().connected.store(false, Ordering::Relaxed);
-        tokio::time::sleep(Duration::from_secs(retry)).await;
-        retry = (retry * 2).min(LONGEST_RETRY_SECS);
+        tokio::time::sleep(Duration::from_millis(retry)).await;
+        retry = (retry * 2).min(connection::LONGEST_RETRY_MS);
     }
 }
 
@@ -119,18 +117,33 @@ enum Ending {
 async fn follow<R: Runtime>(app: &AppHandle<R>) -> Result<Ending, Box<dyn std::error::Error + Send + Sync>> {
     let saved = load(app);
     let (Some(server), Some(token)) = (saved.server, saved.token) else { return Ok(Ending::SignedOut) };
-    let url = format!("{}/api/alerts", server.replacen("http", "ws", 1));
+    let url = format!("{}{}", server.replacen("http", "ws", 1), connection::PATH);
     let (mut socket, _) = connect_async(url).await?;
     let hello = AlertsClientMessage::Hello { token, epoch: saved.epoch, seq: saved.seq };
     socket.send(Message::Text(serde_json::to_string(&hello)?.into())).await?;
-    let mut ping = tokio::time::interval(Duration::from_secs(25));
+    let every = Duration::from_millis(connection::PING_EVERY_MS);
+    let mut ping = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
+    // When the pong for the last ping is due, while one is awaited.
+    let mut pong_due: Option<tokio::time::Instant> = None;
     loop {
+        let lost = async {
+            match pong_due {
+                Some(due) => tokio::time::sleep_until(due).await,
+                None => std::future::pending().await,
+            }
+        };
         tokio::select! {
-            _ = ping.tick() => socket.send(Message::Text(serde_json::to_string(&AlertsClientMessage::Ping)?.into())).await?,
+            _ = ping.tick() => {
+                socket.send(Message::Text(serde_json::to_string(&AlertsClientMessage::Ping)?.into())).await?;
+                pong_due = Some(tokio::time::Instant::now() + Duration::from_millis(connection::PONG_WITHIN_MS));
+            }
+            _ = lost => return Ok(Ending::Dropped),
             message = socket.next() => match message {
-                Some(Ok(Message::Text(text))) => {
-                    if receive(app, &text) { return Ok(Ending::SignedOut); }
-                }
+                Some(Ok(Message::Text(text))) => match receive(app, &text) {
+                    Received::SignedOut => return Ok(Ending::SignedOut),
+                    Received::Pong => pong_due = None,
+                    Received::Other => {}
+                },
                 Some(Ok(_)) => {}
                 _ => return Ok(Ending::Dropped),
             },
@@ -138,30 +151,34 @@ async fn follow<R: Runtime>(app: &AppHandle<R>) -> Result<Ending, Box<dyn std::e
     }
 }
 
-// Handles one message, and answers whether the server refused the token, which means the device was signed out.
-fn receive<R: Runtime>(app: &AppHandle<R>, text: &str) -> bool {
-    let Ok(message) = serde_json::from_str::<AlertsServerMessage>(text) else { return false };
+enum Received {
+    // The server refused the token, which means the device was signed out.
+    SignedOut,
+    Pong,
+    Other,
+}
+
+// Handles one message.
+fn receive<R: Runtime>(app: &AppHandle<R>, text: &str) -> Received {
+    let Ok(message) = serde_json::from_str::<AlertsServerMessage>(text) else { return Received::Other };
     match message {
         // The server took the token and the connection is caught up.
-        AlertsServerMessage::Ready => {
-            app.state::<Alerts>().connected.store(true, Ordering::Relaxed);
-            false
-        }
+        AlertsServerMessage::Ready => app.state::<Alerts>().connected.store(true, Ordering::Relaxed),
         AlertsServerMessage::Reset { epoch, seq } => {
             keep_position(app, epoch, seq);
-            false
         }
         AlertsServerMessage::Alert { epoch, seq, alert } => {
             let saved = keep_position(app, epoch, seq);
             notify(app, &saved, &alert);
-            false
         }
+        AlertsServerMessage::Pong => return Received::Pong,
         AlertsServerMessage::Error { error, .. } if error == "unauthorized" => {
             update(app, |saved| saved.token = None);
-            true
+            return Received::SignedOut;
         }
-        _ => false,
+        _ => {}
     }
+    Received::Other
 }
 
 // Saves where the stream is up to, so a reconnect asks only for what came after.
@@ -175,9 +192,9 @@ fn notify<R: Runtime>(app: &AppHandle<R>, saved: &Saved, alert: &Alert) {
     if window_in_front(app) {
         return;
     }
-    let kind = alert.kind.as_str();
-    let name = saved.names.get(&alert.bot_id).map(String::as_str).unwrap_or("A bot");
-    let template = saved.templates.get(kind).map(String::as_str).unwrap_or("{bot} needs you");
+    // The templates and names the app sent, with the protocol's wording for an unknown kind or bot.
+    let name = saved.names.get(&alert.bot_id).map(String::as_str).unwrap_or(connection::UNNAMED_BOT);
+    let template = saved.templates.get(alert.kind.as_str()).map(String::as_str).unwrap_or(connection::UNKNOWN_KIND_TEMPLATE);
     // The product name, so a preview app's notifications say Botsman Preview.
     let _ = app.notification().builder().title(&app.package_info().name).body(template.replace("{bot}", name)).show();
 }

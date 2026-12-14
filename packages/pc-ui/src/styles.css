@@ -30,13 +30,14 @@
   --color-blue: var(--blue);
   --color-mint: var(--mint);
   --color-magenta: var(--magenta);
+  --color-backdrop: var(--backdrop);
   --font-display: var(--font-display);
   --font-sans: var(--font-body);
   --font-mono: var(--font-mono);
-  --radius-sm: 0px;
-  --radius-md: 2px;
-  --radius-lg: var(--radius);
-  --radius-xl: var(--radius-large);
+  /* The tokens' two corners are the only radius sizes: `rounded-md` and `rounded-lg`. */
+  --radius-*: initial;
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius-large);
 }
 
 body {
@@ -54,25 +55,28 @@ body {
 .markdown {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--markdown-block-gap);
+  font-size: var(--markdown-text-size);
+  line-height: var(--markdown-line-height);
   overflow-wrap: anywhere;
 }
 .markdown :is(h1, h2, h3, h4) {
   font-weight: 600;
-  line-height: 1.4;
+  line-height: var(--markdown-heading-line-height);
 }
-.markdown h1 { font-size: 22px; }
-.markdown h2 { font-size: 16px; }
-.markdown :is(h3, h4) { font-size: 14px; }
-.markdown :is(ul, ol) { padding-left: 24px; }
+.markdown h1 { font-size: var(--markdown-h1-size); }
+.markdown h2 { font-size: var(--markdown-h2-size); }
+.markdown h3 { font-size: var(--markdown-h3-size); }
+.markdown h4 { font-size: var(--markdown-h4-size); }
+.markdown :is(ul, ol) { padding-left: var(--markdown-list-indent); }
 .markdown ul { list-style: disc; }
 .markdown ol { list-style: decimal; }
 .markdown a { color: var(--primary); text-decoration: underline; }
-.markdown blockquote { border-left: 2px solid var(--border); padding-left: 12px; color: var(--muted-foreground); }
-.markdown code { font-family: var(--font-mono); font-size: 13px; background: var(--muted); border-radius: var(--radius); padding: 1px 4px; }
-.markdown pre { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; overflow-x: auto; }
+.markdown blockquote { border-left: var(--markdown-quote-bar) solid var(--border); padding-left: var(--markdown-quote-gap); color: var(--muted-foreground); }
+.markdown code { font-family: var(--font-mono); font-size: var(--markdown-code-size); background: var(--muted); border-radius: var(--radius); padding: 1px 4px; }
+.markdown pre { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--markdown-code-block-padding); overflow-x: auto; }
 .markdown pre code { background: none; padding: 0; }
 .markdown table { border-collapse: collapse; display: block; overflow-x: auto; }
-.markdown :is(th, td) { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
+.markdown :is(th, td) { border: 1px solid var(--border); padding: var(--markdown-cell-padding-y) var(--markdown-cell-padding-x); text-align: left; }
 .markdown th { background: var(--card); font-weight: 600; }
 .markdown hr { border: 0; border-top: 1px solid var(--border); }

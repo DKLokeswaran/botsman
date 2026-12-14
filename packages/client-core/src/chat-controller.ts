@@ -1,5 +1,5 @@
 import type { ChatEvent, ChatHistoryPage, ChatSettings, ChatSettingsUpdate, ChatSnapshot, LivePatch, LiveState, Ok, SendMessageResponse } from "@botsman/protocol";
-import { chatStream } from "@botsman/protocol";
+import { API, apiPath, chatStream } from "@botsman/protocol";
 import { applyLivePatch, expectedHashes, hashesMatch, type TextHashes } from "./live-patch.ts";
 import { addPending, applyChatEvent, applyChatSnapshot, applyHistoryPage, type ChatState, dropPending, emptyChat, failPending, markSent, withLive } from "./chat-state.ts";
 import { defaultSendMode, type SendMode } from "./send-rule.ts";
@@ -74,26 +74,26 @@ export class ChatController {
   }
 
   async stop(): Promise<void> {
-    await this.#session.request<Ok>("POST", `/api/bots/${this.botId}/chat/stop`);
+    await this.#session.request<Ok>("POST", apiPath(API.chatStop, { id: this.botId }));
   }
 
   // Gives the bot a turn to save, then compacts the chat. The live state shows it compacting.
   async compact(): Promise<void> {
-    await this.#session.request<Ok>("POST", `/api/bots/${this.botId}/chat/compact`);
+    await this.#session.request<Ok>("POST", apiPath(API.chatCompact, { id: this.botId }));
   }
 
   // Starts a new context. Earlier messages stay visible above the notice.
   async clear(): Promise<void> {
-    await this.#session.request<Ok>("POST", `/api/bots/${this.botId}/chat/clear`);
+    await this.#session.request<Ok>("POST", apiPath(API.chatClear, { id: this.botId }));
   }
 
   // Asks the model again after a reply failed.
   async retryReply(): Promise<void> {
-    await this.#session.request<Ok>("POST", `/api/bots/${this.botId}/chat/retry`);
+    await this.#session.request<Ok>("POST", apiPath(API.chatRetry, { id: this.botId }));
   }
 
   async changeSettings(change: ChatSettingsUpdate): Promise<void> {
-    const settings = await this.#session.request<ChatSettings>("PATCH", `/api/bots/${this.botId}/chat/settings`, change);
+    const settings = await this.#session.request<ChatSettings>("PATCH", apiPath(API.chatSettings, { id: this.botId }), change);
     this.state.update((state) => ({ ...state, settings }));
   }
 
@@ -104,7 +104,7 @@ export class ChatController {
     if (!hasEarlier || oldest === undefined || this.#loadingEarlier) return;
     this.#loadingEarlier = true;
     try {
-      const page = await this.#session.request<ChatHistoryPage>("GET", `/api/bots/${this.botId}/chat/history?before=${encodeURIComponent(oldest.id)}&limit=${HISTORY_PAGE}`);
+      const page = await this.#session.request<ChatHistoryPage>("GET", `${apiPath(API.chatHistory, { id: this.botId })}?before=${encodeURIComponent(oldest.id)}&limit=${HISTORY_PAGE}`);
       this.state.update((state) => applyHistoryPage(state, page));
     } finally {
       this.#loadingEarlier = false;
@@ -125,7 +125,7 @@ export class ChatController {
 
   async #post(requestId: string, text: string, mode: SendMode): Promise<void> {
     try {
-      await this.#session.request<SendMessageResponse>("POST", `/api/bots/${this.botId}/chat/messages`, { text, mode, requestId });
+      await this.#session.request<SendMessageResponse>("POST", apiPath(API.chatMessages, { id: this.botId }), { text, mode, requestId });
       this.state.update((state) => markSent(state, requestId));
     } catch (error) {
       this.state.update((state) => failPending(state, requestId, error instanceof Error ? error.message : "Couldn't send"));
@@ -200,7 +200,7 @@ export class ChatController {
     const newest = newestTime(this.state.get());
     if (this.#watchers === 0 || newest <= this.#readUpTo) return;
     this.#readUpTo = newest;
-    this.#session.request<Ok>("POST", `/api/bots/${this.botId}/read`, { upTo: newest }).catch(() => {
+    this.#session.request<Ok>("POST", apiPath(API.markRead, { id: this.botId }), { upTo: newest }).catch(() => {
       this.#readUpTo = 0;
     });
   }

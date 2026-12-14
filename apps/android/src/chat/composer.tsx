@@ -4,8 +4,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { fontFamilies, radius, space, useTheme } from "../theme";
-import { ICONS } from "@botsman/tokens";
-import Svg, { Path } from "react-native-svg";
+import { ICONS, SEND_ARROW, STOP_SQUARE } from "@botsman/tokens";
 import { MarkIcon } from "../ui/avatar";
 import { Button } from "../ui/button";
 import { ModelSheet } from "../ui/model-sheet";
@@ -45,9 +44,7 @@ export function Composer({ chat, bot, settings, sendModes, busy }: { chat: ChatC
         </Pressable>
         {busy ? null : (
           <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={empty} onPress={() => send("send")} style={[styles.send, { backgroundColor: colors.primary, opacity: empty ? 0.4 : 1 }]}>
-            <Svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke={colors.primaryForeground} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-              <Path d="M12 19V5M5 12l7-7 7 7" />
-            </Svg>
+            <MarkIcon paths={SEND_ARROW.paths} size={18} color={colors.primaryForeground} stroke={SEND_ARROW.stroke} />
           </Pressable>
         )}
       </View>
@@ -56,12 +53,17 @@ export function Composer({ chat, bot, settings, sendModes, busy }: { chat: ChatC
         <View style={styles.busyRow}>
           {sendModes.includes("queue") ? <Button label="Queue" variant="text" disabled={empty} onPress={() => send("queue")} /> : null}
           {sendModes.includes("steer") ? <Button label="Steer" disabled={empty} onPress={() => send("steer")} /> : null}
-          <Button label="■ Stop" variant="danger" disabled={stop.busy} onPress={() => void stop.run()} />
+          <Button label="Stop" icon={StopSquare} variant="danger" disabled={stop.busy} onPress={() => void stop.run()} />
         </View>
       ) : null}
       <ModelSheet visible={picking} bot={bot} chat={{ controller: chat, settings }} onClose={() => setPicking(false)} />
     </View>
   );
+}
+
+// The filled square on the Stop button, in the button's text colour.
+function StopSquare({ color }: { color: string }) {
+  return <View style={{ width: STOP_SQUARE.size, height: STOP_SQUARE.size, borderRadius: STOP_SQUARE.corner, backgroundColor: color }} />;
 }
 
 // A toolbar button for a feature that hasn't arrived yet: shown, but disabled.
@@ -124,5 +126,5 @@ const styles = StyleSheet.create({
   busyRow: { flexDirection: "row", justifyContent: "flex-end", gap: space[2] },
   chip: { borderRadius: radius.md, paddingHorizontal: space[3], paddingVertical: space[2], flexShrink: 1, minWidth: 0 },
   chipText: { fontFamily: fontFamilies.bodySemiBold, fontSize: 12 },
-  send: { width: 40, height: 40, borderRadius: radius.lg, alignItems: "center", justifyContent: "center" },
+  send: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
 });

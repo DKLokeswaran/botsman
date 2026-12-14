@@ -1,5 +1,6 @@
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
+import { isInside } from "../paths.ts";
 
 export type FolderRules = {
   readonly homeDir: string;
@@ -30,12 +31,6 @@ function refusalReason(folder: string, rules: FolderRules): string | undefined {
   if (overlaps(folder, rules.backupDir)) return "The folder overlaps Botsman's backups";
   if (rules.otherBotFolders.some((other) => overlaps(folder, other))) return "The folder overlaps another bot's folder";
   return undefined;
-}
-
-// True when `inner` is `outer` or sits inside it.
-export function isInside(inner: string, outer: string): boolean {
-  const relative = path.relative(outer, inner);
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
 }
 
 function overlaps(a: string, b: string): boolean {

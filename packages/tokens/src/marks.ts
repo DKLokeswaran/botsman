@@ -24,3 +24,9 @@ export const ICONS: Record<"attach" | "image", readonly string[]> = {
   attach: ["M15.5 7.5 9 14a3 3 0 0 0 4.2 4.2l6.3-6.3a4.5 4.5 0 0 0-6.4-6.4L6.4 12.2"],
   image: ["M6 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z", "M7.7 10a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0", "M4 16l5-4 3 2.5 3-2.5 5 4"],
 };
+
+// The send button's arrow, on the same grid as the marks. It is drawn heavier than the toolbar icons.
+export const SEND_ARROW = { paths: ["M12 19V5M5 12l7-7 7 7"], stroke: 2.2 } as const;
+
+// The square on the Stop button, in pixels. It is filled with the button's text colour.
+export const STOP_SQUARE = { size: 10, corner: 1 } as const;

@@ -15,7 +15,8 @@ class AlertsPrefs(context: Context) {
   val server: String? get() = prefs.getString("server", null)
   val token: String? get() = prefs.getString("token", null)
   val epoch: String get() = prefs.getString("epoch", "") ?: ""
-  val seq: Int get() = prefs.getInt("seq", 0)
+  // Saved as an Int before it became a Long; such a value is read once and saved as a Long from then on.
+  val seq: Long get() = runCatching { prefs.getLong("seq", 0L) }.getOrElse { prefs.getInt("seq", 0).toLong() }
 
   fun connectTo(server: String, token: String, templates: String) {
     prefs.edit().putString("server", server).putString("token", token).putString("templates", templates).apply()
@@ -25,18 +26,19 @@ class AlertsPrefs(context: Context) {
     prefs.edit().remove("token").remove("epoch").remove("seq").apply()
   }
 
-  fun savePosition(epoch: String, seq: Int) {
-    prefs.edit().putString("epoch", epoch).putInt("seq", seq).apply()
+  fun savePosition(epoch: String, seq: Long) {
+    prefs.edit().putString("epoch", epoch).putLong("seq", seq).apply()
   }
 
   fun saveNames(json: String) {
     prefs.edit().putString("names", json).apply()
   }
 
-  // The notification text for an alert, from the wording and names the app sent.
+  // The notification text for an alert, from the templates and names the app sent, with the protocol's wording for an
+  // unknown kind or bot.
   fun alertBody(kind: String, botId: String): String {
-    val name = JSONObject(prefs.getString("names", "{}") ?: "{}").optString(botId, "A bot")
-    val template = JSONObject(prefs.getString("templates", "{}") ?: "{}").optString(kind, "{bot} needs you")
+    val name = JSONObject(prefs.getString("names", "{}") ?: "{}").optString(botId, AlertsConnection.UNNAMED_BOT)
+    val template = JSONObject(prefs.getString("templates", "{}") ?: "{}").optString(kind, AlertsConnection.UNKNOWN_KIND_TEMPLATE)
     return template.replace("{bot}", name)
   }
 }

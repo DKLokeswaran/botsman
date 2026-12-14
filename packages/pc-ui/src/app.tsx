@@ -11,13 +11,15 @@ import { Shell } from "./screens/shell.tsx";
 import { SignInScreen } from "./screens/sign-in.tsx";
 import { UpdateNeededScreen } from "./screens/update-needed.tsx";
 
-// The root of the Windows app and the web dashboard. It gives every screen the app's name and shows the screen for
-// the step the app is on.
+// The root of the Windows app and the web dashboard. It gives every screen the app's name and the platform's way to
+// open links, and shows the screen for the step the app is on.
 export function App({ platform }: { platform: Platform }) {
   const { app, state } = useApp(platform);
   return (
     <AppNameProvider app={app}>
-      <CurrentStep app={app} state={state} platform={platform} />
+      <OpenLinkContext.Provider value={platform.openLink}>
+        <CurrentStep app={app} state={state} platform={platform} />
+      </OpenLinkContext.Provider>
     </AppNameProvider>
   );
 }
@@ -40,9 +42,7 @@ function CurrentStep({ app, state, platform }: { app: AppController; state: AppS
     );
   return (
     <BotsmanProvider client={state.client}>
-      <OpenLinkContext.Provider value={platform.openLink}>
-        <Shell app={app} client={state.client} notifications={platform.notifications} autostart={platform.autostart} theme={theme} />
-      </OpenLinkContext.Provider>
+      <Shell app={app} client={state.client} notifications={platform.notifications} autostart={platform.autostart} theme={theme} />
     </BotsmanProvider>
   );
 }

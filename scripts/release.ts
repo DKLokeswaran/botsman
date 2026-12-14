@@ -2,6 +2,8 @@
 //   node scripts/release.ts check <android|windows|server> <tag>
 //   node scripts/release.ts preview <android|windows>
 //   node scripts/release.ts manifest <android|windows> <release> <file> [signature file]
+//   node scripts/release.ts publish <android|windows> <tag|preview> <file> [signature file]
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -124,7 +126,61 @@ function manifest(app: App, release: string, file: string, signatureFile: string
   return { ...shared, platforms: { "windows-x86_64": { url: downloadUrl(release, file), signature } } };
 }
 
-const USAGE = "Usage: release.ts check <android|windows|server> <tag> | preview <android|windows> | manifest <android|windows> <release> <file> [signature file]";
+// Runs the GitHub CLI, its output shown in the workflow's log.
+function gh(...args: string[]): void {
+  execFileSync("gh", args, { stdio: "inherit" });
+}
+
+// True when the repo has the release, without printing anything.
+function hasRelease(release: string): boolean {
+  try {
+    execFileSync("gh", ["release", "view", release], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Writes the app's update manifest for the release to `<app>.json` in the runner's temporary folder.
+function writeManifest(app: App, release: string, files: readonly string[]): string {
+  const manifestFile = path.join(requiredEnv("RUNNER_TEMP"), `${app}.json`);
+  writeFileSync(manifestFile, `${JSON.stringify(manifest(app, release, files[0]!, files[1]), null, 2)}\n`);
+  return manifestFile;
+}
+
+// Publishes a tagged build as its own release, then replaces the app's manifest in the `updates` release, which
+// installed apps read to find this build.
+function publishRelease(app: App, tag: string, files: readonly string[]): void {
+  const title = `${app === "android" ? "Android" : "Windows"} ${tagVersion(app, tag)}`;
+  gh("release", "create", tag, ...files, "--title", title, "--generate-notes", "--latest=false");
+  const manifestFile = writeManifest(app, tag, files);
+  if (!hasRelease("updates")) {
+    gh("release", "create", "updates", "--title", "Update manifests", "--notes", "The files installed apps read to find newer builds. Nothing here is meant to be downloaded by hand.", "--latest=false");
+  }
+  gh("release", "upload", "updates", manifestFile, "--clobber");
+}
+
+// Replaces the app's build and manifest in the `preview` release, which preview apps read. Two builds may create
+// the release at once, so a failed create still passes when the release now exists.
+function publishPreview(app: App, files: readonly string[]): void {
+  const manifestFile = writeManifest(app, PREVIEW_RELEASE, files);
+  if (!hasRelease(PREVIEW_RELEASE)) {
+    try {
+      gh("release", "create", PREVIEW_RELEASE, "--prerelease", "--latest=false", "--title", "Preview builds", "--notes", "Test builds from the preview workflow. Only the Botsman Preview apps read these files.");
+    } catch (error) {
+      if (!hasRelease(PREVIEW_RELEASE)) throw error;
+    }
+  }
+  gh("release", "upload", PREVIEW_RELEASE, ...files, manifestFile, "--clobber");
+}
+
+function publish(app: App, release: string, files: readonly string[]): void {
+  if (release === PREVIEW_RELEASE) publishPreview(app, files);
+  else publishRelease(app, release, files);
+}
+
+const USAGE =
+  "Usage: release.ts check <android|windows|server> <tag> | preview <android|windows> | manifest <android|windows> <release> <file> [signature file] | publish <android|windows> <tag|preview> <file> [signature file]";
 
 function parsePart(value: string | undefined): Part {
   if (value === "android" || value === "windows" || value === "server") return value;
@@ -148,6 +204,7 @@ function main(): void {
   if (command === "check") return check(part, requiredArgument(name));
   if (command === "preview") return void console.log(preview(asApp(part)));
   if (command === "manifest") return void console.log(JSON.stringify(manifest(asApp(part), requiredArgument(name), requiredArgument(file), signatureFile), null, 2));
+  if (command === "publish") return publish(asApp(part), requiredArgument(name), [requiredArgument(file), ...(signatureFile === undefined ? [] : [signatureFile])]);
   throw new Error(USAGE);
 }
 

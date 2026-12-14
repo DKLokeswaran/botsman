@@ -99,6 +99,7 @@ Flat black slabs; depth comes from tone steps and from light emitted by the scre
 - Radius: 4px (`--radius`) on buttons, reel cards, the install card, quote cards, FAQ cards; 8px (`--radius-lg`) on pricing cards and the closing panel
 - Circles only inside screens: the dial, HUD rings, phone rings, the mint check discs (16px)
 - The phone in the mobile card has 20px top corners and no bottom edge, cropped by the card
+- Chart bars and meters are square. A corner on a bar only a few pixels tall would round it into a pill.
 
 ## Do's and Don'ts
 
@@ -454,7 +455,7 @@ Add this flavor's theme with `npx shadcn@latest add https://flavors.design/r/zoe
 | accent-fg | `--primary-foreground` |
 | border | `--border`, `--input`, `--sidebar-border` (derived from `bg`/`fg` when the token is a `var()`, `color-mix()` or invisible against `bg`) |
 | extra.* | `--destructive`, `--chart-2..5` |
-| radius | `--radius`; `--radius-sm/md` never go below 0 |
+| radius | `--radius` and `--radius-lg` only; Tailwind's `rounded-md` and `rounded-lg` map to them, and no other radius size exists |
 
 ### Component recipes
 

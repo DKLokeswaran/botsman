@@ -19,17 +19,19 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 // A foreground service that holds the alerts stream open and posts a notification for each alert. After a drop it
-// reconnects and sends where it left off, so the server replays what it missed.
+// reconnects and sends where it left off, so the server replays what it missed. It pings with JSON messages, like the
+// other apps, and counts the socket as lost when no pong comes back in time.
 class AlertsService : Service() {
-  private val client = OkHttpClient.Builder().pingInterval(25, TimeUnit.SECONDS).build()
+  private val client = OkHttpClient.Builder().build()
   private val handler = Handler(Looper.getMainLooper())
   private lateinit var prefs: AlertsPrefs
   private var socket: WebSocket? = null
-  private var retryMs = FIRST_RETRY_MS
+  private var retryMs = AlertsConnection.FIRST_RETRY_MS
   private var running = false
+  private var pinging: Runnable? = null
+  private var pongDue: Runnable? = null
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -72,21 +74,46 @@ class AlertsService : Service() {
     val server = prefs.server
     val token = prefs.token
     if (server == null || token == null) return stopSelf()
-    val url = server.replaceFirst("http", "ws") + "/api/alerts"
+    val url = server.replaceFirst("http", "ws") + AlertsConnection.PATH
     socket = client.newWebSocket(Request.Builder().url(url).build(), Listener(token))
   }
 
   private fun retry() {
     connected = false
+    stopPinging()
     if (!running) return
     handler.postDelayed({ if (running) connect() }, retryMs)
-    retryMs = minOf(retryMs * 2, LONGEST_RETRY_MS)
+    retryMs = minOf(retryMs * 2, AlertsConnection.LONGEST_RETRY_MS)
+  }
+
+  // Pings on a timer. A socket that misses a pong is cancelled, which reports a failure and so a retry.
+  private fun startPinging(webSocket: WebSocket) {
+    stopPinging()
+    val lost = Runnable { webSocket.cancel() }
+    val ping = object : Runnable {
+      override fun run() {
+        webSocket.send(AlertsClientMessage.Ping.toJson().toString())
+        handler.postDelayed(lost, AlertsConnection.PONG_WITHIN_MS)
+        handler.postDelayed(this, AlertsConnection.PING_EVERY_MS)
+      }
+    }
+    pinging = ping
+    pongDue = lost
+    handler.postDelayed(ping, AlertsConnection.PING_EVERY_MS)
+  }
+
+  private fun stopPinging() {
+    pinging?.let(handler::removeCallbacks)
+    pongDue?.let(handler::removeCallbacks)
+    pinging = null
+    pongDue = null
   }
 
   private inner class Listener(private val token: String) : WebSocketListener() {
     override fun onOpen(webSocket: WebSocket, response: Response) {
-      val hello = AlertsClientMessage.Hello(token, prefs.epoch, prefs.seq.toLong())
+      val hello = AlertsClientMessage.Hello(token, prefs.epoch, prefs.seq)
       webSocket.send(hello.toJson().toString())
+      handler.post { startPinging(webSocket) }
     }
 
     // A frame that can't be read is skipped and the socket stays open, as on Windows.
@@ -97,6 +124,7 @@ class AlertsService : Service() {
         is AlertsServerMessage.Alert -> onAlert(message)
         is AlertsServerMessage.Reset -> onPosition(message.epoch, message.seq)
         is AlertsServerMessage.Error -> onRefused(message)
+        is AlertsServerMessage.Pong -> handler.post { pongDue?.let(handler::removeCallbacks) }
         else -> {}
       }
     }
@@ -118,13 +146,13 @@ class AlertsService : Service() {
   // The server took the token and the connection is caught up.
   private fun onReady() {
     connected = true
-    retryMs = FIRST_RETRY_MS
+    retryMs = AlertsConnection.FIRST_RETRY_MS
   }
 
   private fun onPosition(epoch: String, seq: Long) {
     connected = true
-    retryMs = FIRST_RETRY_MS
-    prefs.savePosition(epoch, seq.toInt())
+    retryMs = AlertsConnection.FIRST_RETRY_MS
+    prefs.savePosition(epoch, seq)
   }
 
   private fun onAlert(message: AlertsServerMessage.Alert) {
@@ -159,8 +187,6 @@ class AlertsService : Service() {
     const val ALERTS_CHANNEL = "alerts"
     const val CONNECTION_CHANNEL = "connection"
     private const val ONGOING_ID = 1
-    private const val FIRST_RETRY_MS = 1_000L
-    private const val LONGEST_RETRY_MS = 60_000L
 
     @Volatile var connected = false
     @Volatile var appInFront = false

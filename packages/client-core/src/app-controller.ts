@@ -1,6 +1,7 @@
 import { type Health, PROTOCOL_VERSION, protocolFit } from "@botsman/protocol";
 import type { Fetch } from "./api-client.ts";
 import { BotsmanClient } from "./botsman-client.ts";
+import type { SavedServer } from "./device-storage.ts";
 import type { TokenStore } from "./session.ts";
 import { Store } from "./store.ts";
 import type { SocketLike } from "./stream-connection.ts";
@@ -21,7 +22,7 @@ export type AppEnvironment = {
   deviceName: string;
   fixedServer?: string;
   tokenStore?: TokenStore;
-  savedServer?: { load(): Promise<string | undefined>; save(address: string): Promise<void>; clear(): Promise<void> };
+  savedServer?: SavedServer;
   updater?: AppUpdater;
   backgroundAlerts?: BackgroundAlertsService;
   cache?: LocalCache;

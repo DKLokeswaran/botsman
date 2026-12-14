@@ -1,4 +1,5 @@
 import type { BotCreate, SessionInfo, SetupStatus, Tokens } from "@botsman/protocol";
+import { API } from "@botsman/protocol";
 import { ApiClient, ApiError, type Fetch } from "./api-client.ts";
 import { Store } from "./store.ts";
 
@@ -56,19 +57,19 @@ export class Session {
   }
 
   setupStatus(): Promise<SetupStatus> {
-    return this.#api.request("GET", "/api/setup");
+    return this.#api.request("GET", API.setup);
   }
 
   async setUp(password: string, mainBot: BotCreate): Promise<void> {
-    await this.#start("/api/setup", { password, mainBot });
+    await this.#start(API.setup, { password, mainBot });
   }
 
   async signIn(password: string): Promise<void> {
-    await this.#start("/api/auth/login", { password });
+    await this.#start(API.login, { password });
   }
 
   async signOut(): Promise<void> {
-    await this.request("POST", "/api/auth/logout").catch(() => undefined);
+    await this.request("POST", API.logout).catch(() => undefined);
     await this.#forget();
   }
 
@@ -113,7 +114,7 @@ export class Session {
   async #renewOnce(): Promise<void> {
     const refreshToken = this.#held?.refreshToken;
     try {
-      const reply = await this.#api.request<Tokens | SessionInfo>("POST", "/api/auth/refresh", refreshToken === undefined ? {} : { refreshToken });
+      const reply = await this.#api.request<Tokens | SessionInfo>("POST", API.refresh, refreshToken === undefined ? {} : { refreshToken });
       await this.#keep(reply);
     } catch (error) {
       if (isUnauthorized(error) || isForbidden(error)) await this.#forget();

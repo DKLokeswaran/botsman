@@ -1,0 +1,21 @@
+name: Find the changed files a build uses
+description: Says whether the pull request's last commit changes a file the build uses. Tests and Markdown files never count.
+inputs:
+  paths:
+    description: A grep -E pattern for the paths the build uses.
+    required: true
+outputs:
+  build:
+    description: "`true` when a file the build uses changed, otherwise `false`."
+    value: ${{ steps.diff.outputs.build }}
+runs:
+  using: composite
+  steps:
+    - id: diff
+      shell: bash
+      env:
+        PATHS: ${{ inputs.paths }}
+      run: |
+        used="$(git diff --name-only HEAD^1 HEAD | grep -Ev '(^|/)test/|\.md$' | grep -E "$PATHS" || true)"
+        echo "build=$([ -n "$used" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+        echo "${used:-No file this build uses changed.}"

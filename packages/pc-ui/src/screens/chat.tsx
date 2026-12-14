@@ -34,7 +34,7 @@ export function ChatScreen({ botId, messageId }: { botId: string; messageId?: st
       </div>
       <div className="mx-auto flex w-full max-w-[var(--reading-width)] flex-col gap-2 px-4 pb-4">
         {problem === undefined ? null : (
-          <p role="status" className="flex items-center justify-between gap-3 rounded-lg border border-primary px-3 py-2 text-sm">
+          <p role="status" className="flex items-center justify-between gap-3 rounded-md border border-primary px-3 py-2 text-sm">
             <span>{problem}</span>
             <a href="#/providers" className="shrink-0 font-semibold text-primary underline">
               Model providers
@@ -66,7 +66,7 @@ function ChatTop({ chat, hasEarlier, loading, missing }: { chat: ChatController;
 function ChatHeader({ bot, subtitle }: { bot: Bot; subtitle: string }) {
   return (
     <header className="relative flex items-center gap-3 border-b border-border px-4 py-3">
-      <a href={botInfoHref(bot.id)} aria-label={`${bot.name} info`} className="rounded-lg hover:opacity-80">
+      <a href={botInfoHref(bot.id)} aria-label={`${bot.name} info`} className="rounded-md hover:opacity-80">
         <Avatar bot={bot} />
       </a>
       <div className="min-w-0">

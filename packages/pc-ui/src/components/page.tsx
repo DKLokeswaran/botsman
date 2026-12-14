@@ -5,7 +5,7 @@ export function Page({ title, subtitle, back, children }: { title: string; subti
   return (
     <section className="flex h-full min-w-0 flex-1 flex-col">
       <header className="flex items-center gap-3 border-b border-border px-4 py-3">
-        <a href={back} aria-label="Back" className="rounded-lg px-2 text-xl hover:bg-accent">
+        <a href={back} aria-label="Back" className="rounded-md px-2 text-xl hover:bg-accent">
           ‹
         </a>
         <div className="min-w-0">
@@ -23,7 +23,7 @@ export function Page({ title, subtitle, back, children }: { title: string; subti
 // A row that opens another page.
 export function LinkRow({ href, title, detail }: { href: string; title: string; detail: string }) {
   return (
-    <a href={href} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5 hover:bg-accent">
+    <a href={href} className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2.5 hover:bg-accent">
       <span>
         <span className="block text-sm font-semibold">{title}</span>
         <span className="block text-xs text-muted-foreground">{detail}</span>
@@ -36,7 +36,7 @@ export function LinkRow({ href, title, detail }: { href: string; title: string; 
 // An on or off switch with a label and a line of detail.
 export function ToggleRow({ title, detail, on, onChange, disabled = false }: { title: string; detail: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
+    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-border px-3 py-2.5">
       <span>
         <span className="block text-sm font-semibold">{title}</span>
         <span className="block text-xs text-muted-foreground">{detail}</span>
@@ -50,7 +50,7 @@ export function ToggleRow({ title, detail, on, onChange, disabled = false }: { t
 export function Segmented<T extends string>({ label, options, value, onChange, compact = false }: { label: string; options: readonly { value: T; label: string }[]; value: T; onChange: (value: T) => void; compact?: boolean }) {
   const size = compact ? "px-2 py-1" : "px-3 py-1.5 text-sm";
   return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-lg border border-border p-0.5">
+    <div role="radiogroup" aria-label={label} className="flex rounded-md border border-border p-0.5">
       {options.map((option) => (
         <button key={option.value} type="button" role="radio" aria-checked={option.value === value} onClick={() => onChange(option.value)} className={`flex-1 rounded-md font-semibold ${size} ${option.value === value ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`}>
           {option.label}

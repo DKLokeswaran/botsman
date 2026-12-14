@@ -1,4 +1,5 @@
 import type { AlertsToken } from "@botsman/protocol";
+import { API } from "@botsman/protocol";
 import { ALERT_TEMPLATES } from "./alerts-connection.ts";
 import type { BotsmanClient } from "./botsman-client.ts";
 import { Store } from "./store.ts";
@@ -17,6 +18,7 @@ export type BackgroundStatus = {
 // tray. It remembers whether the owner wants it, so it can start again after a reboot.
 export type BackgroundAlertsService = {
   isEnabled(): Promise<boolean>;
+  // `templates` holds a template per alert kind. The wording for an unknown kind or bot comes from ALERTS_CONNECTION.
   start(server: string, token: string, templates: Record<string, string>): Promise<void>;
   stop(): Promise<void>;
   setEnabled(enabled: boolean): Promise<void>;
@@ -63,7 +65,7 @@ export class BackgroundAlerts {
   }
 
   async #start(client: BotsmanClient): Promise<void> {
-    const { token } = await client.session.request<AlertsToken>("POST", "/api/auth/alerts-token");
+    const { token } = await client.session.request<AlertsToken>("POST", API.alertsToken);
     await this.#service.start(client.baseUrl, token, ALERT_TEMPLATES);
     this.#unfollowBots?.();
     let last = "";

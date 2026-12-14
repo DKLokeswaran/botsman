@@ -205,5 +205,14 @@
         }
       ]
     }
+  },
+  "x-connection": {
+    "path": "/api/alerts",
+    "pingEveryMs": 25000,
+    "pongWithinMs": 10000,
+    "firstRetryMs": 1000,
+    "longestRetryMs": 30000,
+    "unknownKindTemplate": "{bot} needs you",
+    "unnamedBot": "A bot"
   }
 }

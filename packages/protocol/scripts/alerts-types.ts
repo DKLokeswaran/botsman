@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 // told apart by a "type" constant.
 
 type SchemaNode = { type?: string; enum?: string[]; const?: string; properties?: Record<string, SchemaNode>; required?: string[]; anyOf?: SchemaNode[] };
-type AlertsSchema = { $defs: Record<string, SchemaNode> };
+type AlertsSchema = { $defs: Record<string, SchemaNode>; "x-connection": Record<string, string | number> };
 
 type FieldType = { kind: "string" | "integer" | "boolean" } | { kind: "enum" | "ref"; name: string };
 type Field = { name: string; type: FieldType; optional: boolean };
@@ -72,6 +72,10 @@ function pascal(name: string): string {
   return name.replace(/(^|_)([a-z])/g, (_, __, letter: string) => letter.toUpperCase()).replace(/^[a-z]/, (letter) => letter.toUpperCase());
 }
 
+function upperSnake(name: string): string {
+  return snake(name).toUpperCase();
+}
+
 function snake(name: string): string {
   return name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 }
@@ -81,8 +85,17 @@ function snake(name: string): string {
 export function rustAlertsTypes(schema: AlertsSchema): string {
   const model = readModel(schema);
   const parts = [`// ${HEADER}`, "#![allow(dead_code)]", "use serde::{Deserialize, Serialize};"];
+  parts.push(rustConnection(schema["x-connection"]));
   parts.push(...model.enums.map(rustEnum), ...model.structs.map(rustStruct), ...model.unions.map(rustUnion));
   return `${parts.join("\n\n")}\n`;
+}
+
+// The connection's settings as constants. Times are in milliseconds.
+function rustConnection(settings: Record<string, string | number>): string {
+  const lines = Object.entries(settings).map(([name, value]) =>
+    typeof value === "number" ? `    pub const ${upperSnake(name)}: u64 = ${value};` : `    pub const ${upperSnake(name)}: &str = "${value}";`,
+  );
+  return ["// How the app holds the alerts stream.", "pub mod connection {", ...lines, "}"].join("\n");
 }
 
 function rustEnum({ name, values }: { name: string; values: string[] }): string {
@@ -139,8 +152,17 @@ function rustType(type: FieldType): string {
 export function kotlinAlertsTypes(schema: AlertsSchema): string {
   const model = readModel(schema);
   const parts = [`// ${HEADER}`, `package ${KOTLIN_PACKAGE}`, "import org.json.JSONObject"];
+  parts.push(kotlinConnection(schema["x-connection"]));
   parts.push(...model.enums.map(kotlinEnum), ...model.structs.map(kotlinStruct), ...model.unions.map(kotlinUnion));
   return `${parts.join("\n\n")}\n`;
+}
+
+// The connection's settings as constants. Times are in milliseconds.
+function kotlinConnection(settings: Record<string, string | number>): string {
+  const lines = Object.entries(settings).map(([name, value]) =>
+    typeof value === "number" ? `  const val ${upperSnake(name)} = ${value}L` : `  const val ${upperSnake(name)} = "${value}"`,
+  );
+  return ["// How the app holds the alerts stream.", "object AlertsConnection {", ...lines, "}"].join("\n");
 }
 
 function kotlinEnum({ name, values }: { name: string; values: string[] }): string {

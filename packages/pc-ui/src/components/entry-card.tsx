@@ -10,7 +10,7 @@ export function EntryCard({ title, lede, error, onSubmit, children }: { title: s
   };
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
-      <form onSubmit={submit} className="flex w-full max-w-md flex-col gap-4 rounded-xl border border-border bg-card p-6">
+      <form onSubmit={submit} className="flex w-full max-w-md flex-col gap-4 rounded-lg border border-border bg-card p-6">
         <div className="font-display text-xl tracking-[0.3em] uppercase">{appName}</div>
         <h1 className="font-display text-2xl font-bold uppercase leading-snug">{title}</h1>
         <p className="text-sm text-muted-foreground">{lede}</p>

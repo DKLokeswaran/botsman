@@ -3,6 +3,7 @@ import { useApiKeyForm, useConnectForm, useLoginPrompt, useLoginSteps, useProvid
 import { ErrorText, Page, Segmented } from "../components/page.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { Field } from "../components/ui/field.tsx";
+import { OutsideLink } from "../open-link.tsx";
 
 // Every model provider with its status, and the ways to connect, replace, or remove one. Saved keys are never shown.
 export function ProvidersScreen() {
@@ -31,7 +32,7 @@ export function ProviderList() {
 function ProviderRow({ provider, open, onOpen }: { provider: Provider; open: boolean; onOpen: () => void }) {
   const { status, connectLabel, remove } = useProviderRow(provider, open);
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border px-3 py-2.5">
+    <div className="flex flex-col gap-3 rounded-md border border-border px-3 py-2.5">
       <div className="flex items-center justify-between gap-3">
         <span>
           <span className="block text-sm font-semibold">{provider.name}</span>
@@ -109,17 +110,17 @@ function LoginSteps({ login, onRestart }: { login: Login; onRestart: () => void 
       {link === undefined ? null : (
         <div className="flex flex-col gap-1.5">
           <p>{linkText}</p>
-          <a href={link.url} target="_blank" rel="noreferrer" className="break-all text-primary underline">
+          <OutsideLink href={link.url} className="break-all text-primary underline">
             {link.url}
-          </a>
+          </OutsideLink>
         </div>
       )}
       {code === undefined ? null : (
         <p>
           Enter <span className="font-mono text-base font-bold">{code.userCode}</span> at{" "}
-          <a href={code.verificationUri} target="_blank" rel="noreferrer" className="text-primary underline">
+          <OutsideLink href={code.verificationUri} className="text-primary underline">
             {code.verificationUri}
-          </a>
+          </OutsideLink>
         </p>
       )}
       {prompt === undefined ? null : <LoginPrompt key={prompt.promptId} loginId={login.id} prompt={prompt} />}
@@ -161,7 +162,7 @@ function LoginPrompt({ loginId, prompt }: { loginId: string; prompt: NonNullable
       {prompt.kind === "select" ? (
         <label className="flex flex-col gap-1.5">
           <span className="font-medium">{prompt.message}</span>
-          <select className="rounded-lg border border-input bg-background px-3 py-2" value={value} onChange={(event) => setValue(event.target.value)}>
+          <select className="rounded-md border border-input bg-background px-3 py-2" value={value} onChange={(event) => setValue(event.target.value)}>
             {prompt.options.map((option) => (
               <option key={option.id} value={option.id}>
                 {option.label}

@@ -33,7 +33,7 @@ function ModelDefault({ bot }: { bot: Bot }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="flex flex-col gap-2">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5 text-left text-sm hover:bg-accent">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center justify-between rounded-md border border-border px-3 py-2.5 text-left text-sm hover:bg-accent">
         <span>
           <span className="block font-semibold">Model default</span>
           <span className="block text-xs text-muted-foreground">Used by chats that haven't picked their own</span>
@@ -70,7 +70,7 @@ function FacePicker({ bot }: { bot: Bot }) {
         {MARK_IDS.map((mark) => {
           const chosen = photo.chosenMark === mark;
           return (
-            <button key={mark} type="button" aria-label={mark} aria-pressed={chosen} onClick={() => photo.choose({ kind: "mark", mark })} className={`flex size-11 items-center justify-center rounded-lg border ${chosen ? "border-primary text-primary" : "border-border"} hover:bg-accent`}>
+            <button key={mark} type="button" aria-label={mark} aria-pressed={chosen} onClick={() => photo.choose({ kind: "mark", mark })} className={`flex size-11 items-center justify-center rounded-md border ${chosen ? "border-primary text-primary" : "border-border"} hover:bg-accent`}>
               <MarkIcon paths={MARKS[mark]!} size={22} />
             </button>
           );
@@ -113,7 +113,7 @@ function DeleteBot({ bot }: { bot: Bot }) {
       </Button>
     );
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-destructive p-3 text-sm">
+    <div className="flex flex-col gap-2 rounded-md border border-destructive p-3 text-sm">
       <p>{question}</p>
       <ErrorText>{error}</ErrorText>
       <div className="flex gap-2">
