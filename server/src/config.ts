@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 import path from "node:path";
-import { readBuildInfo } from "./release/build-info.ts";
+import { PRODUCT, programPath } from "./release/product.ts";
 
 export type Config = {
   readonly dataDir: string;
@@ -14,7 +14,7 @@ export type Config = {
   readonly backupKeep: number;
   readonly scriptModel: boolean;
   readonly dashboardDir: string;
-  // Where the running bundle came from, for /api/health. A server run from a checkout has none of these.
+  // Where the installed server came from, for /api/health. A server run from a checkout has none of these.
   readonly repository: string | undefined;
   readonly commit: string | undefined;
   readonly branch: string | undefined;
@@ -22,8 +22,8 @@ export type Config = {
   readonly preview: boolean;
 };
 
-// Where `pnpm --filter @botsman/web build` writes the dashboard. A server bundle keeps the same layout.
-const BUILT_DASHBOARD = path.join(import.meta.dirname, "..", "..", "apps", "web", "dist");
+// The dashboard of an installed server, or where `pnpm --filter @botsman/web build` writes it in a checkout.
+const BUILT_DASHBOARD = programPath("dashboard") ?? path.join(import.meta.dirname, "..", "..", "apps", "web", "dist");
 
 // Paths inside the data folder, as laid out in docs/decisions/overview.md.
 export function dataPaths(dataDir: string) {
@@ -42,7 +42,6 @@ export function dataPaths(dataDir: string) {
 // Reads settings from environment variables, with the documented defaults.
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const home = homedir();
-  const build = readBuildInfo();
   const dataDir = path.resolve(env.BOTSMAN_DATA_DIR ?? path.join(home, ".botsman"));
   return {
     dataDir,
@@ -56,9 +55,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     backupKeep: integerSetting(env, "BOTSMAN_BACKUP_KEEP", 7, 1, 365),
     scriptModel: env.BOTSMAN_SCRIPT_MODEL === "1",
     dashboardDir: path.resolve(env.BOTSMAN_DASHBOARD_DIR ?? BUILT_DASHBOARD),
-    repository: build.repository,
-    commit: build.commit,
-    branch: build.branch,
+    repository: PRODUCT?.repository,
+    commit: PRODUCT?.commit,
+    branch: PRODUCT?.branch,
     preview: env.BOTSMAN_PREVIEW === "1",
   };
 }

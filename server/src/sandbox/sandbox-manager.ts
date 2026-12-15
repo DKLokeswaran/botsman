@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Connection, localDaemon, RemoteExecutionEnv } from "@earendil-works/pi-env";
+import { programPath } from "../release/product.ts";
 import { SANDBOX_DAEMON, sandboxArgs, type SandboxSpec } from "./bwrap-args.ts";
 
 export type SandboxStatus = { readonly ok: boolean; readonly reason: string | null };
@@ -17,7 +18,7 @@ type Live = { readonly key: string; readonly connection: Connection };
 export class SandboxManager {
   readonly status: SandboxStatus;
   readonly #bwrap: string;
-  readonly #daemon = localDaemon();
+  readonly #daemon = programPath("sandbox", "pi-env") ?? localDaemon();
   readonly #skillsDir: string;
   readonly #agentsDir: string;
   readonly #live = new Map<string, Live>();

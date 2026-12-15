@@ -1,6 +1,6 @@
 import { API, type AlertSettings, AlertSettingsUpdate, type Health, OLDEST_ACCEPTED_PROTOCOL, PROTOCOL_VERSION, type ProtocolRange, UsageQuery, type UsageReport } from "@botsman/protocol";
 import type { FastifyInstance } from "fastify";
-import { SERVER_VERSION } from "../release/server-version.ts";
+import { SERVER_VERSION } from "../release/product.ts";
 import type { Services } from "../services.ts";
 
 const PROTOCOL: ProtocolRange = { oldest: OLDEST_ACCEPTED_PROTOCOL, current: PROTOCOL_VERSION };

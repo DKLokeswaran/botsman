@@ -183,7 +183,7 @@ Slash commands cover compact, clear, memory, notes, and usage, and `/skills` fol
 
 The local cache keeps the last server state and each opened chat's newest 50 messages on the device, under the server's address, so the bot list and a chat show at once at launch. They show as cached until the live snapshot replaces them, and live state such as a running reply is never cached. Writes wait a second after the last change. Signing out clears the cache.
 
-The server serves the dashboard from its own origin, so the dashboard needs no CORS rules. The dashboard's files come ready built in the server's bundle.
+The server serves the dashboard from its own origin, so the dashboard needs no CORS rules. The dashboard's files come ready built with the server.
 
 ### Dashboard sign-in
 

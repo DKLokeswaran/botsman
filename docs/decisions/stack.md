@@ -131,11 +131,11 @@ Three parts have their own version and their own tag.
 
 | Part | Tag | How it reaches the owner |
 | --- | --- | --- |
-| Server and web dashboard | `server-v<version>` | GitHub Actions builds a bundle with the dashboard in it, and `install.sh` downloads it |
+| Server and web dashboard | `server-v<version>` | GitHub Actions builds the server with the dashboard in it, and `install.sh` downloads it |
 | Windows app | `windows-v<version>` | GitHub Actions builds the installer, and the server hands it to the app |
 | Android app | `android-v<version>` | GitHub Actions builds the APK, and the server hands it to the app |
 
-The dashboard shares the server's version because the server's bundle holds it. It can't be released alone, and it can't fall out of step with the server. The Windows app runs the same `pc-ui` screens and still has its own version, because it holds Windows-only code and sits on a device that can lag behind. The shared packages have no version of their own. A change to one of them means a new release of each part it affects.
+The dashboard shares the server's version because each server build holds it. It can't be released alone, and it can't fall out of step with the server. The Windows app runs the same `pc-ui` screens and still has its own version, because it holds Windows-only code and sits on a device that can lag behind. The shared packages have no version of their own. A change to one of them means a new release of each part it affects.
 
 Each part's version lives in one file, and its release workflow refuses a tag that disagrees with it: `apps/android/app.json`, `apps/windows/src-tauri/tauri.conf.json`, and `server/package.json`. The server reads its version from `server/package.json` at startup. The `version` fields in the other `package.json` files and in `Cargo.toml` mean nothing.
 
@@ -143,21 +143,23 @@ Updating a server takes a release, never whatever is newest on `main`. The serve
 
 ### How the server is installed
 
-One command downloads a ready-to-run bundle and starts it as a systemd user service. The same command updates it. The server runs directly on the host, and needs no clone, git, pnpm, or build there.
+One command downloads a built server and starts it as a systemd user service. The same command updates it. The server runs directly on the host, and needs no Node, git, pnpm, or clone there.
 
 | Alternative | Why not |
 | --- | --- |
 | Docker | Bot sandboxes don't start in a container unless seccomp, AppArmor, and Docker's `/proc` protection are off. Each bot folder would have to be mounted in advance, bots would get the image's tools instead of the host's, and `host_bash` would need a privileged container. |
 | npm package | Node doesn't run TypeScript from `node_modules`, so it needs a compile step, and publishing needs an npm account. |
 | A script that clones | It still needs git, pnpm, and a build on the server. |
-| Single executable | The sandbox helper and the dashboard would still ship beside it. |
+| Single executable | It works, but Node still marks the feature as in development, and the Node servers surveyed ship a folder instead, as VS Code Server and code-server do. |
 | `.deb` package | Every update needs root, and it covers only Debian and Ubuntu. |
 
 - The program goes in `~/.local/lib/botsman`, apart from the data in `~/.botsman`, so replacing it can't touch data. It sits in the owner's home because the server runs as the owner and an update needs no root.
 - An update replaces the program folder. The previous version isn't kept; a broken release is fixed by a newer one.
 - There is no `botsman` command. The install command covers installing and updating.
 - The script never deletes the clone an older server ran from, because it is the owner's folder.
-- The bundle keeps the repo's layout, with the shared packages outside `node_modules`, so Node runs the same sources as in a checkout.
+- The program folder holds a built product, not a copy of the repo: the server is packed into one JavaScript file with everything it imports, so there is no source code and no `node_modules`.
+- The build brings its own Node, so the owner installs none and the server always runs on the version it was tested with. Each CPU type therefore has its own build.
+- Files the server needs beside its code are found through `server/src/release/product.ts`, which tells an installed server from a checkout. Pi's provider sign-ins load from separate files by default, so `provider-catalog.ts` registers them to be packed in.
 
 ### Preview builds
 
@@ -208,7 +210,7 @@ The repo is public, so standard GitHub-hosted runners are free.
 - `main` takes changes only through a pull request, and only once three checks pass or are skipped: "Type checks, tests, and the dashboard build", "Build the APK" and "Build the installer". A skipped build counts as passed, which lets through a pull request with nothing for that app. The rule is a GitHub ruleset on `main`, with no one allowed to bypass it. A draft can't merge, so its builds wait until it's ready for review.
 - A push whose commit message contains `[skip ci]` runs no workflows at all. On a pull request, that leaves the required checks waiting, so it can't merge until the next push.
 - The `Preview apps` workflow builds and publishes preview apps and the preview server from a chosen branch. It runs only when started by hand, which needs write access.
-- A `server-v*` tag checks that it names the version in `server/package.json`, then builds and publishes the server bundle. Every pull request builds the bundle too, without publishing it.
+- A `server-v*` tag checks that it names the version in `server/package.json`, then builds and publishes the server for x64 and arm64. Every pull request builds the x64 server too, without publishing it.
 - Build artifacts are kept for a short time.
 - The Android and Windows workflows share the step that finds a pull request's changes, `.github/actions/changed-files`, and the release publishing in `scripts/release.ts`. Each keeps its own copy of the pull request condition, because GitHub reads a job's condition only from its workflow file.
 

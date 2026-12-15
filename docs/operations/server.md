@@ -2,32 +2,42 @@
 
 ## Install
 
-On the server, as the owner's user, with Node 24.21 or a later Node 24 installed:
+On the server, as the owner's user:
 
 ```bash
 curl -fsSL https://github.com/DKLokeswaran/botsman/releases/download/updates/install.sh | bash
 ```
 
-It needs no git, no pnpm, and no clone of the repo, and nothing is built on the server. A fork's server installs from the same address with the fork's name in it.
+It needs no Node, git, or pnpm, and no clone of the repo, and nothing is built on the server. It runs on 64-bit Intel, AMD, and Arm Linux machines. A fork's server installs from the same address with the fork's name in it.
 
 The script, `deploy/install.sh` in the repo:
 
-1. Checks for Node 24 and the `curl`, `tar`, `sha256sum`, and `systemctl` commands.
-2. Downloads the newest published server bundle, checks it against its SHA-256 digest, and unpacks it next to the program folder. If any of this fails, it stops, and a server that is already running isn't touched.
+1. Checks for the `curl`, `tar`, `sha256sum`, and `systemctl` commands, and that there is a build for the machine's CPU type.
+2. Downloads the newest published server for that CPU type, checks it against its SHA-256 digest, and unpacks it next to the program folder. If any of this fails, it stops, and a server that is already running isn't touched.
 3. Installs bubblewrap through `apt-get`, after refreshing the package lists, if it is missing. This needs `sudo`.
-4. On hosts that restrict user namespaces, such as Ubuntu 24.04 and later, installs the bundle's `deploy/apparmor-bwrap` as `/etc/apparmor.d/bwrap` and loads it, unless `bwrap` can already create a sandbox. This needs `sudo`. Because the check tries `bwrap` itself, running the script again loads a profile that was copied but failed to load. If `bwrap` still fails after loading, the script prints a warning and carries on.
-5. Stops the service if there is one, puts the new program folder in place of the old one, and writes the `botsman` systemd user unit from the bundle's `deploy/botsman.service`.
+4. On hosts that restrict user namespaces, such as Ubuntu 24.04 and later, installs the build's `setup/apparmor-bwrap` as `/etc/apparmor.d/bwrap` and loads it, unless `bwrap` can already create a sandbox. This needs `sudo`. Because the check tries `bwrap` itself, running the script again loads a profile that was copied but failed to load. If `bwrap` still fails after loading, the script prints a warning and carries on.
+5. Stops the service if there is one, puts the new program folder in place of the old one, and writes the `botsman` systemd user unit from the build's `setup/botsman.service`.
 6. Starts the service and turns on lingering so it keeps running after the owner logs out. Lingering uses `sudo` when logind refuses it without. If that fails too, the script prints the command to run by hand and carries on.
 
-Nothing else needs root. The server runs its TypeScript sources directly on Node 24.
+Nothing else needs root.
 
 | Folder | Holds | On an update |
 | --- | --- | --- |
-| `~/.local/lib/botsman` | The program: server, dependencies, and web dashboard | Replaced |
+| `~/.local/lib/botsman` | The program | Replaced |
 | `~/.botsman` | All data: accounts, bots, chats, memory, and keys | Kept |
 | `~/.botsman-backups` | Backups | Kept |
 
-Keep nothing of your own in the program folder, because every update replaces it.
+The program folder holds the built server and no source code. Keep nothing of your own in it, because every update replaces it.
+
+| In the program folder | What it is |
+| --- | --- |
+| `node` | The server's own copy of Node |
+| `out/` | The server and the backup command, each built into one JavaScript file |
+| `dashboard/` | The built web dashboard |
+| `sandbox/pi-env` | The helper that runs inside each bot's sandbox |
+| `setup/` | The systemd unit and AppArmor profile the install script uses |
+| `product.json` | The version, the repo and commit it was built from, and a preview's branch |
+| `licenses.txt` | The licences of Node, the fonts, and every package built in |
 
 If sandboxes don't work, the server still starts, explains why in `/api/health`, and refuses to run bots.
 
@@ -39,7 +49,7 @@ The dashboard is at `/app/` on the server's address, and the bare address sends 
 
 Run the install command again, from any folder. It replaces the program with the newest release and restarts the service. The server and the dashboard always come from the same release. The previous version isn't kept.
 
-The server looks for a newer release when it starts and once a day after, by reading `server.json` from the `updates` release of the repo its bundle was published in, so a fork's server sees the fork's releases. `/api/health` reports the newest release it found as `latestVersion`, and the repo as `repository`. When the release is newer than the running version, the server section of Settings, in both apps and the dashboard, says so and shows the install command. The "Update the server" screen, shown when an app is too new for the server, shows the same command, or the preview one when the server is a preview server. The apps learn about a release when they connect, and can't update the server themselves. A server run straight from a checkout never looks for releases.
+The server looks for a newer release when it starts and once a day after, by reading `server.json` from the `updates` release of the repo it was published in, so a fork's server sees the fork's releases. `/api/health` reports the newest release it found as `latestVersion`, and the repo as `repository`. When the release is newer than the running version, the server section of Settings, in both apps and the dashboard, says so and shows the install command. The "Update the server" screen, shown when an app is too new for the server, shows the same command, or the preview one when the server is a preview server. The apps learn about a release when they connect, and can't update the server themselves. A server run straight from a checkout never looks for releases.
 
 ### Servers that run from a clone
 
@@ -110,7 +120,7 @@ The systemd unit sets these as `Environment=` lines. The install script fills in
 | `BOTSMAN_BACKUP_DIR` | `~/.botsman-backups` | Where nightly backups go |
 | `BOTSMAN_BACKUP_HOUR` | `3` | Local hour of the nightly backup, 0 to 23 |
 | `BOTSMAN_BACKUP_KEEP` | `7` | Backups kept, 1 to 365; older ones are removed |
-| `BOTSMAN_DASHBOARD_DIR` | `apps/web/dist` in the program folder | The built web dashboard's files |
+| `BOTSMAN_DASHBOARD_DIR` | `dashboard` in the program folder, or `apps/web/dist` in a checkout | The built web dashboard's files |
 | `BOTSMAN_SCRIPT_MODEL` | unset | `1` adds the scripted test model. Tests only. |
 | `BOTSMAN_PREVIEW` | unset | `1` marks a preview server, which reports `preview: true` and never looks for releases |
 
@@ -120,7 +130,7 @@ The server never reads model provider keys from its environment. Keys and sign-i
 
 ## Backups
 
-Every night at `BOTSMAN_BACKUP_HOUR`, the server writes one backup folder named after the time, and keeps the newest `BOTSMAN_BACKUP_KEEP`. To write one now: `node ~/.local/lib/botsman/server/src/backup-cli.ts`. For a preview server: `BOTSMAN_DATA_DIR=~/.botsman-preview BOTSMAN_BACKUP_DIR=~/.botsman-preview-backups node ~/.local/lib/botsman-preview/server/src/backup-cli.ts`.
+Every night at `BOTSMAN_BACKUP_HOUR`, the server writes one backup folder named after the time, and keeps the newest `BOTSMAN_BACKUP_KEEP`. To write one now: `~/.local/lib/botsman/node ~/.local/lib/botsman/out/backup.js`. For a preview server: `BOTSMAN_DATA_DIR=~/.botsman-preview BOTSMAN_BACKUP_DIR=~/.botsman-preview-backups ~/.local/lib/botsman-preview/node ~/.local/lib/botsman-preview/out/backup.js`.
 
 | In a backup | How it is copied |
 | --- | --- |

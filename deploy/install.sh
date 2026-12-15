@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
-# Installs the Botsman server for the current user, or updates it: downloads the newest published server bundle, sets up
-# bubblewrap and its AppArmor profile, and starts a systemd user service. Installing bubblewrap and the profile needs
-# root, and so does lingering when logind refuses it.
+# Installs the Botsman server for the current user, or updates it: downloads the newest published server, sets up bubblewrap
+# and its AppArmor profile, and starts a systemd user service. Installing bubblewrap and the profile needs root, and so
+# does lingering when logind refuses it. The server comes with its own Node.
 #
 #   curl -fsSL https://github.com/DKLokeswaran/botsman/releases/download/updates/install.sh | bash
 #       Installs the newest server release, or updates to it.
 #   curl -fsSL https://github.com/DKLokeswaran/botsman/releases/download/preview/install.sh | bash -s -- --preview
 #       Installs the newest preview build as a preview server, next to the real one.
 #
-# A server that runs from a clone of the repo moves to the bundle and keeps its data. The clone is left alone.
+# A server that runs from a clone of the repo moves to the published one and keeps its data. The clone is left alone.
 set -euo pipefail
 
 # The repo to install from. Publishing this script from a fork writes the fork's name here.
 REPOSITORY="DKLokeswaran/botsman"
-NODE_MINIMUM="24.21.0"
 WORK=""
 STAGED=""
 
@@ -59,14 +58,13 @@ check_tools() {
   done
 }
 
-# Node 24 runs the server directly from its TypeScript sources.
-check_node() {
-  local major="${NODE_MINIMUM%%.*}" version
-  command -v node >/dev/null || fail "Node $major is required. Install it, then run this again."
-  version="$(node -p process.versions.node)"
-  [ "${version%%.*}" = "$major" ] || fail "Node $major is required; found $version."
-  [ "$(printf '%s\n' "$NODE_MINIMUM" "$version" | sort -V | head -n 1)" = "$NODE_MINIMUM" ] ||
-    fail "Node $NODE_MINIMUM or a later Node $major is required; found $version."
+# The published builds cover 64-bit Intel, AMD, and Arm machines.
+find_platform() {
+  case "$(uname -m)" in
+    x86_64) PLATFORM="linux-x64" ;;
+    aarch64 | arm64) PLATFORM="linux-arm64" ;;
+    *) fail "There is no Botsman server for this machine's CPU type, $(uname -m)." ;;
+  esac
 }
 
 clean_up() {
@@ -74,24 +72,31 @@ clean_up() {
   if [ -n "$STAGED" ]; then rm -rf "$STAGED"; fi
 }
 
-manifest_field() {
-  node -p 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))[process.argv[2]]' "$WORK/server.json" "$1"
+# Reads a text value from the lines given. Publishing writes the manifest with one field per line.
+field() {
+  sed -nE "s/^ *\"$1\": \"([^\"]*)\",?$/\1/p" | head -n 1
 }
 
-# Downloads the newest bundle, checks it, and unpacks it next to the program folder. The running server isn't touched.
-download_bundle() {
+# Downloads the newest build, checks it, and unpacks it next to the program folder. The running server isn't touched.
+download_server() {
+  local manifest build url sha256
   say "Downloading the newest $DESCRIPTION"
-  WORK="$(mktemp -d)"
-  curl -fsSL -o "$WORK/server.json" "$RELEASES/$CHANNEL/server.json" ||
+  manifest="$(curl -fsSL "$RELEASES/$CHANNEL/server.json")" ||
     fail "Couldn't read the newest build from $RELEASES/$CHANNEL. If a release was just made, try again in a few minutes."
-  VERSION="$(manifest_field version)"
-  curl -fL --progress-bar -o "$WORK/bundle.tar.gz" "$(manifest_field url)" || fail "Couldn't download server $VERSION."
-  printf '%s  %s\n' "$(manifest_field sha256)" "$WORK/bundle.tar.gz" | sha256sum --check --status ||
+  build="$(printf '%s\n' "$manifest" | sed -n "/\"$PLATFORM\"/,/}/p")"
+  VERSION="$(printf '%s\n' "$manifest" | field version)"
+  url="$(printf '%s\n' "$build" | field url)"
+  sha256="$(printf '%s\n' "$build" | field sha256)"
+  [ -n "$url" ] && [ -n "$sha256" ] || fail "The newest build has no download for $PLATFORM."
+
+  WORK="$(mktemp -d)"
+  curl -fL --progress-bar -o "$WORK/server.tar.gz" "$url" || fail "Couldn't download server $VERSION."
+  printf '%s  %s\n' "$sha256" "$WORK/server.tar.gz" | sha256sum --check --status ||
     fail "The download doesn't match its checksum, so it wasn't installed. Run this again."
   STAGED="$APP_DIR.new"
   rm -rf "$STAGED"
   mkdir -p "$STAGED"
-  tar -xzf "$WORK/bundle.tar.gz" -C "$STAGED" --strip-components=1
+  tar -xzf "$WORK/server.tar.gz" -C "$STAGED" --strip-components=1
 }
 
 # Bots never run unsandboxed, so bubblewrap must be on the host.
@@ -115,14 +120,14 @@ install_apparmor_profile() {
   if [ ! -f "$restricted" ] || [ "$(cat "$restricted")" != "1" ]; then return; fi
   if bwrap_works; then return; fi
   say "Installing the AppArmor profile for bwrap (needs sudo)"
-  sudo install -m 0644 "$STAGED/deploy/apparmor-bwrap" /etc/apparmor.d/bwrap
+  sudo install -m 0644 "$STAGED/setup/apparmor-bwrap" /etc/apparmor.d/bwrap
   sudo apparmor_parser -r /etc/apparmor.d/bwrap
   bwrap_works || echo "warning: bwrap still can't create a sandbox, so bots won't run. /api/health gives the reason."
 }
 
 # True when the installed service runs from somewhere other than the program folder, which means a clone of the repo.
 runs_from_clone() {
-  [ -f "$UNIT" ] && ! grep -qxF "WorkingDirectory=$APP_DIR/server" "$UNIT"
+  [ -f "$UNIT" ] && ! grep -qF "WorkingDirectory=$APP_DIR" "$UNIT"
 }
 
 # Backs up the data once, before a server moves off its clone. The highest keep limit means it removes no older backup.
@@ -130,7 +135,7 @@ back_up_data() {
   if [ ! -f "$DATA_DIR/server.db" ]; then return; fi
   say "Backing up $DATA_DIR"
   BOTSMAN_DATA_DIR="$DATA_DIR" BOTSMAN_BACKUP_DIR="$BACKUP_DIR" BOTSMAN_BACKUP_KEEP=365 \
-    node "$STAGED/server/src/backup-cli.ts" || fail "The backup failed, so nothing was changed."
+    "$STAGED/node" "$STAGED/out/backup.js" || fail "The backup failed, so nothing was changed."
 }
 
 # Puts the new program in place of the old one while the service is stopped, then starts it.
@@ -140,8 +145,8 @@ install_service() {
   rm -rf "$APP_DIR"
   mv "$STAGED" "$APP_DIR"
   mkdir -p "$(dirname "$UNIT")"
-  sed -e "s|@NODE@|$(command -v node)|" -e "s|@APP_DIR@|$APP_DIR|" -e "s|@DESCRIPTION@|$DESCRIPTION|" -e "s|@PORT@|$PORT|" \
-    -e "s|@DATA_DIR@|$DATA_DIR|" -e "s|@BACKUP_DIR@|$BACKUP_DIR|" -e "s|@PREVIEW@|$PREVIEW|" "$APP_DIR/deploy/botsman.service" > "$UNIT"
+  sed -e "s|@APP_DIR@|$APP_DIR|" -e "s|@DESCRIPTION@|$DESCRIPTION|" -e "s|@PORT@|$PORT|" \
+    -e "s|@DATA_DIR@|$DATA_DIR|" -e "s|@BACKUP_DIR@|$BACKUP_DIR|" -e "s|@PREVIEW@|$PREVIEW|" "$APP_DIR/setup/botsman.service" > "$UNIT"
   systemctl --user daemon-reload
   systemctl --user enable "$SERVICE.service"
   systemctl --user restart "$SERVICE.service"
@@ -181,9 +186,9 @@ main() {
   use_clone_repository
   configure "$@"
   check_tools
-  check_node
+  find_platform
   trap clean_up EXIT
-  download_bundle
+  download_server
   install_bwrap
   install_apparmor_profile
   if runs_from_clone; then

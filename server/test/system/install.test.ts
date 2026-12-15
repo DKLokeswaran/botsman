@@ -1,6 +1,6 @@
 import { execFile, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
@@ -11,6 +11,13 @@ import { tempRoot } from "../helpers.ts";
 
 const REPO = path.join(import.meta.dirname, "..", "..", "..");
 const INSTALL_SCRIPT = path.join(REPO, "deploy", "install.sh");
+const PLATFORM = `linux-${process.arch}`;
+const BUILD_NAME = `botsman-server-${PLATFORM}.tar.gz`;
+
+// A server manifest as publishing writes it, with another CPU type's build first.
+function manifest(version: string, url: string, sha256: string): string {
+  return JSON.stringify({ version, protocol: 1, platforms: { "linux-other": { url: "http://127.0.0.1/other", sha256: "1" }, [PLATFORM]: { url, sha256 } } }, null, 2);
+}
 
 // Runs the real install script against a temporary home and a local download server. `systemctl`, `loginctl`, and
 // `bwrap` are stand-ins, so nothing on this machine changes.
@@ -51,20 +58,21 @@ describe("install script", () => {
 
   const releasesUrl = () => `http://127.0.0.1:${(downloads.address() as AddressInfo).port}`;
 
-  // Publishes a small bundle holding only what the script itself reads: the real unit file and backup command.
+  // Publishes a small build holding only what the script itself uses: Node, the unit file, and the backup command.
   function publish(channel: "updates" | "preview", version: string, sha256?: string): void {
-    const bundle = path.join(root.root, "bundle", "botsman");
-    mkdirSync(path.join(bundle, "deploy"), { recursive: true });
-    mkdirSync(path.join(bundle, "server", "src"), { recursive: true });
-    writeFileSync(path.join(bundle, "version.txt"), version);
-    writeFileSync(path.join(bundle, "deploy", "botsman.service"), readFileSync(path.join(REPO, "deploy", "botsman.service")));
-    writeFileSync(path.join(bundle, "server", "src", "backup-cli.ts"), `await import(${JSON.stringify(path.join(REPO, "server", "src", "backup-cli.ts"))});\n`);
+    const build = path.join(root.root, "build", "botsman");
+    rmSync(build, { recursive: true, force: true });
+    for (const folder of ["setup", "out"]) mkdirSync(path.join(build, folder), { recursive: true });
+    symlinkSync(process.execPath, path.join(build, "node"));
+    writeFileSync(path.join(build, "version.txt"), version);
+    writeFileSync(path.join(build, "setup", "botsman.service"), readFileSync(path.join(REPO, "deploy", "botsman.service")));
+    writeFileSync(path.join(build, "out", "backup.js"), `await import(${JSON.stringify(path.join(REPO, "server", "src", "backup-cli.ts"))});\n`);
     const folder = path.join(root.root, "releases", channel);
     mkdirSync(folder, { recursive: true });
-    const file = path.join(folder, "botsman-server.tar.gz");
-    execFileSync("tar", ["-czf", file, "-C", path.dirname(bundle), "botsman"]);
+    const file = path.join(folder, BUILD_NAME);
+    execFileSync("tar", ["-czf", file, "-C", path.dirname(build), "botsman"]);
     const digest = createHash("sha256").update(readFileSync(file)).digest("hex");
-    writeFileSync(path.join(folder, "server.json"), JSON.stringify({ version, url: `${releasesUrl()}/${channel}/botsman-server.tar.gz`, sha256: sha256 ?? digest }));
+    writeFileSync(path.join(folder, "server.json"), manifest(version, `${releasesUrl()}/${channel}/${BUILD_NAME}`, sha256 ?? digest));
   }
 
   async function install(...args: string[]): Promise<string> {
@@ -98,7 +106,7 @@ describe("install script", () => {
     publish("updates", "0.3.0");
     await install();
     expect(appFile("version.txt")).toBe("0.3.0");
-    expect(readFileSync(unitFile("botsman"), "utf8")).toContain(`WorkingDirectory=${inHome(".local/lib/botsman")}/server`);
+    expect(readFileSync(unitFile("botsman"), "utf8")).toContain(`ExecStart=${inHome(".local/lib/botsman")}/node out/server.js`);
     expect(readFileSync(unitFile("botsman"), "utf8")).not.toMatch(/@[A-Z_]+@/);
     writeFileSync(inHome(".local/lib/botsman/left-over"), "");
 
@@ -117,7 +125,7 @@ describe("install script", () => {
 
     publish("updates", "0.4.0", "0".repeat(64));
     await expect(install()).rejects.toThrow("doesn't match its checksum");
-    writeFileSync(path.join(root.root, "releases/updates/server.json"), JSON.stringify({ version: "0.4.0", url: `${releasesUrl()}/missing`, sha256: "" }));
+    writeFileSync(path.join(root.root, "releases/updates/server.json"), manifest("0.4.0", `${releasesUrl()}/missing`, "0".repeat(64)));
     await expect(install()).rejects.toThrow("Couldn't download server 0.4.0");
     expect(appFile("version.txt")).toBe("0.3.0");
     expect(readdirSync(inHome(".local/lib"))).toEqual(["botsman"]);
@@ -129,7 +137,7 @@ describe("install script", () => {
     for (let day = 10; day < 20; day += 1) mkdirSync(inHome(".botsman-backups", `2026-01-${day}`), { recursive: true });
     publish("updates", "0.3.0");
     expect(await install()).toContain("no longer runs from the cloned repo");
-    expect(readFileSync(unitFile("botsman"), "utf8")).toContain(".local/lib/botsman/server");
+    expect(readFileSync(unitFile("botsman"), "utf8")).toContain(`WorkingDirectory=${inHome(".local/lib/botsman")}\n`);
     expect(readFileSync(path.join(clone, "server", "main.ts"), "utf8")).toBe("old");
     expect(schemaVersion()).toBe(1);
     const backups = readdirSync(inHome(".botsman-backups")).sort();

@@ -22,7 +22,7 @@ The installed app's version is the one in its config file. A release build never
 | --- | --- | --- |
 | `android.json` | The Android app | Version, version code, protocol number, the APK's address, and its SHA-256 digest |
 | `windows.json` | Tauri's updater in the Windows app | Version, protocol number, the installer's address, and its signature |
-| `server.json` | The server's daily check and its install script | Version, protocol number, the bundle's address, and its SHA-256 digest |
+| `server.json` | The server's daily check and its install script | Version, protocol number, and for each CPU type the build's address and SHA-256 digest |
 | `install.sh` | The owner, through the install command | The server's install script, from the newest server release |
 
 An app offers a build only when it is newer than the installed one and the connected server accepts its protocol number.
@@ -35,11 +35,13 @@ The Android app asks once for Android's "install unknown apps" permission, then 
 2. Commit, and get the commit onto `main`.
 3. Tag that commit `server-v<version>`, and push the tag.
 
-The `server.yml` workflow checks that the tag and `server/package.json` agree, builds the bundle, publishes it as a GitHub release, and then replaces `server.json` and `install.sh` in the `updates` release. Servers and the install script read only `server.json`, so a release is offered once its bundle can be downloaded, and a tag that fails the check is never offered. `node scripts/release.ts check server server-v0.2.3` runs the same check by hand.
+The `server.yml` workflow checks that the tag and `server/package.json` agree, builds the server for x64 and arm64, publishes both as a GitHub release, and then replaces `server.json` and `install.sh` in the `updates` release. Servers and the install script read only `server.json`, so a release is offered once its builds can be downloaded, and a tag that fails the check is never offered. `node scripts/release.ts check server server-v0.2.3` runs the same check by hand.
 
-`scripts/bundle-server.ts` makes the bundle, `botsman-server.tar.gz`. It holds the server's sources, its production dependencies, the built dashboard, the systemd unit, the AppArmor profile, and `build.json`, which names the repo, the commit, and, for a preview, the branch. One bundle serves x64 and arm64, because the only native program in it, Pi's sandbox helper, ships for both. It has been run on x64 only. The script starts the bundled server once before packing it, and every pull request builds one.
+`scripts/build-server.ts` makes the build for the CPU type it runs on, `botsman-server-linux-x64.tar.gz` or `botsman-server-linux-arm64.tar.gz`, and the workflow runs it on a machine of each type. [Running the server](server.md#install) lists what is in a build. The script packs the server and every package it uses into one JavaScript file with Rolldown, and copies in the Node it runs on, so it refuses any Node but the one in `.node-version`. It starts the built server once before saving it. Every pull request builds the x64 one.
 
-Servers 0.1.0 and 0.2.0 look for `server-v*` tags instead of `server.json`, and their install script checks out the newest tag before it hands over to that tag's script. So they can offer a release a few minutes before its bundle is published. Running the script in that time stops before anything is installed, or installs the previous release if there is one.
+To make a build by hand: `GITHUB_REPOSITORY=<owner/repo> node scripts/build-server.ts <folder>`.
+
+Servers 0.1.0 and 0.2.0 look for `server-v*` tags instead of `server.json`, and their install script checks out the newest tag before it hands over to that tag's script. So they can offer a release a few minutes before its builds are published. Running the script in that time stops before anything is installed, or installs the previous release if there is one.
 
 ## Preview builds
 
@@ -59,7 +61,7 @@ The run number is the preview workflow's run counter. It grows with every run in
 
 The `preview` release holds the newest preview of each app and the server, with the same manifests as `updates`, and the server's `install.sh`. Each run replaces the parts it built, so every preview app is offered, and every preview server installs, the build from the last run, whichever branch that was. Runs wait for each other, so the last run started is the one the feed ends on. The preview build's manifest address names the repo the workflow runs in, so a fork's preview apps read the fork's own `preview` release without any file being edited.
 
-The server bundle needs no signing key. A preview app needs the signing keys to be published. Without them, for example in a fork with no keys set up, the workflow still builds the APK and the installer, keeps them as workflow artifacts for 7 days, and publishes nothing. Those builds install by hand and don't update themselves. Android installs a preview over an earlier one only when both carry the same signing key.
+The server needs no signing key. A preview app needs the signing keys to be published. Without them, for example in a fork with no keys set up, the workflow still builds the APK and the installer, keeps them as workflow artifacts for 7 days, and publishes nothing. Those builds install by hand and don't update themselves. Android installs a preview over an earlier one only when both carry the same signing key.
 
 ## Signing keys
 

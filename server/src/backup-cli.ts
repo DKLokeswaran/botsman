@@ -3,8 +3,9 @@ import { BotRegistry } from "./bots/bot-registry.ts";
 import { dataPaths, loadConfig } from "./config.ts";
 import { openDatabaseReadOnly } from "./store/database.ts";
 
-// Writes one backup now, without starting the server: `node src/backup-cli.ts`. It only reads the database, so it can
-// back up the data of an older server that is still running.
+// Writes one backup now, without starting the server: `node src/backup-cli.ts`, or `out/backup.js` in
+// an installed server. It only reads the database, so it can back
+// up the data of an older server that is still running.
 const config = loadConfig();
 const db = openDatabaseReadOnly(dataPaths(config.dataDir).serverDb);
 const botFolders = new BotRegistry(db).allFolders();

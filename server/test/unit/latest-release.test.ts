@@ -2,9 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { readBuildInfo } from "../../src/release/build-info.ts";
 import { LatestRelease, manifestVersion } from "../../src/release/latest-release.ts";
-import { SERVER_VERSION } from "../../src/release/server-version.ts";
+import { PRODUCT, readProduct, SERVER_VERSION } from "../../src/release/product.ts";
 
 describe("server releases", () => {
   it("reads the version from a manifest, and ignores anything that isn't a release version", () => {
@@ -24,12 +23,12 @@ describe("server releases", () => {
     expect(SERVER_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it("reads what a bundle says about itself, and nothing from a checkout", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "botsman-build-"));
-    const file = path.join(dir, "build.json");
-    expect(readBuildInfo(file)).toEqual({});
-    writeFileSync(file, JSON.stringify({ repository: "owner/botsman", commit: "abc1234", branch: "fix-login" }));
-    expect(readBuildInfo(file)).toEqual({ repository: "owner/botsman", commit: "abc1234", branch: "fix-login" });
-    rmSync(dir, { recursive: true });
+  it("reads what an installed server says about itself, and nothing from a checkout", () => {
+    const folder = mkdtempSync(path.join(tmpdir(), "botsman-product-"));
+    const product = { version: "0.3.0", repository: "owner/botsman", commit: "abc1234", branch: "fix-login" };
+    writeFileSync(path.join(folder, "product.json"), JSON.stringify(product));
+    expect(readProduct(folder)).toEqual(product);
+    expect(PRODUCT).toBeUndefined();
+    rmSync(folder, { recursive: true });
   });
 });
