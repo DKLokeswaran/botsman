@@ -19,7 +19,7 @@ export function ServerUpdateSteps({ health }: { health: Health | undefined }) {
   return (
     <div role="status" className="flex flex-col gap-2 rounded-md border border-primary p-3 text-sm">
       <p>{steps.text}</p>
-      <code className="select-all rounded-md bg-muted px-2 py-1 font-mono">{steps.command}</code>
+      <code className="select-all break-all rounded-md bg-muted px-2 py-1 font-mono">{steps.command}</code>
     </div>
   );
 }

@@ -7,11 +7,12 @@ const PROTOCOL: ProtocolRange = { oldest: OLDEST_ACCEPTED_PROTOCOL, current: PRO
 
 // The server's state, version, and protocol range. Fields the server doesn't know are left out.
 function health(services: Services): Health {
-  const { commit, branch, preview } = services.config;
+  const { repository, commit, branch, preview } = services.config;
   const latestVersion = services.latestRelease.version;
   return {
     ok: services.sandbox.status.ok,
     version: SERVER_VERSION,
+    ...(repository === undefined ? {} : { repository }),
     ...(commit === undefined ? {} : { commit }),
     ...(branch === undefined ? {} : { branch }),
     preview,

@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
 import path from "node:path";
+import { readBuildInfo } from "./release/build-info.ts";
 
 export type Config = {
   readonly dataDir: string;
@@ -13,15 +14,15 @@ export type Config = {
   readonly backupKeep: number;
   readonly scriptModel: boolean;
   readonly dashboardDir: string;
-  // The commit and branch the install script set up, for /api/health.
+  // Where the running bundle came from, for /api/health. A server run from a checkout has none of these.
+  readonly repository: string | undefined;
   readonly commit: string | undefined;
   readonly branch: string | undefined;
   // A preview server runs a branch under test next to the real server, and never looks for releases.
   readonly preview: boolean;
-  readonly releaseCheck: boolean;
 };
 
-// Where `pnpm --filter @botsman/web build` writes the dashboard, next to the server in the repo.
+// Where `pnpm --filter @botsman/web build` writes the dashboard. A server bundle keeps the same layout.
 const BUILT_DASHBOARD = path.join(import.meta.dirname, "..", "..", "apps", "web", "dist");
 
 // Paths inside the data folder, as laid out in docs/decisions/overview.md.
@@ -41,6 +42,7 @@ export function dataPaths(dataDir: string) {
 // Reads settings from environment variables, with the documented defaults.
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const home = homedir();
+  const build = readBuildInfo();
   const dataDir = path.resolve(env.BOTSMAN_DATA_DIR ?? path.join(home, ".botsman"));
   return {
     dataDir,
@@ -54,10 +56,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     backupKeep: integerSetting(env, "BOTSMAN_BACKUP_KEEP", 7, 1, 365),
     scriptModel: env.BOTSMAN_SCRIPT_MODEL === "1",
     dashboardDir: path.resolve(env.BOTSMAN_DASHBOARD_DIR ?? BUILT_DASHBOARD),
-    commit: env.BOTSMAN_COMMIT || undefined,
-    branch: env.BOTSMAN_BRANCH || undefined,
+    repository: build.repository,
+    commit: build.commit,
+    branch: build.branch,
     preview: env.BOTSMAN_PREVIEW === "1",
-    releaseCheck: env.BOTSMAN_PREVIEW !== "1",
   };
 }
 

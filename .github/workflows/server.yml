@@ -1,20 +1,50 @@
-name: Server release
+name: Server bundle
 
-# A `server-v*` tag is the server's release. Installs check out the newest one, so the tag must name the version in
-# server/package.json.
+# A `server-v*` tag is the server's release. The bundle is published first and the update manifest last, so no server is
+# offered a release it can't download yet.
 on:
   push:
     tags: ["server-v*"]
+  # preview.yml calls this to build a preview server.
+  workflow_call:
+    inputs:
+      preview:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
-  check:
-    name: Check the tag names the server's version
+  bundle:
+    name: Build the server bundle
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
+    permissions:
+      # A tag publishes a release and the update manifest, and a preview publishes to the `preview` release.
+      contents: write
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - run: node scripts/release.ts check server "$GITHUB_REF_NAME"
+      - name: Check the tag names the server's version
+        if: startsWith(github.ref, 'refs/tags/server-v') && !inputs.preview
+        run: node scripts/release.ts check server "$GITHUB_REF_NAME"
+      # The bundle script also starts the bundled server once, so a bundle that can't run is never published.
+      - name: Build the bundle
+        if: ${{ !inputs.preview }}
+        run: node scripts/bundle-server.ts "$RUNNER_TEMP/botsman-server.tar.gz"
+      - name: Build the preview bundle
+        if: inputs.preview
+        run: |
+          node scripts/bundle-server.ts "$RUNNER_TEMP/botsman-server.tar.gz" "$GITHUB_REF_NAME"
+          echo "Server preview of $GITHUB_REF_NAME at ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish the release and its update manifest
+        if: startsWith(github.ref, 'refs/tags/server-v') && !inputs.preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release.ts publish server "$GITHUB_REF_NAME" "$RUNNER_TEMP/botsman-server.tar.gz"
+      - name: Publish the preview and its update manifest
+        if: inputs.preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release.ts publish server preview "$RUNNER_TEMP/botsman-server.tar.gz"

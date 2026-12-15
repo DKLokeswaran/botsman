@@ -1,8 +1,8 @@
 // Release helpers for the workflows.
 //   node scripts/release.ts check <android|windows|server> <tag>
 //   node scripts/release.ts preview <android|windows>
-//   node scripts/release.ts manifest <android|windows> <release> <file> [signature file]
-//   node scripts/release.ts publish <android|windows> <tag|preview> <file> [signature file]
+//   node scripts/release.ts manifest <android|windows|server> <release> <file> [signature file]
+//   node scripts/release.ts publish <android|windows|server> <tag|preview> <file> [signature file]
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -20,7 +20,9 @@ const VERSION_FILES: Record<Part, string> = {
   windows: "apps/windows/src-tauri/tauri.conf.json",
   server: "server/package.json",
 };
+const TITLES: Record<Part, string> = { android: "Android", windows: "Windows", server: "Server" };
 const PREVIEW_RELEASE = "preview";
+const UPDATES_RELEASE = "updates";
 
 function readConfig(part: Part): Config {
   return JSON.parse(readFileSync(path.join(ROOT, VERSION_FILES[part]), "utf8")) as Config;
@@ -113,13 +115,14 @@ function downloadUrl(release: string, file: string): string {
   return `https://github.com/${requiredEnv("GITHUB_REPOSITORY")}/releases/download/${release}/${path.basename(file)}`;
 }
 
-// What an installed app reads to learn about a newer build, with the version in the app's config file. The Windows
-// file has the shape Tauri's updater expects.
-function manifest(app: App, release: string, file: string, signatureFile: string | undefined): unknown {
-  const shared = { version: fileVersion(app), protocol: PROTOCOL_VERSION, pub_date: new Date().toISOString() };
-  if (app === "android") {
+// What an installed app, a server, or the server's install script reads to learn about a newer build, with the version
+// in the part's config file. The Windows file has the shape Tauri's updater expects.
+function manifest(part: Part, release: string, file: string, signatureFile: string | undefined): unknown {
+  const shared = { version: fileVersion(part), protocol: PROTOCOL_VERSION, pub_date: new Date().toISOString() };
+  if (part !== "windows") {
     const sha256 = createHash("sha256").update(readFileSync(file)).digest("hex");
-    return { ...shared, versionCode: readConfig("android").expo.android.versionCode, url: downloadUrl(release, file), sha256 };
+    const versionCode = part === "android" ? { versionCode: readConfig("android").expo.android.versionCode } : {};
+    return { ...shared, ...versionCode, url: downloadUrl(release, file), sha256 };
   }
   if (signatureFile === undefined) throw new Error("The Windows manifest needs the installer's .sig file");
   const signature = readFileSync(signatureFile, "utf8").trim();
@@ -141,53 +144,68 @@ function hasRelease(release: string): boolean {
   }
 }
 
-// Writes the app's update manifest for the release to `<app>.json` in the runner's temporary folder.
-function writeManifest(app: App, release: string, files: readonly string[]): string {
-  const manifestFile = path.join(requiredEnv("RUNNER_TEMP"), `${app}.json`);
-  writeFileSync(manifestFile, `${JSON.stringify(manifest(app, release, files[0]!, files[1]), null, 2)}\n`);
+// The files that tell installed copies about the build: the part's update manifest, `<part>.json`, and for the server
+// also the install script. Both are written to the runner's temporary folder.
+function feedFiles(part: Part, release: string, files: readonly string[]): string[] {
+  const manifestFile = writeManifest(part, release, files);
+  return part === "server" ? [writeInstallScript(), manifestFile] : [manifestFile];
+}
+
+// The server's install script, set to install from the repo that publishes it.
+function writeInstallScript(): string {
+  const source = readFileSync(path.join(ROOT, "deploy/install.sh"), "utf8");
+  const script = source.replaceAll("DKLokeswaran/botsman", requiredEnv("GITHUB_REPOSITORY"));
+  const file = path.join(requiredEnv("RUNNER_TEMP"), "install.sh");
+  writeFileSync(file, script);
+  return file;
+}
+
+function writeManifest(part: Part, release: string, files: readonly string[]): string {
+  const manifestFile = path.join(requiredEnv("RUNNER_TEMP"), `${part}.json`);
+  writeFileSync(manifestFile, `${JSON.stringify(manifest(part, release, files[0]!, files[1]), null, 2)}\n`);
   return manifestFile;
 }
 
-// Publishes a tagged build as its own release, then replaces the app's manifest in the `updates` release, which
-// installed apps read to find this build.
-function publishRelease(app: App, tag: string, files: readonly string[]): void {
-  const title = `${app === "android" ? "Android" : "Windows"} ${tagVersion(app, tag)}`;
+// Publishes a tagged build as its own release, then replaces the part's files in the `updates` release, which
+// installed copies read to find this build.
+function publishRelease(part: Part, tag: string, files: readonly string[]): void {
+  const title = `${TITLES[part]} ${tagVersion(part, tag)}`;
   gh("release", "create", tag, ...files, "--title", title, "--generate-notes", "--latest=false");
-  const manifestFile = writeManifest(app, tag, files);
-  if (!hasRelease("updates")) {
-    gh("release", "create", "updates", "--title", "Update manifests", "--notes", "The files installed apps read to find newer builds. Nothing here is meant to be downloaded by hand.", "--latest=false");
+  const feed = feedFiles(part, tag, files);
+  if (!hasRelease(UPDATES_RELEASE)) {
+    gh("release", "create", UPDATES_RELEASE, "--title", "Update manifests", "--notes", "The files installed apps and servers read to find newer builds, and the server's install script.", "--latest=false");
   }
-  gh("release", "upload", "updates", manifestFile, "--clobber");
+  gh("release", "upload", UPDATES_RELEASE, ...feed, "--clobber");
 }
 
-// Replaces the app's build and manifest in the `preview` release, which preview apps read. Two builds may create
-// the release at once, so a failed create still passes when the release now exists.
-function publishPreview(app: App, files: readonly string[]): void {
-  const manifestFile = writeManifest(app, PREVIEW_RELEASE, files);
+// Replaces the part's build and its feed files in the `preview` release, which preview apps and servers read. Two builds
+// may create the release at once, so a failed create still passes when the release now exists.
+function publishPreview(part: Part, files: readonly string[]): void {
+  const feed = feedFiles(part, PREVIEW_RELEASE, files);
   if (!hasRelease(PREVIEW_RELEASE)) {
     try {
-      gh("release", "create", PREVIEW_RELEASE, "--prerelease", "--latest=false", "--title", "Preview builds", "--notes", "Test builds from the preview workflow. Only the Botsman Preview apps read these files.");
+      gh("release", "create", PREVIEW_RELEASE, "--prerelease", "--latest=false", "--title", "Preview builds", "--notes", "Test builds from the preview workflow. Only the Botsman Preview apps and preview servers read these files.");
     } catch (error) {
       if (!hasRelease(PREVIEW_RELEASE)) throw error;
     }
   }
-  gh("release", "upload", PREVIEW_RELEASE, ...files, manifestFile, "--clobber");
+  gh("release", "upload", PREVIEW_RELEASE, ...files, ...feed, "--clobber");
 }
 
-function publish(app: App, release: string, files: readonly string[]): void {
-  if (release === PREVIEW_RELEASE) publishPreview(app, files);
-  else publishRelease(app, release, files);
+function publish(part: Part, release: string, files: readonly string[]): void {
+  if (release === PREVIEW_RELEASE) publishPreview(part, files);
+  else publishRelease(part, release, files);
 }
 
 const USAGE =
-  "Usage: release.ts check <android|windows|server> <tag> | preview <android|windows> | manifest <android|windows> <release> <file> [signature file] | publish <android|windows> <tag|preview> <file> [signature file]";
+  "Usage: release.ts check <android|windows|server> <tag> | preview <android|windows> | manifest <android|windows|server> <release> <file> [signature file] | publish <android|windows|server> <tag|preview> <file> [signature file]";
 
 function parsePart(value: string | undefined): Part {
   if (value === "android" || value === "windows" || value === "server") return value;
   throw new Error("Name the part: android, windows, or server");
 }
 
-// Only the apps have preview builds and update manifests.
+// Only the apps have a config to turn into a preview's. A server bundle says it is a preview on its own.
 function asApp(part: Part): App {
   if (part === "server") throw new Error(USAGE);
   return part;
@@ -203,8 +221,8 @@ function main(): void {
   const part = parsePart(partName);
   if (command === "check") return check(part, requiredArgument(name));
   if (command === "preview") return void console.log(preview(asApp(part)));
-  if (command === "manifest") return void console.log(JSON.stringify(manifest(asApp(part), requiredArgument(name), requiredArgument(file), signatureFile), null, 2));
-  if (command === "publish") return publish(asApp(part), requiredArgument(name), [requiredArgument(file), ...(signatureFile === undefined ? [] : [signatureFile])]);
+  if (command === "manifest") return void console.log(JSON.stringify(manifest(part, requiredArgument(name), requiredArgument(file), signatureFile), null, 2));
+  if (command === "publish") return publish(part, requiredArgument(name), [requiredArgument(file), ...(signatureFile === undefined ? [] : [signatureFile])]);
   throw new Error(USAGE);
 }
 

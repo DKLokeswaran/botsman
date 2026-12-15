@@ -64,7 +64,7 @@ async function sendFile(reply: FastifyReply, file: string): Promise<FastifyReply
 
 async function sendPage(reply: FastifyReply, root: string): Promise<FastifyReply> {
   const page = await readFile(path.join(root, "index.html")).catch(() => undefined);
-  if (page === undefined) throw new ApiError(503, "dashboard_missing", "The web dashboard is not built on this server", "Run deploy/install.sh, or pnpm --filter @botsman/web build");
+  if (page === undefined) throw new ApiError(503, "dashboard_missing", "The web dashboard is not built on this server", "Run Botsman's install command again. In a checkout, run pnpm --filter @botsman/web build");
   return reply
     .header("content-type", CONTENT_TYPES[".html"])
     .header("cache-control", "no-cache")

@@ -81,7 +81,7 @@ export class SandboxManager {
 function explainFailure(stderr: string): string {
   const detail = stderr.trim();
   if (/setting up uid map|Permission denied|Operation not permitted/i.test(detail)) {
-    return `bwrap can't create a user namespace (${detail}). On Ubuntu 24.04 and later, install the AppArmor profile from deploy/apparmor-bwrap.`;
+    return `bwrap can't create a user namespace (${detail}). On Ubuntu 24.04 and later, run Botsman's install command again to install the AppArmor profile it needs.`;
   }
   return `bwrap failed: ${detail}`;
 }

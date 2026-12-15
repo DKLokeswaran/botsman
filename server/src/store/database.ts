@@ -153,6 +153,11 @@ export function openDatabase(file: string): Database {
   return db;
 }
 
+// Opens server.db as it is, without bringing its schema up to date.
+export function openDatabaseReadOnly(file: string): Database {
+  return new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+}
+
 function migrate(db: Database): void {
   const current = Number((db.prepare("PRAGMA user_version").get() as Row).user_version);
   for (let version = current; version < MIGRATIONS.length; version++) {
