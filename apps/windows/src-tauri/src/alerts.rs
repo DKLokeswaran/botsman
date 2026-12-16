@@ -3,6 +3,8 @@
 // misses a pong counts as dropped.
 use futures_util::{SinkExt, StreamExt};
 use crate::alerts_stream::{connection, Alert, AlertsClientMessage, AlertsServerMessage};
+use crate::chat_links::chat_link;
+use crate::notification;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,7 +12,6 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Manager, Runtime};
-use tauri_plugin_notification::NotificationExt;
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 
 // What the connection keeps between launches, in the app's config folder.
@@ -187,7 +188,8 @@ fn keep_position<R: Runtime>(app: &AppHandle<R>, epoch: String, seq: i64) -> Sav
     update(app, |saved| (saved.epoch, saved.seq) = (epoch, seq))
 }
 
-// Posts the alert, unless the window is in front, where the app already shows what needs the owner.
+// Posts the alert with a link to its bot's chat, unless the window is in front, where the app already shows what
+// needs the owner.
 fn notify<R: Runtime>(app: &AppHandle<R>, saved: &Saved, alert: &Alert) {
     if window_in_front(app) {
         return;
@@ -195,8 +197,7 @@ fn notify<R: Runtime>(app: &AppHandle<R>, saved: &Saved, alert: &Alert) {
     // The templates and names the app sent, with the protocol's wording for an unknown kind or bot.
     let name = saved.names.get(&alert.bot_id).map(String::as_str).unwrap_or(connection::UNNAMED_BOT);
     let template = saved.templates.get(alert.kind.as_str()).map(String::as_str).unwrap_or(connection::UNKNOWN_KIND_TEMPLATE);
-    // The product name, so a preview app's notifications say Botsman Preview.
-    let _ = app.notification().builder().title(&app.package_info().name).body(template.replace("{bot}", name)).show();
+    notification::show(app, &template.replace("{bot}", name), chat_link(app, &alert.bot_id).as_deref());
 }
 
 fn window_in_front<R: Runtime>(app: &AppHandle<R>) -> bool {

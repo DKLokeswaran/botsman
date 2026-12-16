@@ -107,6 +107,8 @@ function previewWindows(config: Config, version: string): void {
   config.identifier = `${config.identifier}.preview`;
   config.app.windows[0].title = PREVIEW_APP_NAME;
   config.plugins.updater.endpoints = [previewManifestUrl("windows")];
+  // Its own link scheme, so a click on a preview's notification never opens the real app.
+  config.plugins["deep-link"].desktop.schemes = ["botsman-preview"];
 }
 
 function downloadUrl(release: string, file: string): string {

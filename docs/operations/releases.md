@@ -47,6 +47,7 @@ To publish one, open the `Preview apps` workflow in GitHub Actions, press Run wo
 | --- | --- | --- |
 | Name | Botsman | Botsman Preview |
 | App id | `dev.botsman.app` | `dev.botsman.app.preview` |
+| Windows link scheme | `botsman` | `botsman-preview` |
 | Version | The config file's version, such as `0.2.0` | `0.0.<run number>-preview+<config version>.<commit>`, such as `0.0.42-preview+0.2.0.abc1234` |
 | Android version code | `major * 10000 + minor * 100 + patch` | The run number |
 | Update feed | The `updates` release | The `preview` release |
