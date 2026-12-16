@@ -9,10 +9,12 @@ export type AlertsConnectionOptions = {
   createSocket: (url: string) => SocketLike;
   token: () => Promise<string>;
   onAlert: (alert: Alert) => void;
+  // Hears the ids of every approval that still waits, on each connect and whenever one is settled.
+  onWaiting: (approvalIds: readonly string[]) => void;
 };
 
 // Follows the alerts stream while an app is open. After a drop it sends where it left off, so missed alerts arrive
-// once; a reset means they can't, and the app's other screens already show what waits.
+// once; after a reset only the approvals that still wait arrive.
 export class AlertsConnection {
   readonly #options: AlertsConnectionOptions;
   #position = { epoch: "", seq: 0 };
@@ -66,6 +68,7 @@ export class AlertsConnection {
       this.#retryMs = firstRetryMs;
       this.#position = { epoch: message.epoch, seq: message.seq };
     }
+    if (message.type === "waiting") this.#options.onWaiting(message.approvalIds);
     if (message.type === "alert") this.#options.onAlert(message.alert);
   }
 

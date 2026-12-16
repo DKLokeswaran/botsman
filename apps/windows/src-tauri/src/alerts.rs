@@ -2,7 +2,8 @@
 // alerts-only token, posts a notification for each alert, and after a drop sends where it left off. A socket that
 // misses a pong counts as dropped.
 use futures_util::{SinkExt, StreamExt};
-use crate::alerts_stream::{connection, Alert, AlertsClientMessage, AlertsServerMessage};
+use crate::alerts_stream::{connection, Alert, AlertKind, AlertsClientMessage, AlertsServerMessage};
+use crate::toasts;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,7 +11,6 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Manager, Runtime};
-use tauri_plugin_notification::NotificationExt;
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 
 // What the connection keeps between launches, in the app's config folder.
@@ -171,6 +171,9 @@ fn receive<R: Runtime>(app: &AppHandle<R>, text: &str) -> Received {
             let saved = keep_position(app, epoch, seq);
             notify(app, &saved, &alert);
         }
+        AlertsServerMessage::Waiting { approval_ids } => {
+            let _ = toasts::remove_settled(app, &approval_ids);
+        }
         AlertsServerMessage::Pong => return Received::Pong,
         AlertsServerMessage::Error { error, .. } if error == "unauthorized" => {
             update(app, |saved| saved.token = None);
@@ -196,7 +199,12 @@ fn notify<R: Runtime>(app: &AppHandle<R>, saved: &Saved, alert: &Alert) {
     let name = saved.names.get(&alert.bot_id).map(String::as_str).unwrap_or(connection::UNNAMED_BOT);
     let template = saved.templates.get(alert.kind.as_str()).map(String::as_str).unwrap_or(connection::UNKNOWN_KIND_TEMPLATE);
     // The product name, so a preview app's notifications say Botsman Preview.
-    let _ = app.notification().builder().title(&app.package_info().name).body(template.replace("{bot}", name)).show();
+    let title = &app.package_info().name;
+    let body = template.replace("{bot}", name);
+    let _ = match alert.kind {
+        AlertKind::Approval => toasts::show_approval(app, &alert.ref_id, title, &body),
+        _ => toasts::show(app, title, &body),
+    };
 }
 
 fn window_in_front<R: Runtime>(app: &AppHandle<R>) -> bool {

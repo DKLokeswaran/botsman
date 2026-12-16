@@ -161,7 +161,7 @@ Android's screens are separate, because the best Android chat needs native views
 | HTTP requests | Tauri's HTTP plugin, sent from Rust | The browser's `fetch` | React Native's `fetch` |
 | Updates | Tauri's updater, from GitHub Releases | Comes with the server | Its own download and install, from GitHub Releases |
 
-The alerts connection runs when the UI does not, so it can't live in `client-core`. Its logic stays small: connect, catch up, show a notification.
+The alerts connection runs when the UI does not, so it can't live in `client-core`. Its logic stays small: connect, catch up, show a notification, and take down an approval's once it is settled.
 
 `client-core` takes `fetch` and a key-value storage as inputs, and each shell supplies its own. `client-core` decides the storage keys (`botsman.server`, `botsman.tokens`, `botsman.theme`) and what goes in them. Android keeps all three in the phone's secure storage. Windows keeps the server address and the theme in the window's storage, and the tokens in Credential Manager, whose Rust side keeps only the tokens. The web dashboard keeps only the theme. `pc-ui` reaches the tray, notifications, and updates through one small platform interface. `apps/windows` implements it with Tauri calls. `apps/web` implements it with browser features, and marks the rest as absent so the screen hides them.
 

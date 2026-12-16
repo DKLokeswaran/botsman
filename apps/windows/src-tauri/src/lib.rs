@@ -1,6 +1,7 @@
 mod alerts;
 mod alerts_stream;
 mod autostart;
+mod toasts;
 mod tokens;
 
 use tauri::menu::{Menu, MenuItem};
@@ -11,8 +12,8 @@ use tauri_plugin_opener::OpenerExt;
 
 pub const MAIN_WINDOW: &str = "main";
 
-// Starts the app: one copy only, HTTP from Rust, the updater, token storage, the tray icon, notifications,
-// auto-start, links opened in the browser, and the alerts connection.
+// Starts the app: one copy only, HTTP from Rust, the updater, token storage, the tray icon, auto-start,
+// links opened in the browser, and the alerts connection.
 pub fn run() {
     let context = tauri::generate_context!();
     // The product name, so a preview app that fails to start says Botsman Preview.
@@ -23,7 +24,6 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![autostart::HIDDEN_ARG])))
         .manage(alerts::Alerts::default())
         .invoke_handler(tauri::generate_handler![

@@ -1,21 +1,33 @@
 import { useAppName } from "@botsman/client-core/react";
-import { alertText, type BotsmanClient } from "@botsman/client-core";
+import { type Alert, AlertNotifications, alertText, type BotsmanClient } from "@botsman/client-core";
 import { useEffect } from "react";
 import type { PageNotifications } from "./platform.ts";
 import { chatHref } from "./use-route.ts";
 
-// Shows a notification for each alert while the page is open but not in front. A click brings up that bot's chat.
+// Shows a notification for each alert while the page is open but not in front, and closes an approval's once it is
+// settled or the page goes away. A click brings up that bot's chat.
 export function useAlertNotifications(client: BotsmanClient, notifications: PageNotifications | undefined, allowed: boolean): void {
   const appName = useAppName();
   useEffect(() => {
     if (notifications === undefined || !allowed) return;
-    return client.followAlerts((alert) => {
-      if (document.hasFocus()) return;
+    const posted = new AlertNotifications();
+    const closeAll = () => posted.closeAll();
+    const show = (alert: Alert) => {
       const text = alertText(appName, alert, client.server.get().bots);
-      notifications.show(text.title, text.body, () => {
+      return notifications.show(text.title, text.body, () => {
         window.focus();
         window.location.hash = chatHref(alert.botId);
       });
+    };
+    const unfollow = client.followAlerts({
+      onAlert: (alert) => !document.hasFocus() && posted.post(alert, () => show(alert)),
+      onWaiting: (approvalIds) => posted.closeSettled(approvalIds),
     });
+    window.addEventListener("pagehide", closeAll);
+    return () => {
+      unfollow();
+      window.removeEventListener("pagehide", closeAll);
+      closeAll();
+    };
   }, [appName, client, notifications, allowed]);
 }

@@ -1,0 +1,65 @@
+import type { Alert, AlertsServerMessage } from "@botsman/protocol";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AlertNotifications, AlertsConnection, type SocketLike } from "../src/index.ts";
+
+const alert = (refId: string, kind: Alert["kind"] = "approval"): Alert => ({ id: refId, kind, botId: "b1", refId, createdAt: 1 });
+
+describe("alerts connection", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("passes on alerts and the approvals that still wait", async () => {
+    const socket: SocketLike = { send: () => {}, close: () => {}, onopen: null, onmessage: null, onclose: null, onerror: null };
+    const heard: unknown[] = [];
+    const connection = new AlertsConnection({
+      url: "ws://test",
+      createSocket: () => socket,
+      token: async () => "token",
+      onAlert: (item) => heard.push(item.refId),
+      onWaiting: (approvalIds) => heard.push(approvalIds),
+    });
+    connection.start();
+    await vi.advanceTimersByTimeAsync(0);
+    const receive = (message: AlertsServerMessage) => socket.onmessage?.({ data: JSON.stringify(message) });
+    receive({ type: "alert", epoch: "e", seq: 1, alert: alert("a1") });
+    receive({ type: "waiting", approvalIds: ["a1"] });
+    connection.stop();
+    expect(heard).toEqual(["a1", ["a1"]]);
+  });
+});
+
+describe("alert notifications", () => {
+  // Posts alerts and records which notifications are showing.
+  function posting() {
+    const posted = new AlertNotifications();
+    const shown: string[] = [];
+    const closed: string[] = [];
+    const post = (item: Alert) => posted.post(item, () => (shown.push(item.refId), () => void closed.push(item.refId)));
+    return { posted, shown, closed, post };
+  }
+
+  it("closes only the approvals that no longer wait", () => {
+    const { posted, closed, post } = posting();
+    post(alert("a1"));
+    post(alert("a2"));
+    post(alert("f1", "failure"));
+    posted.closeSettled(["a2"]);
+    expect(closed).toEqual(["a1"]);
+    posted.closeAll();
+    expect(closed).toEqual(["a1", "a2"]);
+  });
+
+  it("notifies once for an approval the server sends again", () => {
+    const { shown, post } = posting();
+    post(alert("a1"));
+    post(alert("a1"));
+    expect(shown).toEqual(["a1"]);
+  });
+
+  it("notifies for every alert of another kind", () => {
+    const { shown, post } = posting();
+    post(alert("b1", "failure"));
+    post(alert("b1", "failure"));
+    expect(shown).toEqual(["b1", "b1"]);
+  });
+});
