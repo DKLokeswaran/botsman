@@ -58,6 +58,11 @@ check_tools() {
   done
 }
 
+# Stops when a clone of the repo sits where the program goes, because installing replaces that folder.
+check_program_folder() {
+  if [ -e "$APP_DIR/.git" ]; then fail "$APP_DIR is a git clone, and the program goes there. Move the clone somewhere else, then run this again."; fi
+}
+
 # The published builds cover 64-bit Intel, AMD, and Arm machines.
 find_platform() {
   case "$(uname -m)" in
@@ -127,20 +132,32 @@ install_apparmor_profile() {
 
 # True when the installed service runs from somewhere other than the program folder, which means a clone of the repo.
 runs_from_clone() {
-  [ -f "$UNIT" ] && ! grep -qF "WorkingDirectory=$APP_DIR" "$UNIT"
+  [ -f "$UNIT" ] && ! grep -qxF "WorkingDirectory=$APP_DIR" "$UNIT"
+}
+
+# A folder the installed service uses, which the owner may have set in a systemd override, or else the default given.
+service_folder() {
+  local folder
+  folder="$(systemctl --user show "$SERVICE.service" --property=Environment --value | xargs -n 1 printf '%s\n' | sed -n "s/^$1=//p")"
+  printf '%s\n' "${folder:-$2}"
 }
 
 # Backs up the data once, before a server moves off its clone. The highest keep limit means it removes no older backup.
 back_up_data() {
-  if [ ! -f "$DATA_DIR/server.db" ]; then return; fi
-  say "Backing up $DATA_DIR"
-  BOTSMAN_DATA_DIR="$DATA_DIR" BOTSMAN_BACKUP_DIR="$BACKUP_DIR" BOTSMAN_BACKUP_KEEP=365 \
+  local data backups
+  data="$(service_folder BOTSMAN_DATA_DIR "$DATA_DIR")"
+  backups="$(service_folder BOTSMAN_BACKUP_DIR "$BACKUP_DIR")"
+  if [ ! -f "$data/server.db" ]; then return; fi
+  say "Backing up $data"
+  BOTSMAN_DATA_DIR="$data" BOTSMAN_BACKUP_DIR="$backups" BOTSMAN_BACKUP_KEEP=365 \
     "$STAGED/node" "$STAGED/out/backup.js" || fail "The backup failed, so nothing was changed."
 }
 
-# Puts the new program in place of the old one while the service is stopped, then starts it.
+# Puts the new program in place of the old one while the service is stopped, then starts it. Ctrl-C and a closed terminal
+# are ignored until it has started, so they can't leave the server stopped with no program.
 install_service() {
   say "Starting the systemd user service $SERVICE"
+  trap '' HUP INT TERM
   systemctl --user stop "$SERVICE.service" 2>/dev/null || true
   rm -rf "$APP_DIR"
   mv "$STAGED" "$APP_DIR"
@@ -150,6 +167,7 @@ install_service() {
   systemctl --user daemon-reload
   systemctl --user enable "$SERVICE.service"
   systemctl --user restart "$SERVICE.service"
+  trap - HUP INT TERM
   # Keeps the service running while the owner is logged out.
   loginctl enable-linger "$USER" 2>/dev/null || sudo loginctl enable-linger "$USER" ||
     echo "Run 'sudo loginctl enable-linger $USER' so Botsman keeps running after you log out."
@@ -185,6 +203,7 @@ main() {
   local from_clone=""
   use_clone_repository
   configure "$@"
+  check_program_folder
   check_tools
   find_platform
   trap clean_up EXIT

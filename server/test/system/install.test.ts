@@ -1,6 +1,6 @@
 import { execFile, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
@@ -35,7 +35,7 @@ describe("install script", () => {
     root = tempRoot();
     bin = path.join(root.root, "bin");
     mkdirSync(bin);
-    standIn("systemctl", `echo "$*" >> "${path.join(root.root, "systemctl.log")}"`);
+    standInSystemctl("");
     for (const name of ["loginctl", "bwrap"]) standIn(name, "exit 0");
     downloads = createServer((request, response) => {
       const file = path.join(root.root, "releases", request.url ?? "");
@@ -54,6 +54,12 @@ describe("install script", () => {
     const file = path.join(bin, name);
     writeFileSync(file, `#!/bin/sh\n${body}\n`);
     chmodSync(file, 0o755);
+  }
+
+  // Logs every call that changes a service, answers `show` with the service's settings, and runs `onStop` on a stop.
+  function standInSystemctl(settings: string, onStop = ":"): void {
+    const log = path.join(root.root, "systemctl.log");
+    standIn("systemctl", `case "$2" in show) echo '${settings}'; exit;; stop) ${onStop};; esac\necho "$*" >> "${log}"`);
   }
 
   const releasesUrl = () => `http://127.0.0.1:${(downloads.address() as AddressInfo).port}`;
@@ -153,6 +159,35 @@ describe("install script", () => {
     await expect(install()).rejects.toThrow("The backup failed");
     expect(readFileSync(unitFile("botsman"), "utf8")).toBe(unit);
     expect(serviceCalls()).toBe("");
+  });
+
+  it("backs up the folders the owner set in a systemd override", async () => {
+    installFromClone();
+    const [data, backups] = [inHome("my data"), inHome("my backups")];
+    renameSync(root.dataDir, data);
+    standInSystemctl(`BOTSMAN_PORT=7600 "BOTSMAN_DATA_DIR=${data}" "BOTSMAN_BACKUP_DIR=${backups}"`);
+    publish("updates", "0.3.0");
+    await install();
+    expect(existsSync(path.join(backups, readdirSync(backups)[0]!, "data", "server.db"))).toBe(true);
+    expect(existsSync(inHome(".botsman-backups"))).toBe(false);
+  });
+
+  it("refuses to replace a clone that sits where the program goes", async () => {
+    mkdirSync(inHome(".local/lib/botsman/.git"), { recursive: true });
+    publish("updates", "0.3.0");
+    await expect(install()).rejects.toThrow("is a git clone");
+    expect(existsSync(inHome(".local/lib/botsman/.git"))).toBe(true);
+    expect(serviceCalls()).toBe("");
+  });
+
+  it("finishes the swap when the terminal closes or the owner presses Ctrl-C halfway", async () => {
+    publish("updates", "0.3.0");
+    await install();
+    standInSystemctl("", "kill -HUP $PPID; kill -INT $PPID");
+    publish("updates", "0.4.0");
+    await install();
+    expect(appFile("version.txt")).toBe("0.4.0");
+    expect(serviceCalls().trim().split("\n").at(-1)).toBe("--user restart botsman.service");
   });
 
   it("installs a preview next to the real server, and refuses a branch name", async () => {

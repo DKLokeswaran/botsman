@@ -16,7 +16,7 @@ The script, `deploy/install.sh` in the repo:
 2. Downloads the newest published server for that CPU type, checks it against its SHA-256 digest, and unpacks it next to the program folder. If any of this fails, it stops, and a server that is already running isn't touched.
 3. Installs bubblewrap through `apt-get`, after refreshing the package lists, if it is missing. This needs `sudo`.
 4. On hosts that restrict user namespaces, such as Ubuntu 24.04 and later, installs the build's `setup/apparmor-bwrap` as `/etc/apparmor.d/bwrap` and loads it, unless `bwrap` can already create a sandbox. This needs `sudo`. Because the check tries `bwrap` itself, running the script again loads a profile that was copied but failed to load. If `bwrap` still fails after loading, the script prints a warning and carries on.
-5. Stops the service if there is one, puts the new program folder in place of the old one, and writes the `botsman` systemd user unit from the build's `setup/botsman.service`.
+5. Stops the service if there is one, puts the new program folder in place of the old one, and writes the `botsman` systemd user unit from the build's `setup/botsman.service`. From here until the service has started, Ctrl-C and a closed terminal don't stop the script, so neither can leave the server without its program.
 6. Starts the service and turns on lingering so it keeps running after the owner logs out. Lingering uses `sudo` when logind refuses it without. If that fails too, the script prints the command to run by hand and carries on.
 
 Nothing else needs root.
@@ -27,7 +27,7 @@ Nothing else needs root.
 | `~/.botsman` | All data: accounts, bots, chats, memory, and keys | Kept |
 | `~/.botsman-backups` | Backups | Kept |
 
-The program folder holds the built server and no source code. Keep nothing of your own in it, because every update replaces it.
+The program folder holds the built server and no source code. Keep nothing of your own in it, because every update replaces it. If a git clone sits there, the script stops and asks for it to be moved.
 
 | In the program folder | What it is |
 | --- | --- |
@@ -49,7 +49,7 @@ The dashboard is at `/app/` on the server's address, and the bare address sends 
 
 Run the install command again, from any folder. It replaces the program with the newest release and restarts the service. The server and the dashboard always come from the same release. The previous version isn't kept.
 
-The server looks for a newer release when it starts and once a day after, by reading `server.json` from the `updates` release of the repo it was published in, so a fork's server sees the fork's releases. `/api/health` reports the newest release it found as `latestVersion`, and the repo as `repository`. When the release is newer than the running version, the server section of Settings, in both apps and the dashboard, says so and shows the install command. The "Update the server" screen, shown when an app is too new for the server, shows the same command, or the preview one when the server is a preview server. The apps learn about a release when they connect, and can't update the server themselves. A server run straight from a checkout never looks for releases.
+The server looks for a newer release when it starts and once a day after, by reading `server.json` from the `updates` release of the repo it was published in, so a fork's server sees the fork's releases. `/api/health` reports the newest release it found as `latestVersion`, and the repo as `repository`. When the release is newer than the running version, the server section of Settings, in both apps and the dashboard, says so and shows the install command. For a server that reports no `repository`, which is one that runs from a clone, it shows `deploy/install.sh` to run in the clone instead, because only the clone knows which repo it came from. The "Update the server" screen, shown when an app is too new for the server, shows the same command, or the preview install command when the server is a preview server. The apps learn about a release when they connect, and can't update the server themselves. A server run straight from a checkout never looks for releases.
 
 ### Servers that run from a clone
 
@@ -58,7 +58,7 @@ Servers 0.1.0 and 0.2.0 were installed with `git clone` and run from that clone.
 - Run `deploy/install.sh` in the clone, as for any earlier update. It checks out the newest release and hands over to that release's script.
 - Run the install command above.
 
-Before the switch, the script writes a backup to `~/.botsman-backups` without removing any older one, and stops with nothing changed if the backup fails. The data folder, port, and service name stay the same, so the apps, sign-ins, and TLS setup carry on. The script never changes or deletes the clone beyond that checkout. Once the server has moved, the clone can be deleted.
+Before the switch, the script writes a backup to the server's backup folder without removing any older one, and stops with nothing changed if the backup fails. It finds the data and backup folders from the service's settings, so ones set in a systemd override are used. The data folder, port, and service name stay the same, so the apps, sign-ins, and TLS setup carry on. The script never changes or deletes the clone beyond that checkout. Once the server has moved, the clone can be deleted.
 
 A server older than 0.1.0 has an install script that doesn't check out releases. Use the install command above.
 
@@ -92,7 +92,7 @@ Settings shows a preview server as "Server 0.2.0 · Preview of fix-login at abc1
 
 The preview server needs its own TLS address, for example `tailscale serve --bg --https=8443 http://127.0.0.1:7601`. Sign the preview apps in to it, so code under test never reaches the real server or the real apps. Its backups run like the real server's.
 
-A preview server that runs from `~/botsman-preview`, the clone that older install scripts made, moves to its program folder the same way as [a real server](#servers-that-run-from-a-clone). The clone can then be deleted.
+A preview server that runs from `~/botsman-preview`, the clone that older install scripts made, moves to its program folder with the preview install command above, with the same backup first as [a real server](#servers-that-run-from-a-clone). `deploy/install.sh` without `--preview` updates the real server, even when run in that clone. The clone can then be deleted.
 
 Remove a preview server with `systemctl --user disable --now botsman-preview`, then delete `~/.local/lib/botsman-preview` and `~/.botsman-preview` if they are no longer wanted.
 

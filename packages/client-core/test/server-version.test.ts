@@ -20,8 +20,12 @@ describe("server version", () => {
 
   it("gives the command that updates the server", () => {
     const command = "curl -fsSL https://github.com/DKLokeswaran/botsman/releases/download/updates/install.sh | bash";
-    expect(serverUpdateSteps(health({ latestVersion: "0.3.0" }))).toEqual({ text: "Server 0.3.0 is available. To update, run this on the server:", command });
+    expect(serverUpdateSteps(health({ latestVersion: "0.3.0", repository: "DKLokeswaran/botsman" }))).toEqual({ text: "Server 0.3.0 is available. To update, run this on the server:", command });
     expect(serverUpdateSteps(undefined)).toEqual({ text: "To update, run this on the server:", command });
+  });
+
+  it("sends a server that runs from a clone to the clone's own script, which knows the repo it came from", () => {
+    expect(serverUpdateSteps(health({ latestVersion: "0.3.0" }))).toEqual({ text: "Server 0.3.0 is available. To update, run this in the Botsman folder on the server:", command: "deploy/install.sh" });
   });
 
   it("tells a preview server to move to the newest preview build, never to the real server's release", () => {

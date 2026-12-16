@@ -1,6 +1,6 @@
 import { compareVersions, type Health, REPOSITORY_PATTERN } from "@botsman/protocol";
 
-// Where a server that doesn't say which repo it came from gets its releases.
+// Where the install command points when the server's repo isn't known.
 const DEFAULT_REPOSITORY = "DKLokeswaran/botsman";
 
 // What the apps tell the owner to run on the server. The apps can't update a server themselves.
@@ -23,7 +23,8 @@ export function serverUpdate(health: Health): string | undefined {
 }
 
 // How to update the connected server: a preview server moves to the newest preview build, and any other server to its
-// newest release. With no health yet, it gives the release command.
+// newest release. A server that names no repo runs from a clone, whose own script knows the repo, so a fork's server
+// stays on the fork. With no health yet, it gives the release command.
 export function serverUpdateSteps(health: Health | undefined): ServerUpdateSteps {
   const repository = installRepository(health?.repository);
   if (health?.preview === true) {
@@ -31,6 +32,7 @@ export function serverUpdateSteps(health: Health | undefined): ServerUpdateSteps
   }
   const latest = health === undefined ? undefined : serverUpdate(health);
   const lead = latest === undefined ? "" : `Server ${latest} is available. `;
+  if (health !== undefined && health.repository === undefined) return { text: `${lead}To update, run this in the Botsman folder on the server:`, command: "deploy/install.sh" };
   return { text: `${lead}To update, run this on the server:`, command: `curl -fsSL ${installScript(repository, "updates")} | bash` };
 }
 
