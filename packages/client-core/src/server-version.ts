@@ -3,13 +3,14 @@ import { compareVersions, type Health, REPOSITORY_PATTERN } from "@botsman/proto
 // Where a server that doesn't say which repo it came from gets its releases.
 const DEFAULT_REPOSITORY = "DKLokeswaran/botsman";
 
-// What the apps tell the owner to run on the server. The apps can't update a server themselves.
-export type ServerUpdateSteps = { text: string; command: string };
+// What the apps tell the owner to run on the server. The apps can't update a server themselves. `release` compares the
+// installed version with a newer release, and is undefined when the server knows of none.
+export type ServerUpdateSteps = { release: { title: string; installed: string; latest: string } | undefined; text: string; command: string };
 
-// The connected server's version as settings shows it, such as "Server 0.2.0" or, for a preview server,
-// "Server 0.2.0 · Preview of fix-login at abc1234".
+// The connected server's version as settings shows it, such as "Installed: 0.2.0" or, for a preview server,
+// "Installed: 0.2.0 · Preview of fix-login at abc1234".
 export function serverVersionLine(health: Health): string {
-  const line = `Server ${health.version}`;
+  const line = `Installed: ${health.version}`;
   if (health.preview !== true) return line;
   const code = [health.branch, health.commit].filter((part) => part !== undefined).join(" at ");
   return code === "" ? `${line} · Preview` : `${line} · Preview of ${code}`;
@@ -25,13 +26,19 @@ export function serverUpdate(health: Health): string | undefined {
 // How to update the connected server: a preview server moves to the newest preview build, and any other server to its
 // newest release. With no health yet, it gives the release command.
 export function serverUpdateSteps(health: Health | undefined): ServerUpdateSteps {
+  return { release: health === undefined ? undefined : newerRelease(health), text: "Run this on the server to update:", command: installCommand(health) };
+}
+
+// The installed version next to the newer release, if there is one.
+function newerRelease(health: Health): ServerUpdateSteps["release"] {
+  const latest = serverUpdate(health);
+  return latest === undefined ? undefined : { title: "Update available", installed: serverVersionLine(health), latest: `New version: ${latest}` };
+}
+
+function installCommand(health: Health | undefined): string {
   const repository = installRepository(health?.repository);
-  if (health?.preview === true) {
-    return { text: "To update this preview server, run this on the server:", command: `curl -fsSL ${installScript(repository, "preview")} | bash -s -- --preview` };
-  }
-  const latest = health === undefined ? undefined : serverUpdate(health);
-  const lead = latest === undefined ? "" : `Server ${latest} is available. `;
-  return { text: `${lead}To update, run this on the server:`, command: `curl -fsSL ${installScript(repository, "updates")} | bash` };
+  if (health?.preview === true) return `curl -fsSL ${installScript(repository, "preview")} | bash -s -- --preview`;
+  return `curl -fsSL ${installScript(repository, "updates")} | bash`;
 }
 
 // The repo to install from: the one the server came from, so a fork's server stays on the fork. The owner pastes the

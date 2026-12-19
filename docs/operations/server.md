@@ -49,7 +49,7 @@ The dashboard is at `/app/` on the server's address, and the bare address sends 
 
 Run the install command again, from any folder. It replaces the program with the newest release and restarts the service. The server and the dashboard always come from the same release. The previous version isn't kept.
 
-The server looks for a newer release when it starts and once a day after, by reading `server.json` from the `updates` release of the repo it was published in, so a fork's server sees the fork's releases. `/api/health` reports the newest release it found as `latestVersion`, and the repo as `repository`. When the release is newer than the running version, the server section of Settings, in both apps and the dashboard, says so and shows the install command, with a button to copy it. A server that still runs from a clone reports no `repository`, so it gets the command for `DKLokeswaran/botsman`. The "Update the server" screen, shown when an app is too new for the server, shows the same command, or the preview one when the server is a preview server. The apps learn about a release when they connect, and can't update the server themselves. A server run straight from a checkout never looks for releases.
+The server looks for a newer release when it starts and once a day after, by reading `server.json` from the `updates` release of the repo it was published in, so a fork's server sees the fork's releases. `/api/health` reports the newest release it found as `latestVersion`, and the repo as `repository`. When the release is newer than the running version, the server section of Settings, in both apps and the dashboard, shows both versions and the install command, with a button to copy it. A server that still runs from a clone reports no `repository`, so it gets the command for `DKLokeswaran/botsman`. The "Update the server" screen, shown when an app is too new for the server, shows the same command, or the preview one when the server is a preview server. The apps learn about a release when they connect, and can't update the server themselves. A server run straight from a checkout never looks for releases.
 
 ### Servers that run from a clone
 
@@ -88,7 +88,7 @@ It differs from the real server like this:
 | `/api/health` | Version, repo, and commit | Version, repo, commit, branch, and `preview: true` |
 | Release check | Daily | None |
 
-Settings shows a preview server as "Server 0.2.0 · Preview of fix-login at abc1234", and never offers it a release.
+Settings shows a preview server as "Installed: 0.2.0 · Preview of fix-login at abc1234", and never offers it a release.
 
 The preview server needs its own TLS address, for example `tailscale serve --bg --https=8443 http://127.0.0.1:7601`. Sign the preview apps in to it, so code under test never reaches the real server or the real apps. Its backups run like the real server's.
 
