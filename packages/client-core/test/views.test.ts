@@ -1,6 +1,6 @@
 import type { Approval, Bot, DeviceSession, UsageReport } from "@botsman/protocol";
 import { describe, expect, it, test } from "vitest";
-import { isThemeMode, resolveTheme, memoryDiff, chatFromCache, chatToCache, emptyChat, emptyServerState, serverFromCache, serverToCache, backgroundLine, backgroundSteps, exactCommand, liveSessions, slashMatches, usageBots, usageDays, usageView, updateView, UPDATE_NEEDED, connectionLine, needsYouLine, memoryEditView, runFooter, modelChoices, type RunItem, botInitial, botNameProblem, noteNameProblem, permissionNote, isBusy, opensOutside, approvalWaitChoices, serverHost } from "../src/index.ts";
+import { isThemeMode, resolveTheme, memoryDiff, chatFromCache, chatToCache, emptyChat, emptyServerState, serverFromCache, serverToCache, backgroundLine, backgroundSteps, exactCommand, liveSessions, slashMatches, usageBots, usageDays, usageView, updateView, UPDATE_NEEDED, connectionLine, needsYouLine, memoryEditView, runFooter, modelChoices, type RunItem, botInitial, botNameProblem, noteNameProblem, permissionNote, isBusy, opensOutside, chatLinkBotId, approvalWaitChoices, serverHost } from "../src/index.ts";
 
 const zero = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, totalTokens: 0, cost: 0 };
 const cost = (value: number) => ({ ...zero, cost: value });
@@ -226,4 +226,10 @@ test("the server is named by its host and port", () => {
   expect(serverHost("http://localhost:8787/")).toBe("localhost:8787");
   expect(serverHost("HTTPS://owner:secret@Bots.Example.com:443")).toBe("bots.example.com");
   expect(serverHost("")).toBe("");
+});
+
+test("a chat link names the bot whose chat it opens, and any other link names none", () => {
+  expect(chatLinkBotId("botsman://chat/a1b2c3d4e5f6")).toBe("a1b2c3d4e5f6");
+  expect(chatLinkBotId("botsman-preview://chat/a1b2c3d4e5f6/")).toBe("a1b2c3d4e5f6");
+  for (const link of ["botsman://", "botsman://chat/", "botsman://settings/a1b2", "botsman://chat/a1b2/extra", "botsman://chat/a%2Fb"]) expect(chatLinkBotId(link)).toBeUndefined();
 });

@@ -1,6 +1,8 @@
 mod alerts;
 mod alerts_stream;
 mod autostart;
+mod chat_links;
+mod notification;
 mod tokens;
 
 use tauri::menu::{Menu, MenuItem};
@@ -11,21 +13,23 @@ use tauri_plugin_opener::OpenerExt;
 
 pub const MAIN_WINDOW: &str = "main";
 
-// Starts the app: one copy only, HTTP from Rust, the updater, token storage, the tray icon, notifications,
-// auto-start, links opened in the browser, and the alerts connection.
+// Starts the app: one copy only, HTTP from Rust, the updater, token storage, the tray icon, auto-start,
+// links opened in the browser, links that open a chat, and the alerts connection.
 pub fn run() {
     let context = tauri::generate_context!();
     // The product name, so a preview app that fails to start says Botsman Preview.
     let name = context.package_info().name.clone();
     tauri::Builder::default()
         // Starting Botsman again, for example from the Start menu while it sits in the tray, shows the running copy.
+        // Windows opens a chat link the same way, and the plugin passes the link on.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main_window(app)))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![autostart::HIDDEN_ARG])))
         .manage(alerts::Alerts::default())
+        .manage(chat_links::ChatLinks::default())
         .invoke_handler(tauri::generate_handler![
             tokens::load_tokens,
             tokens::save_tokens,
@@ -38,6 +42,7 @@ pub fn run() {
             alerts::alerts_status,
             autostart::autostart_is_enabled,
             autostart::autostart_set,
+            chat_links::take_chat_link,
             open_link
         ])
         .on_window_event(|window, event| {
@@ -54,6 +59,7 @@ pub fn run() {
                     let _ = window.hide();
                 }
             }
+            chat_links::watch(app.handle());
             alerts::resume(app.handle());
             Ok(())
         })

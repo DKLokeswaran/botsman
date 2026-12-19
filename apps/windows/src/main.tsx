@@ -6,6 +6,7 @@ import { fetch as rustFetch } from "@tauri-apps/plugin-http";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { autostart, backgroundAlerts } from "./background-alerts.ts";
+import { followChatLinks } from "./chat-links.ts";
 import { savedServer } from "./saved-server.ts";
 import { tokenStore } from "./token-store.ts";
 import { updater } from "./updater.ts";
@@ -26,6 +27,8 @@ const platformNamed = (appName: string): Platform => ({
   autostart,
   cache: indexedDbCache(),
 });
+
+void followChatLinks();
 
 void getName().then((appName) =>
   createRoot(document.getElementById("root")!).render(
