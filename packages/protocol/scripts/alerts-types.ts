@@ -1,13 +1,13 @@
 import { isDeepStrictEqual } from "node:util";
 
 // Writes the Rust and Kotlin message types for the alerts stream from its JSON Schema. It reads the subset the
-// schema uses: objects of strings, integers, booleans, string enums and other definitions, and unions of objects
-// told apart by a "type" constant.
+// schema uses: objects of strings, integers, booleans, string enums, lists of strings and other definitions, and
+// unions of objects told apart by a "type" constant.
 
-type SchemaNode = { type?: string; enum?: string[]; const?: string; properties?: Record<string, SchemaNode>; required?: string[]; anyOf?: SchemaNode[] };
+type SchemaNode = { type?: string; enum?: string[]; const?: string; properties?: Record<string, SchemaNode>; required?: string[]; anyOf?: SchemaNode[]; items?: SchemaNode };
 type AlertsSchema = { $defs: Record<string, SchemaNode>; "x-connection": Record<string, string | number> };
 
-type FieldType = { kind: "string" | "integer" | "boolean" } | { kind: "enum" | "ref"; name: string };
+type FieldType = { kind: "string" | "integer" | "boolean" | "strings" } | { kind: "enum" | "ref"; name: string };
 type Field = { name: string; type: FieldType; optional: boolean };
 type Variant = { tag: string; name: string; fields: Field[] };
 type Model = {
@@ -52,6 +52,7 @@ function readType(model: Model, name: string, node: SchemaNode): FieldType {
   if (node.enum) return { kind: "enum", name: addEnum(model, name, node.enum) };
   if (node.type === "object") return { kind: "ref", name: definitionOf(model, node) };
   if (node.type === "string" || node.type === "integer" || node.type === "boolean") return { kind: node.type };
+  if (node.type === "array" && node.items?.type === "string" && !node.items.enum) return { kind: "strings" };
   throw new Error(`${name}: unsupported schema ${JSON.stringify(node)}`);
 }
 
@@ -144,14 +145,14 @@ function rustField(field: Field, prefix: string): string {
 
 function rustType(type: FieldType): string {
   if ("name" in type) return type.name;
-  return { string: "String", integer: "i64", boolean: "bool" }[type.kind];
+  return { string: "String", integer: "i64", boolean: "bool", strings: "Vec<String>" }[type.kind];
 }
 
 // ---- Kotlin, with org.json ----
 
 export function kotlinAlertsTypes(schema: AlertsSchema): string {
   const model = readModel(schema);
-  const parts = [`// ${HEADER}`, `package ${KOTLIN_PACKAGE}`, "import org.json.JSONObject"];
+  const parts = [`// ${HEADER}`, `package ${KOTLIN_PACKAGE}`, "import org.json.JSONArray\nimport org.json.JSONObject"];
   parts.push(kotlinConnection(schema["x-connection"]));
   parts.push(...model.enums.map(kotlinEnum), ...model.structs.map(kotlinStruct), ...model.unions.map(kotlinUnion));
   return `${parts.join("\n\n")}\n`;
@@ -227,7 +228,7 @@ function kotlinToJson(fields: Field[], declaration: string, tag: string | undefi
 }
 
 function kotlinType(field: Field, qualify = false): string {
-  const type = "name" in field.type ? qualified(field.type.name, qualify) : { string: "String", integer: "Long", boolean: "Boolean" }[field.type.kind];
+  const type = "name" in field.type ? qualified(field.type.name, qualify) : { string: "String", integer: "Long", boolean: "Boolean", strings: "List<String>" }[field.type.kind];
   return field.optional ? `${type}?` : type;
 }
 
@@ -237,6 +238,7 @@ function kotlinRead(field: Field, qualify = false): string {
     string: `json.getString(${key})`,
     integer: `json.getLong(${key})`,
     boolean: `json.getBoolean(${key})`,
+    strings: `json.getJSONArray(${key}).let { list -> List(list.length()) { list.getString(it) } }`,
     enum: `${qualified(typeName(field), qualify)}.from(json.getString(${key}))`,
     ref: `${qualified(typeName(field), qualify)}.fromJson(json.getJSONObject(${key}))`,
   };
@@ -248,6 +250,7 @@ function kotlinWrite(field: Field): string {
   const access = field.optional ? "?." : ".";
   if (field.type.kind === "enum") return `${field.name}${access}value`;
   if (field.type.kind === "ref") return `${field.name}${access}toJson()`;
+  if (field.type.kind === "strings") return field.optional ? `${field.name}?.let(::JSONArray)` : `JSONArray(${field.name})`;
   return field.name;
 }
 

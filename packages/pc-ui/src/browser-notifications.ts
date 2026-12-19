@@ -10,5 +10,6 @@ export const browserNotifications: PageNotifications = {
       onClick();
       notification.close();
     };
+    return () => notification.close();
   },
 };

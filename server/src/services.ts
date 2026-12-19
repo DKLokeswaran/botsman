@@ -14,6 +14,7 @@ import { StreamHub } from "./events/stream-hub.ts";
 import { MemoryFiles } from "./memory/memory-files.ts";
 import { MemoryEdits } from "./memory/memory-edits.ts";
 import { NotesStore } from "./notes/notes-store.ts";
+import { ApprovalAlerts, approvalAlert } from "./permissions/approval-alerts.ts";
 import { ApprovalStore } from "./permissions/approval-store.ts";
 import { PermissionPolicy } from "./permissions/permission-policy.ts";
 import { SealedCredentialStore } from "./providers/credential-store.ts";
@@ -62,6 +63,17 @@ function createRoutineService({ db, engine, registry, publish, alert, usage, log
   });
 }
 
+// The alerts stream and the owner's alert choices. A kind the owner turned off never reaches the stream.
+function createAlerts(db: Database) {
+  const alerts = new StreamHub<Alert>();
+  const alertSettings = new AlertSettingsStore(db);
+  const publishAlert = (alert: Alert) => {
+    if (alertSettings.wants(alert.kind)) alerts.publish(ALERTS_STREAM, alert);
+  };
+  const alert = (kind: Alert["kind"], botId: string, refId: string) => publishAlert({ id: randomUUID(), kind, botId, refId, createdAt: Date.now() });
+  return { alerts, alertSettings, publishAlert, alert };
+}
+
 // Every server service, wired together. The HTTP layer and the tests both start from here.
 export type Services = Awaited<ReturnType<typeof createServices>>;
 
@@ -72,13 +84,8 @@ export async function createServices(config: Config, options: ServiceOptions = {
   const db = openDatabase(paths.serverDb);
   const box = SecretBox.fromFile(paths.secretKey);
   const hub = new StreamHub<StreamEvent>();
-  const alerts = new StreamHub<Alert>();
   const publish = (event: StreamEvent) => hub.publish(SERVER_STREAM, event);
-  const alertSettings = new AlertSettingsStore(db);
-  // Kinds the owner turned off never reach the alerts stream.
-  const alert = (kind: Alert["kind"], botId: string, refId: string) => {
-    if (alertSettings.wants(kind)) alerts.publish(ALERTS_STREAM, { id: randomUUID(), kind, botId, refId, createdAt: Date.now() });
-  };
+  const { alerts, alertSettings, publishAlert, alert } = createAlerts(db);
 
   const registry = new BotRegistry(db);
   const memoryFiles = new MemoryFiles(paths.userDir, paths.botDir);
@@ -103,9 +110,10 @@ export async function createServices(config: Config, options: ServiceOptions = {
   const memoryEdits = new MemoryEdits(memoryFiles);
   const policy = new PermissionPolicy(approvalStore, (bot, toolName, args) => memoryEdits.describe(bot, toolName, args), (approval: Approval) => {
     publish({ type: "approval", approval });
-    if (approval.status === "pending") alert("approval", approval.botId, approval.id);
+    if (approval.status === "pending") publishAlert(approvalAlert(approval));
     feed.refreshLive(approval.botId);
   });
+  const approvalAlerts = new ApprovalAlerts(approvalStore, () => alertSettings.wants("approval"));
   const logins = new ProviderLogins(catalog, () => deviceId(db), (login) => publish({ type: "login", login }));
 
   // The engine calls into routines, which need the engine, so the engine reaches them through this late binding.
@@ -123,7 +131,7 @@ export async function createServices(config: Config, options: ServiceOptions = {
     db.close();
   }
 
-  return { config, paths, db, hub, alerts, auth, registry, bots, memoryFiles, notes, approvalStore, policy, sandbox, catalog, logins, engine, feed, activity, alertSettings, usage, latestRelease, routines, publish, resumeBots: () => resumeBots(engine, registry, sandbox, routines, log), close };
+  return { config, paths, db, hub, alerts, approvalAlerts, auth, registry, bots, memoryFiles, notes, approvalStore, policy, sandbox, catalog, logins, engine, feed, activity, alertSettings, usage, latestRelease, routines, publish, resumeBots: () => resumeBots(engine, registry, sandbox, routines, log), close };
 }
 
 // Opens every bot's Harness, so work a crash interrupted resumes without waiting for a message, then gives routines

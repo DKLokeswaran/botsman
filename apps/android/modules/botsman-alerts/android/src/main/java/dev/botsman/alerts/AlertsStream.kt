@@ -2,6 +2,7 @@
 
 package dev.botsman.alerts
 
+import org.json.JSONArray
 import org.json.JSONObject
 
 // How the app holds the alerts stream.
@@ -118,6 +119,14 @@ sealed interface AlertsServerMessage {
       .put("seq", seq)
   }
 
+  data class Waiting(
+    val approvalIds: List<String>,
+  ) : AlertsServerMessage {
+    override fun toJson(): JSONObject = JSONObject()
+      .put("type", "waiting")
+      .put("approvalIds", JSONArray(approvalIds))
+  }
+
   data object Ready : AlertsServerMessage {
     override fun toJson(): JSONObject = JSONObject().put("type", "ready")
   }
@@ -151,6 +160,9 @@ sealed interface AlertsServerMessage {
       "reset" -> AlertsServerMessage.Reset(
         json.getString("epoch"),
         json.getLong("seq"),
+      )
+      "waiting" -> AlertsServerMessage.Waiting(
+        json.getJSONArray("approvalIds").let { list -> List(list.length()) { list.getString(it) } },
       )
       "ready" -> Ready
       "pong" -> Pong

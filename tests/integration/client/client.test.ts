@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { alertText, BackgroundAlerts, BotsmanClient, type LocalCache, type SocketLike, type BackgroundAlertsService, type ChatState, modelProblem, newNoteName, noteNameProblem, offeredSendModes, suggestedModel } from "@botsman/client-core";
 import { type Alert, PROTOCOL_VERSION, protocolFit, type Tokens } from "@botsman/protocol";
 import { scriptSwitches } from "@botsman/server/src/testing/script-model.ts";
@@ -333,20 +333,24 @@ describe("chat", () => {
 });
 
 describe("alerts", () => {
-  it("hears an approval on the alerts stream, worded with the bot's name", async () => {
+  it("hears an approval on the alerts stream, worded with the bot's name, and when it is settled", async () => {
     const bot = await rig.client.createBot({ name: "Herald", defaultModel: { provider: "script", modelId: "script-1" } });
     const heard: Alert[] = [];
-    const stop = rig.client.followAlerts((alert) => heard.push(alert));
+    let waitingIds: readonly string[] = [];
+    const stop = rig.client.followAlerts({ onAlert: (alert) => heard.push(alert), onWaiting: (approvalIds) => (waitingIds = approvalIds) });
     await new Promise((resolve) => setTimeout(resolve, 300));
     await rig.client.session.request("POST", `/api/bots/${bot.id}/chat/messages`, { text: 'tool read {"path":"/etc/hostname"}', mode: "send" });
     const waiting = await until(rig.client.server, (state) => state.approvals.some((approval) => approval.botId === bot.id));
     const deadline = Date.now() + 5_000;
     while (!heard.some((alert) => alert.botId === bot.id) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20));
-    stop();
     const alert = heard.find((item) => item.botId === bot.id)!;
     expect(alert.kind).toBe("approval");
     expect(alertText("Botsman Preview", alert, rig.client.server.get().bots)).toEqual({ title: "Botsman Preview", body: "Herald needs your approval" });
-    await rig.client.answerApproval(waiting.approvals.find((approval) => approval.botId === bot.id)!.id, "deny");
+    const approvalId = waiting.approvals.find((approval) => approval.botId === bot.id)!.id;
+    waitingIds = [approvalId];
+    await rig.client.answerApproval(approvalId, "deny");
+    await vi.waitFor(() => expect(waitingIds).not.toContain(approvalId));
+    stop();
     await rig.client.deleteBot(bot.id);
   });
 });
