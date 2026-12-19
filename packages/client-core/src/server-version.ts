@@ -1,12 +1,16 @@
-import { compareVersions, type Health } from "@botsman/protocol";
+import { compareVersions, type Health, REPOSITORY_PATTERN } from "@botsman/protocol";
 
-// What the apps tell the owner to run on the server. The apps can't update a server themselves.
-export type ServerUpdateSteps = { text: string; command: string };
+// Where a server that doesn't say which repo it came from gets its releases.
+const DEFAULT_REPOSITORY = "DKLokeswaran/botsman";
 
-// The connected server's version as settings shows it, such as "Server 0.2.0" or, for a preview server,
-// "Server 0.2.0 · Preview of fix-login at abc1234".
+// What the apps tell the owner to run on the server. The apps can't update a server themselves. `release` compares the
+// installed version with a newer release, and is undefined when the server knows of none.
+export type ServerUpdateSteps = { release: { title: string; installed: string; latest: string } | undefined; text: string; command: string };
+
+// The connected server's version as settings shows it, such as "Installed: 0.2.0" or, for a preview server,
+// "Installed: 0.2.0 · Preview of fix-login at abc1234".
 export function serverVersionLine(health: Health): string {
-  const line = `Server ${health.version}`;
+  const line = `Installed: ${health.version}`;
   if (health.preview !== true) return line;
   const code = [health.branch, health.commit].filter((part) => part !== undefined).join(" at ");
   return code === "" ? `${line} · Preview` : `${line} · Preview of ${code}`;
@@ -19,20 +23,30 @@ export function serverUpdate(health: Health): string | undefined {
   return compareVersions(health.latestVersion, health.version) > 0 ? health.latestVersion : undefined;
 }
 
-// How to update the connected server: a preview server moves to the newest commit of its branch, and any other
-// server to its newest release. With no health yet, it gives the release command.
+// How to update the connected server: a preview server moves to the newest preview build, and any other server to its
+// newest release. With no health yet, it gives the release command.
 export function serverUpdateSteps(health: Health | undefined): ServerUpdateSteps {
-  if (health?.preview === true) {
-    const branch = health.branch === undefined ? "<branch>" : shellWord(health.branch);
-    return { text: "To update this preview server, run this in the real server's Botsman folder:", command: `deploy/install.sh --preview ${branch}` };
-  }
-  const latest = health === undefined ? undefined : serverUpdate(health);
-  const lead = latest === undefined ? "" : `Server ${latest} is available. `;
-  return { text: `${lead}To update, run this in the Botsman folder on the server:`, command: "deploy/install.sh" };
+  return { release: health === undefined ? undefined : newerRelease(health), text: "Run this on the server to update:", command: installCommand(health) };
 }
 
-// A branch name as one shell word. The owner pastes the command into a shell, and a branch name can hold spaces, `;`,
-// `$`, or quotes, so anything beyond plain name characters is single-quoted.
-function shellWord(text: string): string {
-  return /^[\w./-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`;
+// The installed version next to the newer release, if there is one.
+function newerRelease(health: Health): ServerUpdateSteps["release"] {
+  const latest = serverUpdate(health);
+  return latest === undefined ? undefined : { title: "Update available", installed: serverVersionLine(health), latest: `New version: ${latest}` };
+}
+
+function installCommand(health: Health | undefined): string {
+  const repository = installRepository(health?.repository);
+  if (health?.preview === true) return `curl -fsSL ${installScript(repository, "preview")} | bash -s -- --preview`;
+  return `curl -fsSL ${installScript(repository, "updates")} | bash`;
+}
+
+// The repo to install from: the one the server came from, so a fork's server stays on the fork. The owner pastes the
+// command into a shell, so a name that isn't a plain repo name is never used.
+function installRepository(reported: string | undefined): string {
+  return reported !== undefined && new RegExp(REPOSITORY_PATTERN).test(reported) ? reported : DEFAULT_REPOSITORY;
+}
+
+function installScript(repository: string, release: "updates" | "preview"): string {
+  return `https://github.com/${repository}/releases/download/${release}/install.sh`;
 }

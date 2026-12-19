@@ -1,20 +1,73 @@
-name: Server release
+name: Server build
 
-# A `server-v*` tag is the server's release. Installs check out the newest one, so the tag must name the version in
-# server/package.json.
+# A `server-v*` tag is the server's release. The builds are published first and the update manifest last, so no server
+# is offered a release it can't download yet.
 on:
   push:
     tags: ["server-v*"]
+  # preview.yml calls this to build a preview server.
+  workflow_call:
+    inputs:
+      preview:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
-  check:
-    name: Check the tag names the server's version
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+  # Each CPU type builds on its own kind of machine, which also starts the built server once.
+  build:
+    name: Build the server for ${{ matrix.cpu }}
+    strategy:
+      matrix:
+        include:
+          - { cpu: x64, runner: ubuntu-latest }
+          - { cpu: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - run: node scripts/release.ts check server "$GITHUB_REF_NAME"
+      - name: Check the tag names the server's version
+        if: startsWith(github.ref, 'refs/tags/server-v') && !inputs.preview
+        run: node scripts/release.ts check server "$GITHUB_REF_NAME"
+      - name: Build the server
+        if: ${{ !inputs.preview }}
+        run: node scripts/build-server.ts "$RUNNER_TEMP/server"
+      - name: Build the preview server
+        if: inputs.preview
+        run: node scripts/build-server.ts "$RUNNER_TEMP/server" "$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: botsman-server-${{ matrix.cpu }}
+          path: ${{ runner.temp }}/server/*
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    name: Publish the server
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # A tag publishes a release and the update manifest, and a preview publishes to the `preview` release.
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: botsman-server-*
+          path: ${{ runner.temp }}/server
+          merge-multiple: true
+      - name: Publish the release and its update manifest
+        if: ${{ !inputs.preview }}
+        run: node scripts/release.ts publish server "$GITHUB_REF_NAME" "$RUNNER_TEMP"/server/*.tar.gz
+      - name: Publish the preview and its update manifest
+        if: inputs.preview
+        run: |
+          node scripts/release.ts publish server preview "$RUNNER_TEMP"/server/*.tar.gz
+          echo "Server preview of $GITHUB_REF_NAME at ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"

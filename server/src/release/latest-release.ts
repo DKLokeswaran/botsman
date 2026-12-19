@@ -1,24 +1,16 @@
-import { execFile } from "node:child_process";
-import path from "node:path";
-import { promisify } from "node:util";
-import { compareVersions } from "@botsman/protocol";
-
 const CHECK_EVERY_MS = 24 * 3_600_000;
-const REPO_DIR = path.join(import.meta.dirname, "..", "..", "..");
-const RELEASE_TAG = /^refs\/tags\/server-v(\d+\.\d+\.\d+)$/;
+const REQUEST_TIMEOUT_MS = 30_000;
 
-// The tag refs on the git remote this checkout came from, so a fork sees its own releases.
-export async function remoteServerTags(): Promise<string[]> {
-  const { stdout } = await promisify(execFile)("git", ["ls-remote", "--tags", "--refs", "origin", "server-v*"], { cwd: REPO_DIR, timeout: 30_000 });
-  return stdout.split("\n").map((line) => line.split("\t")[1] ?? "");
+// The version in the repo's published server manifest. A fork's server reads the fork's own manifest.
+async function publishedServerVersion(repository: string): Promise<string | undefined> {
+  const response = await fetch(`https://github.com/${repository}/releases/download/updates/server.json`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  return response.ok ? manifestVersion(await response.json()) : undefined;
 }
 
-// The newest version among `refs/tags/server-v<major>.<minor>.<patch>` refs.
-export function newestServerVersion(refs: readonly string[]): string | undefined {
-  return refs
-    .flatMap((ref) => RELEASE_TAG.exec(ref)?.[1] ?? [])
-    .sort(compareVersions)
-    .at(-1);
+// The release version a server manifest names, or undefined when it names none.
+export function manifestVersion(manifest: unknown): string | undefined {
+  const version = (manifest as { version?: unknown } | null)?.version;
+  return typeof version === "string" && /^\d+\.\d+\.\d+$/.test(version) ? version : undefined;
 }
 
 // The newest server release, checked at startup and then once a day. A failed check, for example with no network,
@@ -26,25 +18,25 @@ export function newestServerVersion(refs: readonly string[]): string | undefined
 export class LatestRelease {
   #version: string | undefined;
   #timer: ReturnType<typeof setInterval> | undefined;
-  readonly #listTags: () => Promise<string[]>;
+  readonly #findVersion: (repository: string) => Promise<string | undefined>;
 
-  constructor(listTags: () => Promise<string[]> = remoteServerTags) {
-    this.#listTags = listTags;
+  constructor(findVersion: (repository: string) => Promise<string | undefined> = publishedServerVersion) {
+    this.#findVersion = findVersion;
   }
 
   get version(): string | undefined {
     return this.#version;
   }
 
-  start(): void {
-    void this.check();
-    this.#timer = setInterval(() => void this.check(), CHECK_EVERY_MS);
+  start(repository: string): void {
+    void this.check(repository);
+    this.#timer = setInterval(() => void this.check(repository), CHECK_EVERY_MS);
     this.#timer.unref();
   }
 
-  async check(): Promise<void> {
+  async check(repository: string): Promise<void> {
     try {
-      this.#version = newestServerVersion(await this.#listTags()) ?? this.#version;
+      this.#version = (await this.#findVersion(repository)) ?? this.#version;
     } catch {
       // The next check tries again.
     }

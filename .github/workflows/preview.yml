@@ -1,15 +1,22 @@
 name: Preview apps
 
-# Builds the preview apps from the branch picked in "Use workflow from" and publishes them to the `preview` release,
-# which only the preview apps read. Only someone with write access to the repo can start it.
+# Builds the preview apps and the preview server from the branch picked in "Use workflow from" and publishes them to the
+# `preview` release, which only preview apps and preview servers read. Only someone with write access to the repo can start it.
 on:
   workflow_dispatch:
     inputs:
-      apps:
-        description: Apps to build
-        type: choice
-        options: [both, android, windows]
-        default: both
+      android:
+        description: Android app
+        type: boolean
+        default: true
+      windows:
+        description: Windows app
+        type: boolean
+        default: true
+      server:
+        description: Server and web dashboard
+        type: boolean
+        default: true
 
 # Runs one at a time, so the last run started is the build the preview feed offers.
 concurrency:
@@ -21,7 +28,7 @@ permissions:
 
 jobs:
   android:
-    if: inputs.apps != 'windows'
+    if: inputs.android
     uses: ./.github/workflows/android.yml
     with:
       preview: true
@@ -30,10 +37,18 @@ jobs:
       contents: write
 
   windows:
-    if: inputs.apps != 'android'
+    if: inputs.windows
     uses: ./.github/workflows/windows.yml
     with:
       preview: true
     secrets: inherit
+    permissions:
+      contents: write
+
+  server:
+    if: inputs.server
+    uses: ./.github/workflows/server.yml
+    with:
+      preview: true
     permissions:
       contents: write

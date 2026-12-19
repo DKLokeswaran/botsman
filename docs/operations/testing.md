@@ -29,15 +29,15 @@ A test lives in the package whose behaviour it checks. A test belongs in `tests/
 
 A pull request runs these in GitHub Actions on every push. When it changes an app, it also builds that app once it's ready for review, and a draft builds only when a maintainer adds the `build-apps` label. A pull request merges only when these checks and the app builds pass. A pull request from a fork never builds the apps. A fork builds them in the fork as below.
 
-## Preview apps
+## Preview builds
 
 In the repo, or in a fork with Actions turned on:
 
 1. Push the branch.
-2. In GitHub Actions, open `Preview apps`, press Run workflow, pick the branch under "Use workflow from", and choose Android, Windows, or both.
-3. When the run finishes, install the build from the `preview` release, or from the run's artifacts when nothing was published.
+2. In GitHub Actions, open `Preview apps`, press Run workflow, pick the branch under "Use workflow from", and tick the parts the change touches: Android, Windows, and the server.
+3. When the run finishes, install the app build from the `preview` release, or from the run's artifacts when nothing was published.
 
-Preview apps are named Botsman Preview everywhere they show a name: the launcher or Start menu, the wordmark, alerts, Settings, and, on Windows, the window title and tray icon. A preview server's web dashboard is named Botsman Preview too. They have their own app id, data, and sign-in. Their version, such as `0.0.42-preview+0.2.0.abc1234`, names the run, the branch's own version, and the commit, and Settings shows it. [Releasing](releases.md#preview-apps) explains the version and the feed.
+Preview apps are named Botsman Preview everywhere they show a name: the launcher or Start menu, the wordmark, alerts, Settings, and, on Windows, the window title and tray icon. A preview server's web dashboard is named Botsman Preview too. They have their own app id, data, and sign-in. Their version, such as `0.0.42-preview+0.2.0.abc1234`, names the run, the branch's own version, and the commit, and Settings shows it. [Releasing](releases.md#preview-builds) explains the version and the feed.
 
 Publishing to the `preview` release needs the signing secrets listed in [releasing](releases.md#signing-keys). A fork sets up its own:
 
@@ -58,10 +58,12 @@ These build the real app's id and version, so they replace an installed real app
 
 ## Preview server
 
-On a machine with the real server, or any Linux machine that can run one, from a checkout of the repo or the fork:
+Build the branch as above with the server ticked. It needs no signing secrets. Then, on a machine with the real server, or any Linux machine that can run one:
 
 ```bash
-deploy/install.sh --preview <branch>
+curl -fsSL https://github.com/DKLokeswaran/botsman/releases/download/preview/install.sh | bash -s -- --preview
 ```
 
-It clones a second checkout into `~/botsman-preview`, checks out the branch, and runs it as the `botsman-preview` service on port 7601 with its data in `~/.botsman-preview`. The real server's service, port, and data stay as they are. Run the same command again after pushing more commits, or with another branch. [Running the server](server.md#preview-server) has the details, including TLS and removal.
+For a fork, put the fork's name in the address. The script then installs the fork's newest preview build.
+
+It runs as the `botsman-preview` service on port 7601 with its data in `~/.botsman-preview`. The real server's service, port, and data stay as they are. Run the same command again after a newer build. [Running the server](server.md#preview-server) has the details, including TLS and removal.

@@ -1,11 +1,16 @@
 import type { ModelInfo, Provider as ProviderView } from "@botsman/protocol";
 import { createModels, type CredentialStore, getSupportedThinkingLevels, type MutableModels, type Provider } from "@earendil-works/pi-ai";
+import { registerBunOAuthFlows } from "@earendil-works/pi-ai/bun-oauth";
 import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
 import { githubCopilotProvider } from "@earendil-works/pi-ai/providers/github-copilot";
 import { openaiProvider } from "@earendil-works/pi-ai/providers/openai";
 import { opencodeGoProvider } from "@earendil-works/pi-ai/providers/opencode-go";
 import { openrouterProvider } from "@earendil-works/pi-ai/providers/openrouter";
 import { notFound } from "../errors.ts";
+
+// Pi loads its sign-ins from separate files by default, which an installed server, packed into one file, doesn't have.
+// This builds them in. Pi named it after Bun, but it works on Node too.
+registerBunOAuthFlows();
 
 type Method = "api_key" | "oauth";
 
