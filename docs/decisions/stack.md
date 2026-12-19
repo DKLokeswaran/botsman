@@ -157,7 +157,7 @@ One command downloads a built server and starts it as a systemd user service. Th
 - An update replaces the program folder. The previous version isn't kept; a broken release is fixed by a newer one.
 - There is no `botsman` command. The install command covers installing and updating.
 - The script never deletes the clone an older server ran from, because it is the owner's folder. If a clone sits at `~/.local/lib/botsman` itself, the script stops and asks for it to be moved.
-- The apps give a server that runs from a clone its old command, `deploy/install.sh`, for the move. Such a server doesn't report its repo, and the clone's script stays on the repo it came from, so a fork's server never moves to another repo's builds.
+- The apps show every server the install command, including one that still runs from a clone. Such a server doesn't report its repo, so it gets the command for `DKLokeswaran/botsman`, even on a fork. Botsman has no outside users yet, so this case gets no handling of its own.
 - The program folder holds a built product, not a copy of the repo: the server is packed into one JavaScript file with everything it imports, so there is no source code and no `node_modules`.
 - The build brings its own Node, so the owner installs none and the server always runs on the version it was tested with. Each CPU type therefore has its own build.
 - Files the server needs beside its code are found through `server/src/release/product.ts`, which tells an installed server from a checkout. Pi's provider sign-ins load from separate files by default, so `provider-catalog.ts` registers them to be packed in.
