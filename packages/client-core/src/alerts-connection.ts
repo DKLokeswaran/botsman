@@ -106,3 +106,8 @@ export function alertText(appName: string, alert: Alert, bots: readonly Pick<Bot
   const template: string | undefined = ALERT_TEMPLATES[alert.kind];
   return { title: appName, body: (template ?? ALERTS_CONNECTION.unknownKindTemplate).replace("{bot}", name) };
 }
+
+// The bot whose chat a link such as `botsman://chat/<bot id>` opens. Preview apps use another scheme, so any is taken.
+export function chatLinkBotId(link: string): string | undefined {
+  return /^[a-z][a-z0-9+.-]*:\/\/chat\/([\w-]+)\/?$/i.exec(link)?.[1];
+}

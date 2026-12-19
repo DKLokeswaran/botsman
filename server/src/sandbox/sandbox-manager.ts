@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Connection, localDaemon, RemoteExecutionEnv } from "@earendil-works/pi-env";
+import { programPath } from "../release/product.ts";
 import { SANDBOX_DAEMON, sandboxArgs, type SandboxSpec } from "./bwrap-args.ts";
 
 export type SandboxStatus = { readonly ok: boolean; readonly reason: string | null };
@@ -17,7 +18,7 @@ type Live = { readonly key: string; readonly connection: Connection };
 export class SandboxManager {
   readonly status: SandboxStatus;
   readonly #bwrap: string;
-  readonly #daemon = localDaemon();
+  readonly #daemon = programPath("sandbox", "pi-env") ?? localDaemon();
   readonly #skillsDir: string;
   readonly #agentsDir: string;
   readonly #live = new Map<string, Live>();
@@ -81,7 +82,7 @@ export class SandboxManager {
 function explainFailure(stderr: string): string {
   const detail = stderr.trim();
   if (/setting up uid map|Permission denied|Operation not permitted/i.test(detail)) {
-    return `bwrap can't create a user namespace (${detail}). On Ubuntu 24.04 and later, install the AppArmor profile from deploy/apparmor-bwrap.`;
+    return `bwrap can't create a user namespace (${detail}). On Ubuntu 24.04 and later, run Botsman's install command again to install the AppArmor profile it needs.`;
   }
   return `bwrap failed: ${detail}`;
 }

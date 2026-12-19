@@ -6,9 +6,9 @@ const health = (fields: Partial<Health>): Health => ({ ok: true, version: "0.2.0
 
 describe("server version", () => {
   it("names the branch and commit a preview server runs", () => {
-    expect(serverVersionLine(health({}))).toBe("Server 0.2.0");
-    expect(serverVersionLine(health({ preview: true, branch: "fix-login", commit: "abc1234" }))).toBe("Server 0.2.0 · Preview of fix-login at abc1234");
-    expect(serverVersionLine(health({ preview: true }))).toBe("Server 0.2.0 · Preview");
+    expect(serverVersionLine(health({}))).toBe("Installed: 0.2.0");
+    expect(serverVersionLine(health({ preview: true, branch: "fix-login", commit: "abc1234" }))).toBe("Installed: 0.2.0 · Preview of fix-login at abc1234");
+    expect(serverVersionLine(health({ preview: true }))).toBe("Installed: 0.2.0 · Preview");
   });
 
   it("offers a newer release, but never to a preview server", () => {
@@ -18,19 +18,26 @@ describe("server version", () => {
     expect(serverUpdate(health({ latestVersion: "0.3.0", preview: true }))).toBeUndefined();
   });
 
-  it("gives the command that updates the server", () => {
-    expect(serverUpdateSteps(health({ latestVersion: "0.3.0" }))).toEqual({ text: "Server 0.3.0 is available. To update, run this in the Botsman folder on the server:", command: "deploy/install.sh" });
-    expect(serverUpdateSteps(undefined)).toEqual({ text: "To update, run this in the Botsman folder on the server:", command: "deploy/install.sh" });
+  it("compares the installed version with the newer release and gives the command that updates the server", () => {
+    const command = "curl -fsSL https://github.com/DKLokeswaran/botsman/releases/download/updates/install.sh | bash";
+    expect(serverUpdateSteps(health({ latestVersion: "0.3.0" }))).toEqual({
+      release: { title: "Update available", installed: "Installed: 0.2.0", latest: "New version: 0.3.0" },
+      text: "Run this on the server to update:",
+      command,
+    });
+    expect(serverUpdateSteps(undefined)).toEqual({ release: undefined, text: "Run this on the server to update:", command });
   });
 
-  it("tells a preview server to move to its branch's newest commit, never to the real server's release", () => {
-    expect(serverUpdateSteps(health({ preview: true, branch: "fix-login", latestVersion: "0.3.0" })).command).toBe("deploy/install.sh --preview fix-login");
-    expect(serverUpdateSteps(health({ preview: true })).command).toBe("deploy/install.sh --preview <branch>");
+  it("tells a preview server to move to the newest preview build, never to the real server's release", () => {
+    expect(serverUpdateSteps(health({ preview: true, branch: "fix-login", latestVersion: "0.3.0" }))).toEqual({
+      release: undefined,
+      text: "Run this on the server to update:",
+      command: "curl -fsSL https://github.com/DKLokeswaran/botsman/releases/download/preview/install.sh | bash -s -- --preview",
+    });
   });
 
-  it("quotes a branch name that the shell would split or run", () => {
-    expect(serverUpdateSteps(health({ preview: true, branch: "feature/a.b-c_d" })).command).toBe("deploy/install.sh --preview feature/a.b-c_d");
-    expect(serverUpdateSteps(health({ preview: true, branch: "x; id" })).command).toBe("deploy/install.sh --preview 'x; id'");
-    expect(serverUpdateSteps(health({ preview: true, branch: "it's$(id)" })).command).toBe("deploy/install.sh --preview 'it'\\''s$(id)'");
+  it("keeps a fork's server on the fork, and never puts an odd repo name in the command", () => {
+    expect(serverUpdateSteps(health({ repository: "someone/botsman.fork" })).command).toContain("https://github.com/someone/botsman.fork/releases/");
+    expect(serverUpdateSteps(health({ repository: "x/y; id" })).command).toContain("https://github.com/DKLokeswaran/botsman/releases/");
   });
 });

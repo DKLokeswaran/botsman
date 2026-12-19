@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { scriptModelProvider } from "../../src/testing/script-model.ts";
 import { BotsmanClient, HttpError, type StreamClient } from "../test-client.ts";
 import { PASSWORD, SCRIPT_MODEL_REF, setUpServer, startTestServer, type TestServer, waitForApproval } from "../helpers.ts";
-import { SERVER_VERSION } from "../../src/release/server-version.ts";
+import { SERVER_VERSION } from "../../src/release/product.ts";
 
 let server: TestServer;
 let mainId: string;

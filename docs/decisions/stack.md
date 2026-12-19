@@ -131,26 +131,47 @@ Three parts have their own version and their own tag.
 
 | Part | Tag | How it reaches the owner |
 | --- | --- | --- |
-| Server and web dashboard | `server-v<version>` | `deploy/install.sh` checks out the newest `server-v*` tag and builds the dashboard with Vite |
+| Server and web dashboard | `server-v<version>` | GitHub Actions builds the server with the dashboard in it, and `install.sh` downloads it |
 | Windows app | `windows-v<version>` | GitHub Actions builds the installer, and the server hands it to the app |
 | Android app | `android-v<version>` | GitHub Actions builds the APK, and the server hands it to the app |
 
-The dashboard shares the server's version because the server builds and serves it from its own checkout. It can't be released alone, and it can't fall out of step with the server. The Windows app runs the same `pc-ui` screens and still has its own version, because it holds Windows-only code and sits on a device that can lag behind. The shared packages have no version of their own. A change to one of them means a new release of each part it affects.
+The dashboard shares the server's version because each server build holds it. It can't be released alone, and it can't fall out of step with the server. The Windows app runs the same `pc-ui` screens and still has its own version, because it holds Windows-only code and sits on a device that can lag behind. The shared packages have no version of their own. A change to one of them means a new release of each part it affects.
 
 Each part's version lives in one file, and its release workflow refuses a tag that disagrees with it: `apps/android/app.json`, `apps/windows/src-tauri/tauri.conf.json`, and `server/package.json`. The server reads its version from `server/package.json` at startup. The `version` fields in the other `package.json` files and in `Cargo.toml` mean nothing.
 
-Updating a server takes a release, never whatever is newest on `main`. The server looks for a newer `server-v*` tag on its git remote once a day and reports it in `/api/health`. The apps and the dashboard show the update command in Settings, because an app can't update the server. Updating from an app is left for later.
+Updating a server takes a release, never whatever is newest on `main`. The server reads `server.json` from its repo's `updates` release once a day and reports the version in `/api/health`. The apps and the dashboard show the update command in Settings, because an app can't update the server. Updating from an app is left for later.
+
+### How the server is installed
+
+One command downloads a built server and starts it as a systemd user service. The same command updates it. The server runs directly on the host, and needs no Node, git, pnpm, or clone there.
+
+| Alternative | Why not |
+| --- | --- |
+| Docker | Bot sandboxes don't start in a container unless seccomp, AppArmor, and Docker's `/proc` protection are off. Each bot folder would have to be mounted in advance, bots would get the image's tools instead of the host's, and `host_bash` would need a privileged container. |
+| npm package | Node doesn't run TypeScript from `node_modules`, so it needs a compile step, and publishing needs an npm account. |
+| A script that clones | It still needs git, pnpm, and a build on the server. |
+| Single executable | It works, but Node still marks the feature as in development, and the Node servers surveyed ship a folder instead, as VS Code Server and code-server do. |
+| `.deb` package | Every update needs root, and it covers only Debian and Ubuntu. |
+
+- The program goes in `~/.local/lib/botsman`, apart from the data in `~/.botsman`, so replacing it can't touch data. It sits in the owner's home because the server runs as the owner and an update needs no root.
+- An update replaces the program folder. The previous version isn't kept; a broken release is fixed by a newer one.
+- There is no `botsman` command. The install command covers installing and updating.
+- The script never deletes the clone an older server ran from, because it is the owner's folder. If a clone sits at `~/.local/lib/botsman` itself, the script stops and asks for it to be moved.
+- The apps show every server the install command, including one that still runs from a clone. Such a server doesn't report its repo, so it gets the command for `DKLokeswaran/botsman`, even on a fork. Botsman has no outside users yet, so this case gets no handling of its own.
+- The program folder holds a built product, not a copy of the repo: the server is packed into one JavaScript file with everything it imports, so there is no source code and no `node_modules`.
+- The build brings its own Node, so the owner installs none and the server always runs on the version it was tested with. Each CPU type therefore has its own build.
+- Files the server needs beside its code are found through `server/src/release/product.ts`, which tells an installed server from a checkout. Pi's provider sign-ins load from separate files by default, so `provider-catalog.ts` registers them to be packed in.
 
 ### Preview builds
 
 Testing a change never takes a real version number, never replaces an installed app, and never runs on the real server.
 
 - **Preview apps** have their own app id, `dev.botsman.app.preview`, and name, Botsman Preview, so they install next to the real apps with their own data and sign-in. Both names are defined once, in `client-core` (`APP_NAME` and `PREVIEW_APP_NAME`), and the preview workflow writes the preview name into the app's config. Each app reads its shown name from its own config, the Expo app name on Android and the Tauri product name on Windows, and passes it to the shared code, which gives it to every screen. The web dashboard has no build of its own, so it takes the name of the server that served it: Botsman Preview on a preview server, Botsman otherwise. Their version is `0.0.<run number>-preview+<config version>.<commit>`. The run number leads, so previews are ordered by run whatever version each branch states, and no guess at the next release's version is needed. The config version and the commit after `+` name the code; semver ignores them when it orders versions. They update from their own feed, so the real apps only ever see real releases. Only someone with write access starts a preview build, by hand.
-- **A preview server** runs a branch from a second checkout under its own systemd unit, port, and data folder, started by `deploy/install.sh --preview <branch>`. It reports its version, branch, and commit. It is never offered a release; the apps tell its owner to run `deploy/install.sh --preview <branch>` again, with the branch quoted for the shell, to move it to the branch's newest commit.
+- **A preview server** runs the newest preview build under its own systemd unit, port, program folder, and data folder, installed by the `preview` release's install script with `--preview`. Like the preview apps, it takes the last build published, whichever branch that came from. It reports its version, branch, and commit, and is never offered a release. When an app needs a newer server, the "Update the server" screen shows the preview install command.
 
 All preview apps share one feed, and the last build published is the one they are offered. One maintainer publishes previews, so that is the build wanted. With several maintainers, a feed per branch would stop one person's preview replacing another's on their devices.
 
-[Releasing](../operations/releases.md#preview-apps), [running the server](../operations/server.md#preview-server), and [testing changes](../operations/testing.md) have the details.
+[Releasing](../operations/releases.md#preview-builds), [running the server](../operations/server.md#preview-server), and [testing changes](../operations/testing.md) have the details.
 
 A fix to one app needs only that app's tag. A fix to the server needs only the server's tag, and the apps offer no update.
 
@@ -168,7 +189,7 @@ The `protocol` package holds one whole number. It goes up only when a change bre
 
 The apps fetch updates from the repo's GitHub Releases. The repo is public, so they need no token, and every surveyed project with standalone clients updates them from a release host. The server takes no part in app updates.
 
-GitHub marks only one release in a repo as the latest, and Botsman has three lines of tags. So one release with the fixed tag `updates` holds a small manifest file for each app, and each app's release workflow replaces its manifest after the build is published. A manifest gives the app version, its protocol number, the file's address, and its signature or digest. An app installs a build only when the build is newer than itself and its protocol number is inside the range of the server it is connected to.
+GitHub marks only one release in a repo as the latest, and Botsman has three lines of tags. So one release with the fixed tag `updates` holds a small manifest file for each app and for the server, and each part's release workflow replaces its manifest after the build is published. A manifest gives the app version, its protocol number, the file's address, and its signature or digest. An app installs a build only when the build is newer than itself and its protocol number is inside the range of the server it is connected to.
 
 - **Windows.** Tauri's updater reads `windows.json` from the `updates` release. Tauri refuses an update without a valid signature, and that check can't be turned off.
 - **Android.** The app reads `android.json`, downloads the APK, checks its SHA-256 digest against the manifest, and installs it through Android's package installer. This needs the `REQUEST_INSTALL_PACKAGES` permission and the owner's "install unknown apps" grant. Android accepts the update only when both APKs carry the same signing key.
@@ -189,8 +210,8 @@ The repo is public, so standard GitHub-hosted runners are free.
 - The Windows installer and the Android APK build on their tag, when started by hand, and on a pull request that changes that app or the packages it uses. Tests and Markdown files don't count, because they never go into the app. A pull request builds when it's ready for review, and again on each push. A draft builds only with the `build-apps` label: adding the label builds it, and each push after that builds again until the label is removed. A pull request from a fork never builds them, label or not, because they take the slowest runners and would run anyone's code.
 - `main` takes changes only through a pull request, and only once three checks pass or are skipped: "Type checks, tests, and the dashboard build", "Build the APK" and "Build the installer". A skipped build counts as passed, which lets through a pull request with nothing for that app. The rule is a GitHub ruleset on `main`, with no one allowed to bypass it. A draft can't merge, so its builds wait until it's ready for review.
 - A push whose commit message contains `[skip ci]` runs no workflows at all. On a pull request, that leaves the required checks waiting, so it can't merge until the next push.
-- The `Preview apps` workflow builds and publishes preview apps from a chosen branch. It runs only when started by hand, which needs write access.
-- A `server-v*` tag runs a check that the tag names the version in `server/package.json`.
+- The `Preview apps` workflow builds and publishes preview apps and the preview server from a chosen branch. It runs only when started by hand, which needs write access.
+- A `server-v*` tag checks that it names the version in `server/package.json`, then builds and publishes the server for x64 and arm64. Every pull request builds the x64 server too, without publishing it.
 - Build artifacts are kept for a short time.
 - The Android and Windows workflows share the step that finds a pull request's changes, `.github/actions/changed-files`, and the release publishing in `scripts/release.ts`. Each keeps its own copy of the pull request condition, because GitHub reads a job's condition only from its workflow file.
 

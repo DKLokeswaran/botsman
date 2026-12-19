@@ -1,3 +1,4 @@
+import { chatLinkBotId } from "@botsman/client-core";
 import { useSyncExternalStore } from "react";
 
 // The screen the address bar names, read from the part after `#`. Hash routes work the same in a browser tab
@@ -18,6 +19,13 @@ export function useRoute(): Route {
 const at = (...parts: string[]) => `#/${parts.map(encodeURIComponent).join("/")}`;
 
 export const chatHref = (botId: string, messageId?: string) => (messageId === undefined ? at("chat", botId) : at("chat", botId, messageId));
+
+// Opens the chat a `botsman://chat/<bot id>` link names. Any other link is ignored.
+export function openChatLink(link: string): void {
+  const botId = chatLinkBotId(link);
+  if (botId !== undefined) window.location.hash = chatHref(botId);
+}
+
 export const botInfoHref = (botId: string) => at("bot", botId);
 export const botSettingsHref = (botId: string) => at("bot-settings", botId);
 export const memoryHref = (botId: string) => at("memory", botId);

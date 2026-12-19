@@ -3,7 +3,8 @@
 // misses a pong counts as dropped.
 use futures_util::{SinkExt, StreamExt};
 use crate::alerts_stream::{connection, Alert, AlertKind, AlertsClientMessage, AlertsServerMessage};
-use crate::toasts;
+use crate::chat_links::chat_link;
+use crate::notification;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -171,9 +172,7 @@ fn receive<R: Runtime>(app: &AppHandle<R>, text: &str) -> Received {
             let saved = keep_position(app, epoch, seq);
             notify(app, &saved, &alert);
         }
-        AlertsServerMessage::Waiting { approval_ids } => {
-            let _ = toasts::remove_settled(app, &approval_ids);
-        }
+        AlertsServerMessage::Waiting { approval_ids } => notification::remove_settled(app, &approval_ids),
         AlertsServerMessage::Pong => return Received::Pong,
         AlertsServerMessage::Error { error, .. } if error == "unauthorized" => {
             update(app, |saved| saved.token = None);
@@ -190,7 +189,8 @@ fn keep_position<R: Runtime>(app: &AppHandle<R>, epoch: String, seq: i64) -> Sav
     update(app, |saved| (saved.epoch, saved.seq) = (epoch, seq))
 }
 
-// Posts the alert, unless the window is in front, where the app already shows what needs the owner.
+// Posts the alert with a link to its bot's chat, unless the window is in front, where the app already shows what
+// needs the owner.
 fn notify<R: Runtime>(app: &AppHandle<R>, saved: &Saved, alert: &Alert) {
     if window_in_front(app) {
         return;
@@ -198,13 +198,12 @@ fn notify<R: Runtime>(app: &AppHandle<R>, saved: &Saved, alert: &Alert) {
     // The templates and names the app sent, with the protocol's wording for an unknown kind or bot.
     let name = saved.names.get(&alert.bot_id).map(String::as_str).unwrap_or(connection::UNNAMED_BOT);
     let template = saved.templates.get(alert.kind.as_str()).map(String::as_str).unwrap_or(connection::UNKNOWN_KIND_TEMPLATE);
-    // The product name, so a preview app's notifications say Botsman Preview.
-    let title = &app.package_info().name;
     let body = template.replace("{bot}", name);
-    let _ = match alert.kind {
-        AlertKind::Approval => toasts::show_approval(app, &alert.ref_id, title, &body),
-        _ => toasts::show(app, title, &body),
-    };
+    let link = chat_link(app, &alert.bot_id);
+    match alert.kind {
+        AlertKind::Approval => notification::show_approval(app, &alert.ref_id, &body, link.as_deref()),
+        _ => notification::show(app, &body, link.as_deref()),
+    }
 }
 
 fn window_in_front<R: Runtime>(app: &AppHandle<R>) -> bool {

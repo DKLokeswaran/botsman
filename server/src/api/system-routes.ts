@@ -1,17 +1,18 @@
 import { API, type AlertSettings, AlertSettingsUpdate, type Health, OLDEST_ACCEPTED_PROTOCOL, PROTOCOL_VERSION, type ProtocolRange, UsageQuery, type UsageReport } from "@botsman/protocol";
 import type { FastifyInstance } from "fastify";
-import { SERVER_VERSION } from "../release/server-version.ts";
+import { SERVER_VERSION } from "../release/product.ts";
 import type { Services } from "../services.ts";
 
 const PROTOCOL: ProtocolRange = { oldest: OLDEST_ACCEPTED_PROTOCOL, current: PROTOCOL_VERSION };
 
 // The server's state, version, and protocol range. Fields the server doesn't know are left out.
 function health(services: Services): Health {
-  const { commit, branch, preview } = services.config;
+  const { repository, commit, branch, preview } = services.config;
   const latestVersion = services.latestRelease.version;
   return {
     ok: services.sandbox.status.ok,
     version: SERVER_VERSION,
+    ...(repository === undefined ? {} : { repository }),
     ...(commit === undefined ? {} : { commit }),
     ...(branch === undefined ? {} : { branch }),
     preview,

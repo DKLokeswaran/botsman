@@ -38,7 +38,9 @@ jobs:
         continue-on-error: true
       - run: pnpm -r --no-bail --no-sort --workspace-concurrency=1 test
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-      - run: pnpm --filter @botsman/web build
+      # Builds the dashboard and the server as they are published, and starts the result once.
+      - name: Build the server
+        run: node scripts/build-server.ts "$RUNNER_TEMP/server"
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
       - name: Bundle the Android app's JavaScript
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}

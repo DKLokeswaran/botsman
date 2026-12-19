@@ -5,39 +5,62 @@
 On the server, as the owner's user:
 
 ```bash
-git clone <repo> botsman && cd botsman
-deploy/install.sh
+curl -fsSL https://github.com/DKLokeswaran/botsman/releases/download/updates/install.sh | bash
 ```
 
-The script:
+It needs no Node, git, or pnpm, and no clone of the repo, and nothing is built on the server. It runs on 64-bit Intel, AMD, and Arm Linux machines. A fork's server installs from the same address with the fork's name in it.
 
-1. Checks out the newest server release, the highest `server-v<major>.<minor>.<patch>` tag on `origin`, then carries on with that release's own copy of the script. Tags with anything after the version, such as `-rc`, are ignored. With no such tag on `origin` it stops. Local changes to tracked files stop it too, until they are committed or discarded.
-2. Checks for Node 24. If pnpm 12.18.0 is not on the `PATH`, installs it under `~/.local`, which works when Node is installed system-wide.
+The script, `deploy/install.sh` in the repo:
+
+1. Checks for the `curl`, `tar`, `sha256sum`, and `systemctl` commands, and that there is a build for the machine's CPU type.
+2. Downloads the newest published server for that CPU type, checks it against its SHA-256 digest, and unpacks it next to the program folder. If any of this fails, it stops, and a server that is already running isn't touched.
 3. Installs bubblewrap through `apt-get`, after refreshing the package lists, if it is missing. This needs `sudo`.
-4. On hosts that restrict user namespaces, such as Ubuntu 24.04 and later, installs `deploy/apparmor-bwrap` as `/etc/apparmor.d/bwrap` and loads it, unless `bwrap` can already create a sandbox. This needs `sudo`. Because the check tries `bwrap` itself, running the script again loads a profile that was copied but failed to load. If `bwrap` still fails after loading, the script prints a warning and carries on.
-5. Runs `pnpm install --frozen-lockfile` for the server and the web dashboard, leaving out the Windows and Android apps.
-6. Builds the web dashboard into `apps/web/dist`, which the server serves under `/app`.
-7. Installs `deploy/botsman.service` as the `botsman` systemd user unit, with the commit it checked out, then starts or restarts it and turns on lingering so it keeps running after the owner logs out. Lingering uses `sudo` when logind refuses it without. If that fails too, the script prints the command to run by hand and carries on.
+4. On hosts that restrict user namespaces, such as Ubuntu 24.04 and later, installs the build's `setup/apparmor-bwrap` as `/etc/apparmor.d/bwrap` and loads it, unless `bwrap` can already create a sandbox. This needs `sudo`. Because the check tries `bwrap` itself, running the script again loads a profile that was copied but failed to load. If `bwrap` still fails after loading, the script prints a warning and carries on.
+5. Stops the service if there is one, puts the new program folder in place of the old one, and writes the `botsman` systemd user unit from the build's `setup/botsman.service`. From here until the service has started, Ctrl-C and a closed terminal don't stop the script, so neither can leave the server without its program.
+6. Starts the service and turns on lingering so it keeps running after the owner logs out. Lingering uses `sudo` when logind refuses it without. If that fails too, the script prints the command to run by hand and carries on.
 
-Nothing else needs root. Ubuntu adds `~/.local/bin` to the `PATH` at the next login, so `pnpm` is on hand for commands such as the backup. The server runs its TypeScript sources directly on Node 24, with no build step. The dashboard is the only part the install builds.
+Nothing else needs root.
+
+| Folder | Holds | On an update |
+| --- | --- | --- |
+| `~/.local/lib/botsman` | The program | Replaced |
+| `~/.botsman` | All data: accounts, bots, chats, memory, and keys | Kept |
+| `~/.botsman-backups` | Backups | Kept |
+
+The program folder holds the built server and no source code. Keep nothing of your own in it, because every update replaces it. If a git clone sits there, the script stops and asks for it to be moved.
+
+| In the program folder | What it is |
+| --- | --- |
+| `node` | The server's own copy of Node |
+| `out/` | The server and the backup command, each built into one JavaScript file |
+| `dashboard/` | The built web dashboard |
+| `sandbox/pi-env` | The helper that runs inside each bot's sandbox |
+| `setup/` | The systemd unit and AppArmor profile the install script uses |
+| `product.json` | The version, the repo and commit it was built from, and a preview's branch |
+| `licenses.txt` | The licences of Node, the fonts, and every package built in |
 
 If sandboxes don't work, the server still starts, explains why in `/api/health`, and refuses to run bots.
 
 ## Web dashboard
 
-The dashboard is at `/app/` on the server's address, and the bare address sends a browser there. If the dashboard's files are missing, `/app/` answers 503 with `dashboard_missing`. Running `deploy/install.sh` again builds them.
+The dashboard is at `/app/` on the server's address, and the bare address sends a browser there. If the dashboard's files are missing, `/app/` answers 503 with `dashboard_missing`. Running the install command again restores them.
 
 ## Updating
 
-```bash
-deploy/install.sh
-```
+Run the install command again, from any folder. It replaces the program with the newest release and restarts the service. The server and the dashboard always come from the same release. The previous version isn't kept.
 
-Run it in the server's Botsman folder. It checks out the newest `server-v<major>.<minor>.<patch>` tag on `origin`, never the newest commit on `main`, rebuilds the dashboard, and restarts the service. The server and the dashboard always come from the same release. It reads the tags from `origin` each time, so a tag deleted or moved there is never installed from an earlier fetch, and a tag that was never pushed is ignored.
+The server looks for a newer release when it starts and once a day after, by reading `server.json` from the `updates` release of the repo it was published in, so a fork's server sees the fork's releases. `/api/health` reports the newest release it found as `latestVersion`, and the repo as `repository`. When the release is newer than the running version, the server section of Settings, in both apps and the dashboard, shows both versions and the install command, with a button to copy it. A server that still runs from a clone reports no `repository`, so it gets the command for `DKLokeswaran/botsman`. The "Update the server" screen, shown when an app is too new for the server, shows the same command, or the preview one when the server is a preview server. The apps learn about a release when they connect, and can't update the server themselves. A server run straight from a checkout never looks for releases.
 
-A server installed before server releases existed has an install script that doesn't check out releases. Update it once with `git pull` followed by `deploy/install.sh`; after that, `deploy/install.sh` alone updates it.
+### Servers that run from a clone
 
-The server looks for a newer release when it starts and once a day after, with `git ls-remote` on the checkout's `origin`, so a server installed from a fork sees the fork's releases. `/api/health` reports the newest release it found as `latestVersion`. When it is newer than the running version, the server section of Settings, in both apps and the dashboard, says so and shows the command above. The "Update the server" screen, shown when an app is too new for the server, shows the same command, or `deploy/install.sh --preview <branch>` when the server is a preview server. The apps learn about a release when they connect, and can't update the server themselves.
+Servers 0.1.0 and 0.2.0 were installed with `git clone` and run from that clone. Either of these moves one to the program folder:
+
+- Run `deploy/install.sh` in the clone, as for any earlier update. It checks out the newest release and hands over to that release's script.
+- Run the install command above.
+
+Before the switch, the script writes a backup to the server's backup folder without removing any older one, and stops with nothing changed if the backup fails. It finds the data and backup folders from the service's settings, so ones set in a systemd override are used. The data folder, port, and service name stay the same, so the apps, sign-ins, and TLS setup carry on. The script never changes or deletes the clone beyond that checkout. Once the server has moved, the clone can be deleted.
+
+A server older than 0.1.0 has an install script that doesn't check out releases. Use the install command above.
 
 ## Stopping
 
@@ -45,29 +68,33 @@ On `SIGTERM`, which `systemctl --user stop` and a restart send, the server close
 
 ## Preview server
 
-A preview server runs a branch under test on the same machine as the real server, without touching the real server's service, port, or data.
+A preview server runs a branch under test on the same machine as the real server, without touching the real server's service, port, or data. First build the branch with the [Preview apps workflow](releases.md#preview-builds), with the server ticked. Then, on the server:
 
 ```bash
-deploy/install.sh --preview <branch>
+curl -fsSL https://github.com/DKLokeswaran/botsman/releases/download/preview/install.sh | bash -s -- --preview
 ```
 
-Run it from the real server's checkout. It differs from the real server like this:
+It installs the newest preview build, whichever branch that came from, as the preview apps do. Run it again after a newer build. It takes no branch name, and refuses one. The script comes from the preview build too, so a change to the install itself can be tried the same way.
+
+It differs from the real server like this:
 
 | | Real server | Preview server |
 | --- | --- | --- |
-| Code | Newest `server-v*` tag in the Botsman folder | The branch, from `origin`, in `~/botsman-preview`, which the first run clones |
+| Code | Newest server release, in `~/.local/lib/botsman` | Newest preview build, in `~/.local/lib/botsman-preview` |
 | systemd user unit | `botsman` | `botsman-preview` |
 | Port | 7600 | 7601 |
 | Data | `~/.botsman` | `~/.botsman-preview` |
 | Backups | `~/.botsman-backups` | `~/.botsman-preview-backups` |
-| `/api/health` | Version and commit | Version, commit, branch, and `preview: true` |
+| `/api/health` | Version, repo, and commit | Version, repo, commit, branch, and `preview: true` |
 | Release check | Daily | None |
 
-Each run fetches the branch again and checks out its newest commit, throwing away changes made by hand in `~/botsman-preview`. The install steps come from the script being run, not from the branch, so testing an old branch never touches the real server's unit. Settings shows a preview server as "Server 0.2.0 · Preview of fix-login at abc1234", and never offers it a release.
+Settings shows a preview server as "Installed: 0.2.0 · Preview of fix-login at abc1234", and never offers it a release.
 
-The preview server needs its own TLS address, for example `tailscale serve --bg --https=8443 http://127.0.0.1:7601`. Sign the preview apps in to it, so code under test never reaches the real server or the real apps. Its backups run like the real server's. A backup by hand needs its folders: `BOTSMAN_DATA_DIR=~/.botsman-preview BOTSMAN_BACKUP_DIR=~/.botsman-preview-backups pnpm --filter @botsman/server backup`.
+The preview server needs its own TLS address, for example `tailscale serve --bg --https=8443 http://127.0.0.1:7601`. Sign the preview apps in to it, so code under test never reaches the real server or the real apps. Its backups run like the real server's.
 
-Remove it with `systemctl --user disable --now botsman-preview`, then delete `~/botsman-preview` and `~/.botsman-preview` if they are no longer wanted.
+A preview server that runs from `~/botsman-preview`, the clone that older install scripts made, moves to its program folder with the preview install command above, with the same backup first as [a real server](#servers-that-run-from-a-clone). `deploy/install.sh` without `--preview` updates the real server, even when run in that clone. The clone can then be deleted.
+
+Remove a preview server with `systemctl --user disable --now botsman-preview`, then delete `~/.local/lib/botsman-preview` and `~/.botsman-preview` if they are no longer wanted.
 
 ## TLS
 
@@ -81,7 +108,7 @@ The server listens on `127.0.0.1:7600` and accepts only HTTPS requests. Every re
 
 ## Settings
 
-The systemd unit sets these as `Environment=` lines. The install script fills in the port, the data and backup folders, the commit, the branch, and the preview flag.
+The systemd unit sets these as `Environment=` lines. The install script fills in the port, the data and backup folders, and the preview flag, and rewrites the unit on every update. Put your own settings in a systemd override, with `systemctl --user edit botsman`, which updates leave alone.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -93,9 +120,8 @@ The systemd unit sets these as `Environment=` lines. The install script fills in
 | `BOTSMAN_BACKUP_DIR` | `~/.botsman-backups` | Where nightly backups go |
 | `BOTSMAN_BACKUP_HOUR` | `3` | Local hour of the nightly backup, 0 to 23 |
 | `BOTSMAN_BACKUP_KEEP` | `7` | Backups kept, 1 to 365; older ones are removed |
-| `BOTSMAN_DASHBOARD_DIR` | `apps/web/dist` in the repo | The built web dashboard's files |
+| `BOTSMAN_DASHBOARD_DIR` | `dashboard` in the program folder, or `apps/web/dist` in a checkout | The built web dashboard's files |
 | `BOTSMAN_SCRIPT_MODEL` | unset | `1` adds the scripted test model. Tests only. |
-| `BOTSMAN_COMMIT`, `BOTSMAN_BRANCH` | unset | The commit and branch the install script checked out, reported in `/api/health` |
 | `BOTSMAN_PREVIEW` | unset | `1` marks a preview server, which reports `preview: true` and never looks for releases |
 
 A number setting outside its range, or not a whole number, stops the server at startup with the reason.
@@ -104,7 +130,7 @@ The server never reads model provider keys from its environment. Keys and sign-i
 
 ## Backups
 
-Every night at `BOTSMAN_BACKUP_HOUR`, the server writes one backup folder named after the time, and keeps the newest `BOTSMAN_BACKUP_KEEP`. To write one now: `pnpm --filter @botsman/server backup`.
+Every night at `BOTSMAN_BACKUP_HOUR`, the server writes one backup folder named after the time, and keeps the newest `BOTSMAN_BACKUP_KEEP`. To write one now: `~/.local/lib/botsman/node ~/.local/lib/botsman/out/backup.js`. For a preview server: `BOTSMAN_DATA_DIR=~/.botsman-preview BOTSMAN_BACKUP_DIR=~/.botsman-preview-backups ~/.local/lib/botsman-preview/node ~/.local/lib/botsman-preview/out/backup.js`.
 
 | In a backup | How it is copied |
 | --- | --- |
