@@ -14,10 +14,12 @@ export type AlertsConnectionOptions = {
 };
 
 // Follows the alerts stream while an app is open. After a drop it sends where it left off, so missed alerts arrive
-// once; after a reset only the approvals that still wait arrive.
+// once; after a reset only the approvals that still wait arrive. The first connect's catch-up is not passed on, since
+// the app shows what already waits on its own screens.
 export class AlertsConnection {
   readonly #options: AlertsConnectionOptions;
   #position = { epoch: "", seq: 0 };
+  #caughtUp = false;
   #socket: SocketLike | undefined;
   #running = false;
   #retryMs: number = firstRetryMs;
@@ -63,13 +65,13 @@ export class AlertsConnection {
 
   #receive(message: AlertsServerMessage): void {
     if (message.type === "pong") return clearTimeout(this.#pongTimer);
-    if (message.type === "ready") this.#retryMs = firstRetryMs;
+    if (message.type === "ready") [this.#retryMs, this.#caughtUp] = [firstRetryMs, true];
     if (message.type === "alert" || message.type === "reset") {
       this.#retryMs = firstRetryMs;
       this.#position = { epoch: message.epoch, seq: message.seq };
     }
     if (message.type === "waiting") this.#options.onWaiting(message.approvalIds);
-    if (message.type === "alert") this.#options.onAlert(message.alert);
+    if (message.type === "alert" && this.#caughtUp) this.#options.onAlert(message.alert);
   }
 
   #retry(): void {

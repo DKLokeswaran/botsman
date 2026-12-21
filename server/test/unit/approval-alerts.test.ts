@@ -8,16 +8,16 @@ const WAIT_MS = 60_000;
 describe("approval alerts", () => {
   let db: Database;
   let now: number;
-  let onSince: number | undefined;
+  let wanted: boolean;
   let store: ApprovalStore;
   let approvalAlerts: ApprovalAlerts;
 
   beforeEach(() => {
     db = openDatabase(":memory:");
     now = 1_000;
-    onSince = 0;
+    wanted = true;
     store = new ApprovalStore(db, () => now);
-    approvalAlerts = new ApprovalAlerts(store, () => onSince, () => now);
+    approvalAlerts = new ApprovalAlerts(store, () => wanted, () => now);
   });
   afterEach(() => db.close());
 
@@ -37,19 +37,18 @@ describe("approval alerts", () => {
 
   it("raises no alert again for an approval past its wait, or while the owner has approval alerts off", () => {
     ask("1");
-    onSince = undefined;
+    wanted = false;
     expect(approvalAlerts.waiting()).toEqual([]);
-    onSince = 0;
+    wanted = true;
     now += WAIT_MS;
     expect(approvalAlerts.waiting()).toEqual([]);
   });
 
-  it("raises no alert for an approval that came while approval alerts were off", () => {
-    ask("1");
-    now += 1;
-    onSince = now;
-    const later = ask("2");
-    expect(approvalAlerts.waiting()).toEqual([approvalAlert(later)]);
+  it("raises no alert again for an approval that raised none when it came, however the setting changed since", () => {
+    const quiet = ask("1");
+    store.markNotAlerted(quiet.id);
+    const alerted = ask("2");
+    expect(approvalAlerts.waiting()).toEqual([approvalAlert(alerted)]);
   });
 
   it("drops a missed alert once its approval is settled, and keeps every other kind", () => {

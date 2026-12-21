@@ -531,6 +531,12 @@ describe("alerts stream", () => {
     expect((await server.client.approvals()).approvals.some((approval) => approval.botId === bot.id)).toBe(true);
     expect(alerts.currentSeq(ALERTS_STREAM)).toBe(before);
     await server.client.request("PATCH", "/api/settings/alerts", { approval: true });
+    // Turned back on, it still raises nothing for the approval that came while it was off.
+    const quiet = (await server.client.approvals()).approvals.find((approval) => approval.botId === bot.id)!;
+    const back = await openAlerts("before-the-restart", 7);
+    await back.until("ready");
+    expect(back.received.some((message) => message.alert?.refId === quiet.id)).toBe(false);
+    back.close();
     await server.client.stop(bot.id);
   });
 });

@@ -8,7 +8,7 @@ describe("alerts connection", () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
 
-  it("passes on alerts and the approvals that still wait", async () => {
+  it("passes on alerts after the first catch-up, and the approvals that still wait", async () => {
     const socket: SocketLike = { send: () => {}, close: () => {}, onopen: null, onmessage: null, onclose: null, onerror: null };
     const heard: unknown[] = [];
     const connection = new AlertsConnection({
@@ -21,10 +21,15 @@ describe("alerts connection", () => {
     connection.start();
     await vi.advanceTimersByTimeAsync(0);
     const receive = (message: AlertsServerMessage) => socket.onmessage?.({ data: JSON.stringify(message) });
+    receive({ type: "reset", epoch: "e", seq: 0 });
+    receive({ type: "alert", epoch: "e", seq: 0, alert: alert("a0") });
+    receive({ type: "waiting", approvalIds: ["a0"] });
+    receive({ type: "ready" });
     receive({ type: "alert", epoch: "e", seq: 1, alert: alert("a1") });
-    receive({ type: "waiting", approvalIds: ["a1"] });
+    receive({ type: "waiting", approvalIds: ["a0", "a1"] });
     connection.stop();
-    expect(heard).toEqual(["a1", ["a1"]]);
+    // What already waited at the first connect is on the app's own screens, so only the later alert is passed on.
+    expect(heard).toEqual([["a0"], "a1", ["a0", "a1"]]);
   });
 });
 

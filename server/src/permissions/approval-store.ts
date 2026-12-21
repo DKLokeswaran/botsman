@@ -73,6 +73,16 @@ export class ApprovalStore {
     return this.get(id);
   }
 
+  // Records that an approval raised no alert, so none is raised for it later either.
+  markNotAlerted(id: string): void {
+    this.#db.prepare("UPDATE approvals SET alerted = 0 WHERE id = ?").run(id);
+  }
+
+  alerted(id: string): boolean {
+    const row = this.#db.prepare("SELECT alerted FROM approvals WHERE id = ?").get(id) as Row | undefined;
+    return row?.alerted === 1;
+  }
+
   pendingIds(botId?: string): string[] {
     const rows = this.#db.prepare("SELECT id, bot_id FROM approvals WHERE status = 'pending'").all() as Row[];
     return rows.filter((row) => botId === undefined || row.bot_id === botId).map((row) => String(row.id));

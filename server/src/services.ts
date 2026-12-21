@@ -63,12 +63,15 @@ function createRoutineService({ db, engine, registry, publish, alert, usage, log
   });
 }
 
-// The alerts stream and the owner's alert choices. A kind the owner turned off never reaches the stream.
+// The alerts stream and the owner's alert choices. A kind the owner turned off never reaches the stream, and
+// `publishAlert` says whether the alert did.
 function createAlerts(db: Database) {
   const alerts = new StreamHub<Alert>();
   const alertSettings = new AlertSettingsStore(db);
-  const publishAlert = (alert: Alert) => {
-    if (alertSettings.wants(alert.kind)) alerts.publish(ALERTS_STREAM, alert);
+  const publishAlert = (alert: Alert): boolean => {
+    if (!alertSettings.wants(alert.kind)) return false;
+    alerts.publish(ALERTS_STREAM, alert);
+    return true;
   };
   const alert = (kind: Alert["kind"], botId: string, refId: string) => publishAlert({ id: randomUUID(), kind, botId, refId, createdAt: Date.now() });
   return { alerts, alertSettings, publishAlert, alert };
@@ -110,10 +113,10 @@ export async function createServices(config: Config, options: ServiceOptions = {
   const memoryEdits = new MemoryEdits(memoryFiles);
   const policy = new PermissionPolicy(approvalStore, (bot, toolName, args) => memoryEdits.describe(bot, toolName, args), (approval: Approval) => {
     publish({ type: "approval", approval });
-    if (approval.status === "pending") publishAlert(approvalAlert(approval));
+    if (approval.status === "pending" && !publishAlert(approvalAlert(approval))) approvalStore.markNotAlerted(approval.id);
     feed.refreshLive(approval.botId);
   });
-  const approvalAlerts = new ApprovalAlerts(approvalStore, () => alertSettings.onSince("approval"));
+  const approvalAlerts = new ApprovalAlerts(approvalStore, () => alertSettings.wants("approval"));
   const logins = new ProviderLogins(catalog, () => deviceId(db), (login) => publish({ type: "login", login }));
 
   // The engine calls into routines, which need the engine, so the engine reaches them through this late binding.

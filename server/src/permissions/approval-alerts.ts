@@ -10,13 +10,12 @@ export function approvalAlert(approval: Approval): Alert {
 // and not with ones already settled.
 export class ApprovalAlerts {
   readonly #store: ApprovalStore;
-  readonly #alertsOnSince: () => number | undefined;
+  readonly #wanted: () => boolean;
   readonly #now: () => number;
 
-  // `alertsOnSince` says when the owner last turned approval alerts on, or undefined while they are off.
-  constructor(store: ApprovalStore, alertsOnSince: () => number | undefined, now: () => number = Date.now) {
+  constructor(store: ApprovalStore, wanted: () => boolean, now: () => number = Date.now) {
     this.#store = store;
-    this.#alertsOnSince = alertsOnSince;
+    this.#wanted = wanted;
     this.#now = now;
   }
 
@@ -25,12 +24,11 @@ export class ApprovalAlerts {
   }
 
   // An alert for each approval that still waits, oldest first. An approval past its wait is about to expire, so it
-  // raises none. Neither does one that came while the owner had approval alerts off, nor any while they are off.
+  // raises none. Neither does one that raised no alert when it came, nor any while the owner has approval alerts off.
   waiting(): Alert[] {
-    const since = this.#alertsOnSince();
-    if (since === undefined) return [];
+    if (!this.#wanted()) return [];
     const approvals = this.waitingIds().map((id) => this.#store.get(id));
-    const due = approvals.filter((approval) => approval.createdAt >= since && approval.expiresAt > this.#now());
+    const due = approvals.filter((approval) => this.#store.alerted(approval.id) && approval.expiresAt > this.#now());
     return due.sort((a, b) => a.createdAt - b.createdAt).map(approvalAlert);
   }
 

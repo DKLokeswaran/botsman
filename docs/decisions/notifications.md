@@ -75,13 +75,13 @@ An approval's notification is in the `approvals` group with the approval's id as
 
 The open page's WebSocket carries alerts, and the browser shows them as notifications after the owner allows them once. Notifications arrive only while the site is open in a tab. Nothing arrives after the tab closes.
 
-The page follows the alerts stream through `client-core` and shows a notification only while it isn't in front, since the page itself already shows what needs the owner. A click brings the page forward on that bot's chat. The page closes its approval notifications when it is closed or reloaded, because a later page can't reach them. Each notification is tagged with its alert's id, so a second tab, or a page reloaded in the background, replaces a notification for the same alert instead of adding another. Settings asks for the browser's permission with a Turn on button, and says when the browser has blocked it.
+The page follows the alerts stream through `client-core` and shows a notification only while it isn't in front, since the page itself already shows what needs the owner. A click brings the page forward on that bot's chat. The page closes its approval notifications when it is closed or reloaded, because a later page can't reach them. A page that has just opened shows no notification for alerts it catches up on, since its own screens already show what waits. After a later drop or a server restart, it notifies what it missed, once per approval. Settings asks for the browser's permission with a Turn on button, and says when the browser has blocked it.
 
 ## Alert settings
 
 The owner turns each alert type on or off in the apps. The server stores these settings, so one choice applies to every device. The server leaves a type that is off out of the alerts stream. This follows the rule that state lives on the server.
 
-Every type starts on. The settings live in `server.db`, are read and changed at `/api/settings/alerts`, and reach every open app through the `server` stream. An alert that was off when it happened is not sent later when the type is turned back on. The server keeps the time each type was last turned on, so a device that catches up on waiting approvals gets none that came while approval alerts were off.
+Every type starts on. The settings live in `server.db`, are read and changed at `/api/settings/alerts`, and reach every open app through the `server` stream. An alert that was off when it happened is not sent later when the type is turned back on. The server records on each approval whether it raised an alert, so a device that catches up on waiting approvals gets none that came while approval alerts were off.
 
 Settings lists the types that can happen so far: approvals, failures (a reply or a routine run), routine results, and new routines a bot created. A routine result alerts only when both its routine's own alert and the routine results type are on.
 
