@@ -143,6 +143,9 @@ const MIGRATIONS: readonly string[] = [
   `,
   // The tokens each routine run used and what they cost, as JSON.
   `ALTER TABLE routine_runs ADD COLUMN usage TEXT;`,
+  // Whether an approval raises an alert, decided when it is created: not while the owner has approval alerts off.
+  // Approvals from before this count as alerted.
+  `ALTER TABLE approvals ADD COLUMN alerted INTEGER NOT NULL DEFAULT 1;`,
 ];
 
 // Opens server.db and brings its schema up to date.

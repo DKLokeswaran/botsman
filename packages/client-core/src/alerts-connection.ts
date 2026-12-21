@@ -9,13 +9,17 @@ export type AlertsConnectionOptions = {
   createSocket: (url: string) => SocketLike;
   token: () => Promise<string>;
   onAlert: (alert: Alert) => void;
+  // Hears the ids of every approval that still waits, on each connect and whenever one is settled.
+  onWaiting: (approvalIds: readonly string[]) => void;
 };
 
 // Follows the alerts stream while an app is open. After a drop it sends where it left off, so missed alerts arrive
-// once; a reset means they can't, and the app's other screens already show what waits.
+// once; after a reset only the approvals that still wait arrive. The first connect's catch-up is not passed on, since
+// the app shows what already waits on its own screens.
 export class AlertsConnection {
   readonly #options: AlertsConnectionOptions;
   #position = { epoch: "", seq: 0 };
+  #quiet = false;
   #socket: SocketLike | undefined;
   #running = false;
   #retryMs: number = firstRetryMs;
@@ -45,6 +49,8 @@ export class AlertsConnection {
     if (token === undefined) return this.#retry();
     const socket = this.#options.createSocket(this.#options.url);
     this.#socket = socket;
+    // Only the first connect has no place in the stream, and its catch-up is what the app already shows.
+    this.#quiet = this.#position.epoch === "";
     socket.onopen = () => socket.send(JSON.stringify({ type: "hello", token, ...this.#position }));
     socket.onmessage = (event: { data: unknown }) => this.#receive(JSON.parse(String(event.data)) as AlertsServerMessage);
     socket.onclose = () => this.#socket === socket && this.#retry();
@@ -61,12 +67,13 @@ export class AlertsConnection {
 
   #receive(message: AlertsServerMessage): void {
     if (message.type === "pong") return clearTimeout(this.#pongTimer);
-    if (message.type === "ready") this.#retryMs = firstRetryMs;
+    if (message.type === "ready") [this.#retryMs, this.#quiet] = [firstRetryMs, false];
     if (message.type === "alert" || message.type === "reset") {
       this.#retryMs = firstRetryMs;
       this.#position = { epoch: message.epoch, seq: message.seq };
     }
-    if (message.type === "alert") this.#options.onAlert(message.alert);
+    if (message.type === "waiting") this.#options.onWaiting(message.approvalIds);
+    if (message.type === "alert" && !this.#quiet) this.#options.onAlert(message.alert);
   }
 
   #retry(): void {

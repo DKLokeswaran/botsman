@@ -94,6 +94,11 @@ pub enum AlertsServerMessage {
         epoch: String,
         seq: i64,
     },
+    #[serde(rename = "waiting")]
+    Waiting {
+        #[serde(rename = "approvalIds")]
+        approval_ids: Vec<String>,
+    },
     #[serde(rename = "ready")]
     Ready,
     #[serde(rename = "pong")]

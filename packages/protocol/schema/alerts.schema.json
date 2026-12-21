@@ -163,6 +163,25 @@
           "type": "object",
           "properties": {
             "type": {
+              "const": "waiting"
+            },
+            "approvalIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "approvalIds"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
               "const": "ready"
             }
           },

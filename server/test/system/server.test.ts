@@ -2,7 +2,7 @@ import { ALERTS_STREAM } from "../../src/services.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { chatStream } from "@botsman/protocol";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { scriptModelProvider } from "../../src/testing/script-model.ts";
 import { BotsmanClient, HttpError, type StreamClient } from "../test-client.ts";
 import { PASSWORD, SCRIPT_MODEL_REF, setUpServer, startTestServer, type TestServer, waitForApproval } from "../helpers.ts";
@@ -27,6 +27,19 @@ async function openChat(botId: string): Promise<{ stream: StreamClient; chat: st
   stream.subscribe(chat);
   await stream.waitFor((message) => message.type === "snapshot" && message.stream === chat);
   return { stream, chat };
+}
+
+type AlertsMessage = { type: string; seq?: number; approvalIds?: string[]; alert?: { refId: string } };
+
+// Opens the alerts stream from a place in it, and keeps every message.
+async function openAlerts(epoch: string, seq: number) {
+  const socket = new WebSocket(`${server.baseUrl.replace("http", "ws")}/api/alerts`, { headers: { "x-forwarded-proto": "https" } } as unknown as string[]);
+  const received: AlertsMessage[] = [];
+  socket.onmessage = (event) => received.push(JSON.parse(String(event.data)));
+  await new Promise((resolve) => (socket.onopen = resolve));
+  socket.send(JSON.stringify({ type: "hello", token: server.client.tokens!.accessToken, epoch, seq }));
+  const until = (type: string) => vi.waitFor(() => expect(received.map((message) => message.type)).toContain(type));
+  return { received, until, close: () => socket.close() };
 }
 
 async function expectError(promise: Promise<unknown>, status: number, code: string): Promise<void> {
@@ -422,7 +435,7 @@ describe("saving before compaction", () => {
 describe("alerts stream", () => {
   it("alerts on an approval and replays missed alerts after a reconnect", async () => {
     const socket = new WebSocket(`${server.baseUrl.replace("http", "ws")}/api/alerts`, { headers: { "x-forwarded-proto": "https" } } as unknown as string[]);
-    const received: { type: string; seq?: number; epoch?: string; alert?: { kind: string } }[] = [];
+    const received: { type: string; seq?: number; epoch?: string; alert?: { kind: string; refId: string } }[] = [];
     socket.onmessage = (event) => received.push(JSON.parse(String(event.data)));
     await new Promise((resolve) => (socket.onopen = resolve));
     socket.send(JSON.stringify({ type: "hello", token: server.client.tokens!.accessToken, epoch: "unknown", seq: 0 }));
@@ -443,16 +456,47 @@ describe("alerts stream", () => {
     again.send(JSON.stringify({ type: "hello", token: server.client.tokens!.accessToken, epoch: alert.epoch, seq: alert.seq! - 1 }));
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(replayed[0]).toMatchObject({ type: "alert", seq: alert.seq });
-    expect(replayed[1]).toMatchObject({ type: "ready" });
+    expect(replayed[1]).toMatchObject({ type: "waiting", approvalIds: expect.arrayContaining([alert.alert!.refId]) });
+    expect(replayed[2]).toMatchObject({ type: "ready" });
     again.close();
 
     // A connection that missed nothing still hears that it is connected.
-    const caughtUp = new WebSocket(`${server.baseUrl.replace("http", "ws")}/api/alerts`, { headers: { "x-forwarded-proto": "https" } } as unknown as string[]);
-    const first = new Promise<{ type: string }>((resolve) => (caughtUp.onmessage = (event) => resolve(JSON.parse(String(event.data)))));
-    await new Promise((resolve) => (caughtUp.onopen = resolve));
-    caughtUp.send(JSON.stringify({ type: "hello", token: server.client.tokens!.accessToken, epoch: alert.epoch, seq: alert.seq }));
-    expect(await first).toMatchObject({ type: "ready" });
+    const caughtUp = await openAlerts(alert.epoch!, alert.seq!);
+    await caughtUp.until("ready");
+    expect(caughtUp.received.map((message) => message.type)).toEqual(["waiting", "ready"]);
     caughtUp.close();
+    await server.client.stop(bot.id);
+  });
+
+  it.each(["answered", "stopped"])("tells open connections when an approval is %s, and no longer replays it", async (how) => {
+    const { alerts } = server.botsman.services;
+    const before = alerts.currentSeq(ALERTS_STREAM);
+    const open = await openAlerts(alerts.epoch, before);
+    const bot = await server.client.createBot({ name: `Settled ${how}`, defaultModel: SCRIPT_MODEL_REF });
+    await server.client.send(bot.id, 'tool read {"path":"/etc/hostname"}');
+    const approval = await waitForApproval(server.client, bot.id);
+    if (how === "answered") await server.client.answerApproval(approval.id, "deny");
+    else await server.client.stop(bot.id);
+    await vi.waitFor(() => expect(open.received.filter((message) => message.type === "waiting")).toHaveLength(2));
+    expect(open.received.find((message) => message.type === "alert")?.alert?.refId).toBe(approval.id);
+    expect(open.received.at(-1)?.approvalIds).not.toContain(approval.id);
+    open.close();
+
+    const away = await openAlerts(alerts.epoch, before);
+    await away.until("ready");
+    expect(away.received.some((message) => message.alert?.refId === approval.id)).toBe(false);
+    away.close();
+  });
+
+  it("sends the approvals that still wait to a connection from before a restart", async () => {
+    const bot = await server.client.createBot({ name: "Patient", defaultModel: SCRIPT_MODEL_REF });
+    await server.client.send(bot.id, 'tool read {"path":"/etc/hostname"}');
+    const approval = await waitForApproval(server.client, bot.id);
+    const back = await openAlerts("before-the-restart", 7);
+    await back.until("ready");
+    expect(back.received[0]).toMatchObject({ type: "reset" });
+    expect(back.received.find((message) => message.alert?.refId === approval.id)).toMatchObject({ type: "alert", seq: back.received[0]!.seq });
+    back.close();
     await server.client.stop(bot.id);
   });
 
@@ -487,6 +531,12 @@ describe("alerts stream", () => {
     expect((await server.client.approvals()).approvals.some((approval) => approval.botId === bot.id)).toBe(true);
     expect(alerts.currentSeq(ALERTS_STREAM)).toBe(before);
     await server.client.request("PATCH", "/api/settings/alerts", { approval: true });
+    // Turned back on, it still raises nothing for the approval that came while it was off.
+    const quiet = (await server.client.approvals()).approvals.find((approval) => approval.botId === bot.id)!;
+    const back = await openAlerts("before-the-restart", 7);
+    await back.until("ready");
+    expect(back.received.some((message) => message.alert?.refId === quiet.id)).toBe(false);
+    back.close();
     await server.client.stop(bot.id);
   });
 });

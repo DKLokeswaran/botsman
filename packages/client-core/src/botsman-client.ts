@@ -1,7 +1,6 @@
 import {
   API,
   apiPath,
-  type Alert,
   type AlertSettings,
   type AlertSettingsUpdate,
   type Approval,
@@ -40,7 +39,7 @@ import {
 } from "@botsman/protocol";
 import { ApiClient, type Fetch } from "./api-client.ts";
 import { ChatController } from "./chat-controller.ts";
-import { AlertsConnection } from "./alerts-connection.ts";
+import { AlertsConnection, type AlertsConnectionOptions } from "./alerts-connection.ts";
 import { CacheWriter, chatFromCache, chatToCache, type LocalCache, serverFromCache, serverToCache } from "./local-cache.ts";
 import { applyServerEvent, applyServerSnapshot, emptyServerState, type ServerState, withLogin } from "./server-state.ts";
 import { Session, type TokenStore } from "./session.ts";
@@ -245,12 +244,12 @@ export class BotsmanClient {
   }
 
   // Follows the alerts stream while the app is open, for apps that notify from the page itself.
-  followAlerts(onAlert: (alert: Alert) => void): () => void {
+  followAlerts(hears: Pick<AlertsConnectionOptions, "onAlert" | "onWaiting">): () => void {
     const alerts = new AlertsConnection({
       url: `${this.#api.baseUrl.replace(/^http/, "ws")}${API.alertsSocket}`,
       createSocket: this.#createSocket,
       token: () => this.session.socketToken(),
-      onAlert,
+      ...hears,
     });
     alerts.start();
     return () => alerts.stop();

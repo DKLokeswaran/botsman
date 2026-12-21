@@ -122,6 +122,7 @@ class AlertsService : Service() {
       when (message) {
         is AlertsServerMessage.Ready -> onReady()
         is AlertsServerMessage.Alert -> onAlert(message)
+        is AlertsServerMessage.Waiting -> removeSettled(message.approvalIds)
         is AlertsServerMessage.Reset -> onPosition(message.epoch, message.seq)
         is AlertsServerMessage.Error -> onRefused(message)
         is AlertsServerMessage.Pong -> handler.post { pongDue?.let(handler::removeCallbacks) }
@@ -158,7 +159,7 @@ class AlertsService : Service() {
   private fun onAlert(message: AlertsServerMessage.Alert) {
     onPosition(message.epoch, message.seq)
     if (appInFront) return
-    notifyAlert(message.alert.id, message.alert.kind.value, message.alert.botId)
+    notifyAlert(message.alert)
   }
 
   // The device was signed out, so its token no longer works. The connection stops until the owner signs in again.
@@ -172,21 +173,35 @@ class AlertsService : Service() {
   // The app's own name, so a preview app's notifications say Botsman Preview.
   private fun appName(): String = applicationInfo.loadLabel(packageManager).toString()
 
-  private fun notifyAlert(id: String, kind: String, botId: String) {
+  // An approval's notification is tagged with the approval, so it can be found again once the approval is settled. The
+  // server sends a waiting approval again after it restarts, which leaves a notification still showing as it is.
+  private fun notifyAlert(alert: Alert) {
     val notification = Notification.Builder(this, ALERTS_CHANNEL)
       .setSmallIcon(android.R.drawable.stat_notify_chat)
       .setContentTitle(appName())
-      .setContentText(prefs.alertBody(kind, botId))
-      .setContentIntent(openApp(this, botId))
+      .setContentText(prefs.alertBody(alert.kind.value, alert.botId))
+      .setContentIntent(openApp(this, alert.botId))
       .setAutoCancel(true)
+      .setOnlyAlertOnce(true)
       .build()
-    getSystemService(NotificationManager::class.java).notify(id.hashCode(), notification)
+    val tag = if (alert.kind == AlertKind.APPROVAL) APPROVAL_TAG + alert.refId else null
+    getSystemService(NotificationManager::class.java).notify(tag, alert.id.hashCode(), notification)
+  }
+
+  // Takes down the notification of every approval that no longer waits for the owner.
+  private fun removeSettled(waitingIds: List<String>) {
+    val manager = getSystemService(NotificationManager::class.java)
+    val waitingTags = waitingIds.map { APPROVAL_TAG + it }.toSet()
+    manager.activeNotifications
+      .filter { it.tag?.startsWith(APPROVAL_TAG) == true && it.tag !in waitingTags }
+      .forEach { manager.cancel(it.tag, it.id) }
   }
 
   companion object {
     const val ALERTS_CHANNEL = "alerts"
     const val CONNECTION_CHANNEL = "connection"
     private const val ONGOING_ID = 1
+    private const val APPROVAL_TAG = "approval:"
 
     @Volatile var connected = false
     @Volatile var appInFront = false

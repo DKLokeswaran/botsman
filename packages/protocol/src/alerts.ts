@@ -1,4 +1,4 @@
-import { bool, int, lit, obj, oneOf, opt, type Static, str, union } from "@earendil-works/pi-schema";
+import { arr, bool, int, lit, obj, oneOf, opt, type Static, str, union } from "@earendil-works/pi-schema";
 import { API } from "./api-paths.ts";
 
 // Alert kinds from the PRD. The alert names the bot and the event; apps fetch any content from the server.
@@ -47,7 +47,9 @@ export const Alert = obj({
 });
 export type Alert = Static<typeof Alert>;
 
-// Messages on the alerts stream, which background connections hold while the apps are closed.
+// Messages on the alerts stream, which background connections hold while the apps are closed. `waiting` lists every
+// approval that still waits for the owner. It comes on each connect, before `ready`, and whenever an approval is
+// settled, and an app takes down its notification for any approval the list leaves out.
 export const AlertsClientMessage = union([
   obj({ type: lit("hello"), token: str(), epoch: str(), seq: int({ minimum: 0 }) }),
   obj({ type: lit("ping") }),
@@ -57,6 +59,7 @@ export type AlertsClientMessage = Static<typeof AlertsClientMessage>;
 export const AlertsServerMessage = union([
   obj({ type: lit("alert"), epoch: str(), seq: int(), alert: Alert }),
   obj({ type: lit("reset"), epoch: str(), seq: int() }),
+  obj({ type: lit("waiting"), approvalIds: arr(str()) }),
   obj({ type: lit("ready") }),
   obj({ type: lit("pong") }),
   obj({ type: lit("error"), error: str(), message: str() }),

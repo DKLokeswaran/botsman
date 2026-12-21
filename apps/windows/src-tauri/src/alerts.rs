@@ -2,7 +2,7 @@
 // alerts-only token, posts a notification for each alert, and after a drop sends where it left off. A socket that
 // misses a pong counts as dropped.
 use futures_util::{SinkExt, StreamExt};
-use crate::alerts_stream::{connection, Alert, AlertsClientMessage, AlertsServerMessage};
+use crate::alerts_stream::{connection, Alert, AlertKind, AlertsClientMessage, AlertsServerMessage};
 use crate::chat_links::chat_link;
 use crate::notification;
 use serde::{Deserialize, Serialize};
@@ -172,6 +172,7 @@ fn receive<R: Runtime>(app: &AppHandle<R>, text: &str) -> Received {
             let saved = keep_position(app, epoch, seq);
             notify(app, &saved, &alert);
         }
+        AlertsServerMessage::Waiting { approval_ids } => notification::remove_settled(app, &approval_ids),
         AlertsServerMessage::Pong => return Received::Pong,
         AlertsServerMessage::Error { error, .. } if error == "unauthorized" => {
             update(app, |saved| saved.token = None);
@@ -197,7 +198,12 @@ fn notify<R: Runtime>(app: &AppHandle<R>, saved: &Saved, alert: &Alert) {
     // The templates and names the app sent, with the protocol's wording for an unknown kind or bot.
     let name = saved.names.get(&alert.bot_id).map(String::as_str).unwrap_or(connection::UNNAMED_BOT);
     let template = saved.templates.get(alert.kind.as_str()).map(String::as_str).unwrap_or(connection::UNKNOWN_KIND_TEMPLATE);
-    notification::show(app, &template.replace("{bot}", name), chat_link(app, &alert.bot_id).as_deref());
+    let body = template.replace("{bot}", name);
+    let link = chat_link(app, &alert.bot_id);
+    match alert.kind {
+        AlertKind::Approval => notification::show_approval(app, &alert.ref_id, &body, link.as_deref()),
+        _ => notification::show(app, &body, link.as_deref()),
+    }
 }
 
 fn window_in_front<R: Runtime>(app: &AppHandle<R>) -> bool {
