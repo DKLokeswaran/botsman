@@ -12,9 +12,9 @@ A notification for an approval shows only while the approval waits for the owner
 
 - The server sends `waiting`, the ids of every approval that still waits, on each connect and whenever an approval is settled. Each app takes down its notification for any approval the list leaves out. The list is the whole state, so an app that was away when an approval was settled still catches up.
 - When the server replays missed alerts, it leaves out approvals that have been settled.
-- After a server restart, the missed alerts are gone. The server sends `reset`, then an alert for each approval that still waits. Alerts of other kinds missed across a restart are not sent again.
+- When the server can't replay, it sends `reset`, then an alert for each approval that still waits. That happens after a server restart, when the missed alerts are gone, on a device's first connect, and when a device is further behind than the alerts the server keeps. An approval past its wait raises none, nor does one that came while approval alerts were off, nor any while they are off. Alerts of other kinds missed this way are not sent again.
 - An approval's alert carries the approval's id, and each app uses it to show one notification per approval. On Windows and Android, a notification the owner swiped away comes back after a server restart if its approval still waits.
-- An app from before `waiting` ignores it, so its notifications stay until the owner clears them. After a server restart, such a Windows app or an open dashboard page can show a waiting approval a second time.
+- An app from before `waiting` ignores it, so its notifications stay until the owner clears them. After a server restart, such an app or an open dashboard page can show a waiting approval a second time.
 
 Other kinds of alert stay until the owner clears them, because nothing settles them.
 
@@ -75,13 +75,13 @@ An approval's notification is in the `approvals` group with the approval's id as
 
 The open page's WebSocket carries alerts, and the browser shows them as notifications after the owner allows them once. Notifications arrive only while the site is open in a tab. Nothing arrives after the tab closes.
 
-The page follows the alerts stream through `client-core` and shows a notification only while it isn't in front, since the page itself already shows what needs the owner. A click brings the page forward on that bot's chat. The page closes its approval notifications when it is closed or reloaded, because a later page can't reach them. Settings asks for the browser's permission with a Turn on button, and says when the browser has blocked it.
+The page follows the alerts stream through `client-core` and shows a notification only while it isn't in front, since the page itself already shows what needs the owner. A click brings the page forward on that bot's chat. The page closes its approval notifications when it is closed or reloaded, because a later page can't reach them. Each notification is tagged with its alert's id, so a second tab, or a page reloaded in the background, replaces a notification for the same alert instead of adding another. Settings asks for the browser's permission with a Turn on button, and says when the browser has blocked it.
 
 ## Alert settings
 
 The owner turns each alert type on or off in the apps. The server stores these settings, so one choice applies to every device. The server leaves a type that is off out of the alerts stream. This follows the rule that state lives on the server.
 
-Every type starts on. The settings live in `server.db`, are read and changed at `/api/settings/alerts`, and reach every open app through the `server` stream. An alert that was off when it happened is not sent later when the type is turned back on.
+Every type starts on. The settings live in `server.db`, are read and changed at `/api/settings/alerts`, and reach every open app through the `server` stream. An alert that was off when it happened is not sent later when the type is turned back on. The server keeps the time each type was last turned on, so a device that catches up on waiting approvals gets none that came while approval alerts were off.
 
 Settings lists the types that can happen so far: approvals, failures (a reply or a routine run), routine results, and new routines a bot created. A routine result alerts only when both its routine's own alert and the routine results type are on.
 

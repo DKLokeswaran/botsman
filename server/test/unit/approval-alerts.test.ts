@@ -8,16 +8,16 @@ const WAIT_MS = 60_000;
 describe("approval alerts", () => {
   let db: Database;
   let now: number;
-  let wanted: boolean;
+  let onSince: number | undefined;
   let store: ApprovalStore;
   let approvalAlerts: ApprovalAlerts;
 
   beforeEach(() => {
     db = openDatabase(":memory:");
     now = 1_000;
-    wanted = true;
+    onSince = 0;
     store = new ApprovalStore(db, () => now);
-    approvalAlerts = new ApprovalAlerts(store, () => wanted, () => now);
+    approvalAlerts = new ApprovalAlerts(store, () => onSince, () => now);
   });
   afterEach(() => db.close());
 
@@ -37,11 +37,19 @@ describe("approval alerts", () => {
 
   it("raises no alert again for an approval past its wait, or while the owner has approval alerts off", () => {
     ask("1");
-    wanted = false;
+    onSince = undefined;
     expect(approvalAlerts.waiting()).toEqual([]);
-    wanted = true;
+    onSince = 0;
     now += WAIT_MS;
     expect(approvalAlerts.waiting()).toEqual([]);
+  });
+
+  it("raises no alert for an approval that came while approval alerts were off", () => {
+    ask("1");
+    now += 1;
+    onSince = now;
+    const later = ask("2");
+    expect(approvalAlerts.waiting()).toEqual([approvalAlert(later)]);
   });
 
   it("drops a missed alert once its approval is settled, and keeps every other kind", () => {

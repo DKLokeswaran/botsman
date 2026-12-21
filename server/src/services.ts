@@ -113,7 +113,7 @@ export async function createServices(config: Config, options: ServiceOptions = {
     if (approval.status === "pending") publishAlert(approvalAlert(approval));
     feed.refreshLive(approval.botId);
   });
-  const approvalAlerts = new ApprovalAlerts(approvalStore, () => alertSettings.wants("approval"));
+  const approvalAlerts = new ApprovalAlerts(approvalStore, () => alertSettings.onSince("approval"));
   const logins = new ProviderLogins(catalog, () => deviceId(db), (login) => publish({ type: "login", login }));
 
   // The engine calls into routines, which need the engine, so the engine reaches them through this late binding.
