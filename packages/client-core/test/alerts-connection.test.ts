@@ -33,6 +33,42 @@ describe("alerts connection", () => {
   });
 });
 
+
+describe("alerts connection reconnects", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("passes on what it missed after a drop, even one before the first catch-up finished", async () => {
+    const sockets: SocketLike[] = [];
+    const heard: string[] = [];
+    const connection = new AlertsConnection({
+      url: "ws://test",
+      createSocket: () => (sockets.push({ send: () => {}, close: () => {}, onopen: null, onmessage: null, onclose: null, onerror: null }), sockets.at(-1)!),
+      token: async () => "token",
+      onAlert: (item) => heard.push(item.refId),
+      onWaiting: () => {},
+    });
+    const receive = (message: AlertsServerMessage) => sockets.at(-1)!.onmessage?.({ data: JSON.stringify(message) });
+    const drop = async () => {
+      sockets.at(-1)!.onclose?.({});
+      await vi.advanceTimersByTimeAsync(60_000);
+    };
+    connection.start();
+    await vi.advanceTimersByTimeAsync(0);
+    receive({ type: "reset", epoch: "e", seq: 0 });
+    receive({ type: "alert", epoch: "e", seq: 0, alert: alert("a0") });
+    await drop();
+    receive({ type: "alert", epoch: "e", seq: 1, alert: alert("a1") });
+    receive({ type: "ready" });
+    await drop();
+    receive({ type: "reset", epoch: "f", seq: 0 });
+    receive({ type: "alert", epoch: "f", seq: 0, alert: alert("a2") });
+    receive({ type: "ready" });
+    connection.stop();
+    expect(heard).toEqual(["a1", "a2"]);
+  });
+});
+
 describe("alert notifications", () => {
   // Posts alerts and records which notifications are showing.
   function posting() {

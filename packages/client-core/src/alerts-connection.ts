@@ -19,7 +19,7 @@ export type AlertsConnectionOptions = {
 export class AlertsConnection {
   readonly #options: AlertsConnectionOptions;
   #position = { epoch: "", seq: 0 };
-  #caughtUp = false;
+  #quiet = false;
   #socket: SocketLike | undefined;
   #running = false;
   #retryMs: number = firstRetryMs;
@@ -49,6 +49,8 @@ export class AlertsConnection {
     if (token === undefined) return this.#retry();
     const socket = this.#options.createSocket(this.#options.url);
     this.#socket = socket;
+    // Only the first connect has no place in the stream, and its catch-up is what the app already shows.
+    this.#quiet = this.#position.epoch === "";
     socket.onopen = () => socket.send(JSON.stringify({ type: "hello", token, ...this.#position }));
     socket.onmessage = (event: { data: unknown }) => this.#receive(JSON.parse(String(event.data)) as AlertsServerMessage);
     socket.onclose = () => this.#socket === socket && this.#retry();
@@ -65,13 +67,13 @@ export class AlertsConnection {
 
   #receive(message: AlertsServerMessage): void {
     if (message.type === "pong") return clearTimeout(this.#pongTimer);
-    if (message.type === "ready") [this.#retryMs, this.#caughtUp] = [firstRetryMs, true];
+    if (message.type === "ready") [this.#retryMs, this.#quiet] = [firstRetryMs, false];
     if (message.type === "alert" || message.type === "reset") {
       this.#retryMs = firstRetryMs;
       this.#position = { epoch: message.epoch, seq: message.seq };
     }
     if (message.type === "waiting") this.#options.onWaiting(message.approvalIds);
-    if (message.type === "alert" && this.#caughtUp) this.#options.onAlert(message.alert);
+    if (message.type === "alert" && !this.#quiet) this.#options.onAlert(message.alert);
   }
 
   #retry(): void {

@@ -21,8 +21,12 @@ describe("approval alerts", () => {
   });
   afterEach(() => db.close());
 
-  const ask = (callId: string) =>
-    store.create({ botId: "b1", conversation: "c1", callId, toolName: "read", args: {}, reason: "", description: "", command: "", memoryEdit: null, waitMs: WAIT_MS });
+  // An approval that raised an alert when it came, as approvals do while approval alerts are on.
+  const ask = (callId: string) => {
+    const approval = store.create({ botId: "b1", conversation: "c1", callId, toolName: "read", args: {}, reason: "", description: "", command: "", memoryEdit: null, waitMs: WAIT_MS });
+    store.markAlerted(approval.id);
+    return approval;
+  };
 
   it("lists only the approvals that still wait, oldest first", () => {
     const first = ask("1");
@@ -44,9 +48,8 @@ describe("approval alerts", () => {
     expect(approvalAlerts.waiting()).toEqual([]);
   });
 
-  it("raises no alert again for an approval that raised none when it came, however the setting changed since", () => {
-    const quiet = ask("1");
-    store.markNotAlerted(quiet.id);
+  it("raises no alert again for an approval that raised none when it came", () => {
+    store.create({ botId: "b1", conversation: "c1", callId: "1", toolName: "read", args: {}, reason: "", description: "", command: "", memoryEdit: null, waitMs: WAIT_MS });
     const alerted = ask("2");
     expect(approvalAlerts.waiting()).toEqual([approvalAlert(alerted)]);
   });

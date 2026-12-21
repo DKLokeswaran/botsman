@@ -33,8 +33,8 @@ export class ApprovalStore {
     const now = this.#now();
     this.#db
       .prepare(
-        `INSERT INTO approvals (id, bot_id, conversation, call_id, tool_name, args, reason, description, command, memory_edit, status, created_at, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+        `INSERT INTO approvals (id, bot_id, conversation, call_id, tool_name, args, reason, description, command, memory_edit, status, created_at, expires_at, alerted)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, 0)`,
       )
       .run(
         id,
@@ -73,9 +73,9 @@ export class ApprovalStore {
     return this.get(id);
   }
 
-  // Records that an approval raised no alert, so none is raised for it later either.
-  markNotAlerted(id: string): void {
-    this.#db.prepare("UPDATE approvals SET alerted = 0 WHERE id = ?").run(id);
+  // Records that an approval raised an alert. One that never did, even when the server stopped first, raises none later.
+  markAlerted(id: string): void {
+    this.#db.prepare("UPDATE approvals SET alerted = 1 WHERE id = ?").run(id);
   }
 
   alerted(id: string): boolean {

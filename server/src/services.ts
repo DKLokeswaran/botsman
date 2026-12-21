@@ -113,7 +113,7 @@ export async function createServices(config: Config, options: ServiceOptions = {
   const memoryEdits = new MemoryEdits(memoryFiles);
   const policy = new PermissionPolicy(approvalStore, (bot, toolName, args) => memoryEdits.describe(bot, toolName, args), (approval: Approval) => {
     publish({ type: "approval", approval });
-    if (approval.status === "pending" && !publishAlert(approvalAlert(approval))) approvalStore.markNotAlerted(approval.id);
+    if (approval.status === "pending" && publishAlert(approvalAlert(approval))) approvalStore.markAlerted(approval.id);
     feed.refreshLive(approval.botId);
   });
   const approvalAlerts = new ApprovalAlerts(approvalStore, () => alertSettings.wants("approval"));
