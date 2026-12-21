@@ -1,4 +1,4 @@
-import type { Alert, AlertsServerMessage } from "@botsman/protocol";
+import { type Alert, ALERTS_CONNECTION, type AlertsServerMessage } from "@botsman/protocol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AlertNotifications, AlertsConnection, type SocketLike } from "../src/index.ts";
 
@@ -52,7 +52,7 @@ describe("alerts connection", () => {
     // Closes the socket and waits out the first retry delay, so exactly one new socket opens.
     const drop = async () => {
       sockets.at(-1)!.onclose?.({});
-      await vi.advanceTimersByTimeAsync(1_000);
+      await vi.advanceTimersByTimeAsync(ALERTS_CONNECTION.firstRetryMs);
       open();
     };
     connection.start();
