@@ -31,30 +31,33 @@ describe("alerts connection", () => {
     // What already waited at the first connect is on the app's own screens, so only the later alert is passed on.
     expect(heard).toEqual([["a0"], "a1", ["a0", "a1"]]);
   });
-});
-
-
-describe("alerts connection reconnects", () => {
-  beforeEach(() => void vi.useFakeTimers());
-  afterEach(() => void vi.useRealTimers());
 
   it("passes on what it missed after a drop, even one before the first catch-up finished", async () => {
     const sockets: SocketLike[] = [];
+    const hellos: string[] = [];
     const heard: string[] = [];
+    const record = (data: string) => {
+      const message = JSON.parse(data) as { type: string; epoch?: string; seq?: number };
+      if (message.type === "hello") hellos.push(`${message.epoch}:${message.seq}`);
+    };
     const connection = new AlertsConnection({
       url: "ws://test",
-      createSocket: () => (sockets.push({ send: () => {}, close: () => {}, onopen: null, onmessage: null, onclose: null, onerror: null }), sockets.at(-1)!),
+      createSocket: () => (sockets.push({ send: record, close: () => {}, onopen: null, onmessage: null, onclose: null, onerror: null }), sockets.at(-1)!),
       token: async () => "token",
       onAlert: (item) => heard.push(item.refId),
       onWaiting: () => {},
     });
     const receive = (message: AlertsServerMessage) => sockets.at(-1)!.onmessage?.({ data: JSON.stringify(message) });
+    const open = () => sockets.at(-1)!.onopen?.({});
+    // Closes the socket and waits out the first retry delay, so exactly one new socket opens.
     const drop = async () => {
       sockets.at(-1)!.onclose?.({});
-      await vi.advanceTimersByTimeAsync(60_000);
+      await vi.advanceTimersByTimeAsync(1_000);
+      open();
     };
     connection.start();
     await vi.advanceTimersByTimeAsync(0);
+    open();
     receive({ type: "reset", epoch: "e", seq: 0 });
     receive({ type: "alert", epoch: "e", seq: 0, alert: alert("a0") });
     await drop();
@@ -65,6 +68,8 @@ describe("alerts connection reconnects", () => {
     receive({ type: "alert", epoch: "f", seq: 0, alert: alert("a2") });
     receive({ type: "ready" });
     connection.stop();
+    expect(sockets).toHaveLength(3);
+    expect(hellos).toEqual([":0", "e:0", "e:1"]);
     expect(heard).toEqual(["a1", "a2"]);
   });
 });

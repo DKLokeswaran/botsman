@@ -81,7 +81,7 @@ The page follows the alerts stream through `client-core` and shows a notificatio
 
 The owner turns each alert type on or off in the apps. The server stores these settings, so one choice applies to every device. The server leaves a type that is off out of the alerts stream. This follows the rule that state lives on the server.
 
-Every type starts on. The settings live in `server.db`, are read and changed at `/api/settings/alerts`, and reach every open app through the `server` stream. An alert that was off when it happened is not sent later when the type is turned back on. The server records on each approval whether it raised an alert, so a device that catches up on waiting approvals gets none that came while approval alerts were off.
+Every type starts on. The settings live in `server.db`, are read and changed at `/api/settings/alerts`, and reach every open app through the `server` stream. An alert that was off when it happened is not sent later when the type is turned back on. The server records on each approval, when it is created, whether it raises an alert, so a device that catches up on waiting approvals gets none that came while approval alerts were off.
 
 Settings lists the types that can happen so far: approvals, failures (a reply or a routine run), routine results, and new routines a bot created. A routine result alerts only when both its routine's own alert and the routine results type are on.
 

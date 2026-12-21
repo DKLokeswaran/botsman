@@ -22,10 +22,13 @@ type Answer = Pick<Approval, "status" | "decision">;
 export class ApprovalStore {
   readonly #db: Database;
   readonly #now: () => number;
+  readonly #alertsOn: () => boolean;
 
-  constructor(db: Database, now: () => number = Date.now) {
+  // `alertsOn` says whether the owner has approval alerts on, which decides whether a new approval raises an alert.
+  constructor(db: Database, now: () => number = Date.now, alertsOn: () => boolean = () => true) {
     this.#db = db;
     this.#now = now;
+    this.#alertsOn = alertsOn;
   }
 
   create(request: NewApproval): Approval {
@@ -34,7 +37,7 @@ export class ApprovalStore {
     this.#db
       .prepare(
         `INSERT INTO approvals (id, bot_id, conversation, call_id, tool_name, args, reason, description, command, memory_edit, status, created_at, expires_at, alerted)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, 0)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
       )
       .run(
         id,
@@ -49,6 +52,7 @@ export class ApprovalStore {
         request.memoryEdit === null ? null : JSON.stringify(request.memoryEdit),
         now,
         now + request.waitMs,
+        this.#alertsOn() ? 1 : 0,
       );
     return this.get(id);
   }
@@ -71,11 +75,6 @@ export class ApprovalStore {
       .run(answer.status, answer.decision, this.#now(), id);
     if (result.changes === 0) throw conflict("This approval was already answered");
     return this.get(id);
-  }
-
-  // Records that an approval raised an alert. One that never did, even when the server stopped first, raises none later.
-  markAlerted(id: string): void {
-    this.#db.prepare("UPDATE approvals SET alerted = 1 WHERE id = ?").run(id);
   }
 
   alerted(id: string): boolean {

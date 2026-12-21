@@ -9,6 +9,7 @@ describe("approval alerts", () => {
   let db: Database;
   let now: number;
   let wanted: boolean;
+  let alertsOnAtCreate: boolean;
   let store: ApprovalStore;
   let approvalAlerts: ApprovalAlerts;
 
@@ -16,17 +17,14 @@ describe("approval alerts", () => {
     db = openDatabase(":memory:");
     now = 1_000;
     wanted = true;
-    store = new ApprovalStore(db, () => now);
+    alertsOnAtCreate = true;
+    store = new ApprovalStore(db, () => now, () => alertsOnAtCreate);
     approvalAlerts = new ApprovalAlerts(store, () => wanted, () => now);
   });
   afterEach(() => db.close());
 
-  // An approval that raised an alert when it came, as approvals do while approval alerts are on.
-  const ask = (callId: string) => {
-    const approval = store.create({ botId: "b1", conversation: "c1", callId, toolName: "read", args: {}, reason: "", description: "", command: "", memoryEdit: null, waitMs: WAIT_MS });
-    store.markAlerted(approval.id);
-    return approval;
-  };
+  const ask = (callId: string) =>
+    store.create({ botId: "b1", conversation: "c1", callId, toolName: "read", args: {}, reason: "", description: "", command: "", memoryEdit: null, waitMs: WAIT_MS });
 
   it("lists only the approvals that still wait, oldest first", () => {
     const first = ask("1");
@@ -48,8 +46,10 @@ describe("approval alerts", () => {
     expect(approvalAlerts.waiting()).toEqual([]);
   });
 
-  it("raises no alert again for an approval that raised none when it came", () => {
-    store.create({ botId: "b1", conversation: "c1", callId: "1", toolName: "read", args: {}, reason: "", description: "", command: "", memoryEdit: null, waitMs: WAIT_MS });
+  it("raises no alert again for an approval that came while approval alerts were off", () => {
+    alertsOnAtCreate = false;
+    ask("1");
+    alertsOnAtCreate = true;
     const alerted = ask("2");
     expect(approvalAlerts.waiting()).toEqual([approvalAlert(alerted)]);
   });
