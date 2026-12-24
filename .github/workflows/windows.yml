@@ -4,12 +4,16 @@ on:
   push:
     tags: ["windows-v*"]
   workflow_dispatch:
-  # preview.yml calls this to build the preview app.
+  # preview.yml calls this to build the preview app, and nightly.yml to build a nightly.
   workflow_call:
     inputs:
       preview:
         type: boolean
         default: false
+      # The nightly's date, such as 20261222, which nightly.yml passes to build a nightly. Empty for every other build.
+      nightly:
+        type: string
+        default: ""
   # Which pull requests build is decided in the jobs below. Adding the `build-apps` label to a draft builds it
   # through builds-on-request.yml.
   pull_request:
@@ -17,7 +21,7 @@ on:
 
 # A newer push cancels an older build of the same branch. A build asked for with the label has its own group.
 concurrency:
-  group: windows-${{ github.ref }}-${{ inputs.preview && 'preview' || github.event.action == 'labeled' && 'request' || 'build' }}
+  group: windows-${{ github.ref }}-${{ inputs.preview && 'preview' || inputs.nightly && 'nightly' || github.event.action == 'labeled' && 'request' || 'build' }}
   cancel-in-progress: true
 
 permissions:
@@ -57,13 +61,16 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     permissions:
-      # A tag publishes a release and the update manifest, and a preview publishes to the `preview` release.
+      # Tags, nightlies, and previews publish releases and update manifests.
       contents: write
     env:
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
     steps:
+      # The release check compares this commit with earlier tags, so it needs the whole history.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: ./.github/actions/setup
       - name: Check the tag names the app's version
         if: startsWith(github.ref, 'refs/tags/windows-v') && !inputs.preview
@@ -79,6 +86,17 @@ jobs:
             apps/windows/src-tauri/target
           key: cargo-${{ hashFiles('apps/windows/src-tauri/Cargo.toml', 'apps/windows/src-tauri/Cargo.lock') }}
           restore-keys: cargo-
+      # A nightly is the real app with a nightly version, set on this machine only.
+      - name: Make this a nightly
+        if: inputs.nightly
+        shell: bash
+        env:
+          NIGHTLY_DATE: ${{ inputs.nightly }}
+        run: |
+          test -n "$TAURI_SIGNING_PRIVATE_KEY" || { echo "A nightly needs the update signing key"; exit 1; }
+          version="$(node scripts/release.ts nightly windows)"
+          echo "Windows nightly $version" >> "$GITHUB_STEP_SUMMARY"
+          echo "NIGHTLY_NAME=${version%+*}" >> "$GITHUB_ENV"
       # The preview app has its own app id, name, version, and update feed, set on this machine only. A preview started
       # from a release tag never runs that tag's release steps.
       - name: Make this the preview app
@@ -114,6 +132,19 @@ jobs:
           version="${GITHUB_REF_NAME#windows-v}"
           installer="apps/windows/src-tauri/target/release/bundle/nsis/Botsman_${version}_x64-setup.exe"
           node scripts/release.ts publish windows "$GITHUB_REF_NAME" "$installer" "$installer.sig"
+      # Apps on the nightly track read windows.json from the `nightly` release. The file names leave out the commit,
+      # because its `+` doesn't belong in a download address.
+      - name: Publish the nightly and its update manifest
+        if: inputs.nightly
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          built="$(ls -t apps/windows/src-tauri/target/release/bundle/nsis/*-setup.exe | head -n 1)"
+          installer="$RUNNER_TEMP/Botsman_${NIGHTLY_NAME}_x64-setup.exe"
+          cp "$built" "$installer"
+          cp "$built.sig" "$installer.sig"
+          node scripts/release.ts publish windows nightly "$installer" "$installer.sig"
       # Preview apps read windows.json from the `preview` release. Without the signing key, the installer stays a
       # workflow artifact to install by hand.
       - name: Publish the preview and its update manifest

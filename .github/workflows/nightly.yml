@@ -1,0 +1,82 @@
+name: Nightly
+
+# Builds the ticked parts from `main` and publishes them to the nightly track. Each build gets its own pre-release, and
+# the `nightly` release holds the manifests that apps and servers on that track read. A part left out keeps its newest
+# nightly. Only someone with write access to the repo can start it.
+on:
+  workflow_dispatch:
+    inputs:
+      android:
+        description: Android app
+        type: boolean
+        default: true
+      windows:
+        description: Windows app
+        type: boolean
+        default: true
+      server:
+        description: Server and web dashboard
+        type: boolean
+        default: true
+
+# Runs one at a time, so the last run started is the build the nightly feed offers.
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Stops the run before anything is built when the commit or a part isn't ready. It also sets the one date that every
+  # part's version carries.
+  check:
+    name: Check the commit can become a nightly
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      date: ${{ steps.date.outputs.date }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Check main, the parts, and the commit's checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PARTS: ${{ inputs.android && 'android' || '' }} ${{ inputs.windows && 'windows' || '' }} ${{ inputs.server && 'server' || '' }}
+        run: node scripts/release.ts nightly-check $PARTS
+      - id: date
+        run: echo "date=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: check
+    if: inputs.android
+    uses: ./.github/workflows/android.yml
+    with:
+      nightly: ${{ needs.check.outputs.date }}
+    secrets: inherit
+    permissions:
+      contents: write
+
+  windows:
+    needs: check
+    if: inputs.windows
+    uses: ./.github/workflows/windows.yml
+    with:
+      nightly: ${{ needs.check.outputs.date }}
+    secrets: inherit
+    permissions:
+      contents: write
+
+  server:
+    needs: check
+    if: inputs.server
+    uses: ./.github/workflows/server.yml
+    with:
+      nightly: ${{ needs.check.outputs.date }}
+    permissions:
+      contents: write

@@ -1,14 +1,17 @@
 // Release helpers for the workflows.
 //   node scripts/release.ts check <android|windows|server> <tag>
 //   node scripts/release.ts preview <android|windows>
+//   node scripts/release.ts nightly-check <android|windows|server>...
+//   node scripts/release.ts nightly <android|windows|server>
 //   node scripts/release.ts manifest <android|windows|server> <release> <file> [signature file or more builds]
-//   node scripts/release.ts publish <android|windows|server> <tag|preview> <file> [signature file or more builds]
+//   node scripts/release.ts publish <android|windows|server> <tag|preview|nightly> <file> [signature file or more builds]
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { PREVIEW_APP_NAME } from "../packages/client-core/src/app-name.ts";
-import { PROTOCOL_VERSION } from "../packages/protocol/src/version.ts";
+import { isNightlyVersion, TRACK_RELEASES } from "../packages/protocol/src/release-track.ts";
+import { compareVersions, PROTOCOL_VERSION } from "../packages/protocol/src/version.ts";
 
 type Part = "android" | "windows" | "server";
 type App = Exclude<Part, "server">;
@@ -22,7 +25,8 @@ const VERSION_FILES: Record<Part, string> = {
 };
 const TITLES: Record<Part, string> = { android: "Android", windows: "Windows", server: "Server" };
 const PREVIEW_RELEASE = "preview";
-const UPDATES_RELEASE = "updates";
+// The workflow that runs the type checks and tests on every push to `main`.
+const CHECKS_WORKFLOW = "ci.yml";
 
 function readConfig(part: Part): Config {
   return JSON.parse(readFileSync(path.join(ROOT, VERSION_FILES[part]), "utf8")) as Config;
@@ -32,10 +36,14 @@ function writeConfig(part: Part, config: Config): void {
   writeFileSync(path.join(ROOT, VERSION_FILES[part]), `${JSON.stringify(config, null, 2)}\n`);
 }
 
+// The part of a config file that holds the version.
+function versionHolder(part: Part, config: Config): Config {
+  return part === "android" ? config.expo : config;
+}
+
 // The version a part's own config file states.
 function fileVersion(part: Part): string {
-  const config = readConfig(part);
-  return part === "android" ? config.expo.version : config.version;
+  return versionHolder(part, readConfig(part)).version;
 }
 
 // The version a tag such as `android-v0.2.0` names.
@@ -52,15 +60,46 @@ export function versionCode(version: string): number {
 }
 
 // A release is refused when its tag and the part's config file disagree, so an installed copy always knows its version.
+// It is also refused when it lacks a commit that nightly users already have.
 function check(part: Part, tag: string): void {
   const [wanted, found] = [tagVersion(part, tag), fileVersion(part)];
   if (wanted !== found) throw new Error(`Tag ${tag} says ${wanted}, but ${VERSION_FILES[part]} says ${found}. Set the version in the file, commit, and tag that commit.`);
   if (part === "android") checkVersionCode(wanted);
+  checkIncludesNightly(part, tag);
 }
 
 function checkVersionCode(version: string): void {
   const [wanted, found] = [versionCode(version), readConfig("android").expo.android.versionCode];
   if (wanted !== found) throw new Error(`Version ${version} needs versionCode ${wanted} in ${VERSION_FILES.android}, which says ${found}.`);
+}
+
+// Runs git and returns what it prints.
+function git(...args: string[]): string {
+  return execFileSync("git", args, { cwd: ROOT, encoding: "utf8" }).trim();
+}
+
+// The newest tag that starts with the prefix, such as `nightly-android-v`, or undefined with none. With `before`, it is
+// the newest one older than that version.
+function newestTag(prefix: string, before?: string): string | undefined {
+  const versions = git("tag", "--list", `${prefix}*`).split("\n").filter((tag) => tag !== "").map((tag) => tag.slice(prefix.length));
+  const wanted = before === undefined ? versions : versions.filter((version) => compareVersions(version, before) < 0);
+  const newest = wanted.sort(compareVersions).at(-1);
+  return newest === undefined ? undefined : `${prefix}${newest}`;
+}
+
+function isInThisCommit(tag: string): boolean {
+  try {
+    execFileSync("git", ["merge-base", "--is-ancestor", tag, "HEAD"], { cwd: ROOT, stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Nightly users move to the next stable release, so it must hold everything in the part's newest nightly.
+function checkIncludesNightly(part: Part, tag: string): void {
+  const nightly = newestTag(`nightly-${part}-v`);
+  if (nightly !== undefined && !isInThisCommit(nightly)) throw new Error(`Tag ${tag} is on a commit that lacks changes already in ${nightly}. Tag a commit that includes them.`);
 }
 
 function requiredEnv(name: string): string {
@@ -111,6 +150,47 @@ function previewWindows(config: Config, version: string): void {
   config.plugins.updater.endpoints = [previewManifestUrl("windows")];
   // Its own link scheme, so a click on a preview's notification never opens the real app.
   config.plugins["deep-link"].desktop.schemes = ["botsman-preview"];
+}
+
+// A nightly's version, such as 0.3.1-nightly.20261222.57+abc1234. It is newer than the stable release in the config
+// file and older than the next one. The date and the run number put nightlies in order, and the commit names the code.
+export function nightlyVersion(stableVersion: string, date: string, runNumber: string, commit: string): string {
+  const [major, minor, patch] = stableVersion.split(".").map(Number) as [number, number, number];
+  const version = `${major}.${minor}.${patch + 1}-nightly.${date}.${runNumber}+${commit.slice(0, 7)}`;
+  if (!isNightlyVersion(version)) throw new Error(`"${version}" is not a nightly version`);
+  return version;
+}
+
+// Writes the nightly version into this checkout's config file. The app stays the real app, with its stable feed and
+// Android version code. The workflow runs this on the build machine only; nothing is committed.
+function nightly(part: Part): string {
+  const config = readConfig(part);
+  const holder = versionHolder(part, config);
+  holder.version = nightlyVersion(holder.version, requiredEnv("NIGHTLY_DATE"), requiredEnv("GITHUB_RUN_NUMBER"), requiredEnv("GITHUB_SHA"));
+  writeConfig(part, config);
+  return holder.version;
+}
+
+// Refuses a nightly that isn't from `main`, whose commit hasn't passed its checks, or whose stable version isn't out.
+function checkNightly(parts: readonly Part[]): void {
+  if (requiredEnv("GITHUB_REF") !== "refs/heads/main") throw new Error("Nightlies are built from main only. Pick main under \"Use workflow from\".");
+  if (parts.length === 0) throw new Error("Tick at least one part to build.");
+  for (const part of parts) checkStableIsOut(part);
+  checkCommitPassed(requiredEnv("GITHUB_SHA"));
+}
+
+// Without this, nightlies made after a version is raised would be newer than the stable release of that version.
+function checkStableIsOut(part: Part): void {
+  const tag = `${part}-v${fileVersion(part)}`;
+  if (git("tag", "--list", tag) === "") throw new Error(`${TITLES[part]} ${fileVersion(part)} isn't released yet. Release ${tag} as stable first, then build nightlies.`);
+}
+
+function checkCommitPassed(commit: string): void {
+  const args = ["run", "list", "--workflow", CHECKS_WORKFLOW, "--commit", commit, "--branch", "main", "--event", "push", "--limit", "1", "--json", "status,conclusion"];
+  const [run] = JSON.parse(execFileSync("gh", args, { encoding: "utf8" })) as { status: string; conclusion: string }[];
+  if (run === undefined) throw new Error(`No checks ran on ${commit}, so it can't become a nightly.`);
+  if (run.status !== "completed") throw new Error(`The checks on ${commit} haven't finished. Start the nightly again when they have.`);
+  if (run.conclusion !== "success") throw new Error(`The checks on ${commit} ended with "${run.conclusion}", so it can't become a nightly.`);
 }
 
 function downloadUrl(release: string, file: string): string {
@@ -179,39 +259,73 @@ function writeManifest(part: Part, release: string, files: readonly string[]): s
   return manifestFile;
 }
 
-// Publishes a tagged build as its own release, then replaces the part's files in the `updates` release, which
-// installed copies read to find this build.
-function publishRelease(part: Part, tag: string, files: readonly string[]): void {
-  const title = `${TITLES[part]} ${tagVersion(part, tag)}`;
-  gh("release", "create", tag, ...files, "--title", title, "--generate-notes", "--latest=false");
-  const feed = feedFiles(part, tag, files);
-  if (!hasRelease(UPDATES_RELEASE)) {
-    gh("release", "create", UPDATES_RELEASE, "--title", "Update manifests", "--notes", "The files installed apps and servers read to find newer builds, and the server's install script.", "--latest=false");
-  }
-  gh("release", "upload", UPDATES_RELEASE, ...feed, "--clobber");
-}
+// The releases that hold the newest files of a feed, with how each is made the first time.
+const FEEDS: Record<string, string[]> = {
+  [TRACK_RELEASES.stable]: ["--title", "Update manifests", "--notes", "The files installed apps and servers read to find newer builds, and the server's install script."],
+  [TRACK_RELEASES.nightly]: ["--prerelease", "--title", "Nightly update manifests", "--notes", "The files apps and servers on the nightly track read to find newer builds, and the server's install script. Each nightly build has its own release."],
+  [PREVIEW_RELEASE]: ["--prerelease", "--title", "Preview builds", "--notes", "Test builds from the preview workflow. Only the Botsman Preview apps and preview servers read these files."],
+};
 
-// Replaces the part's build and its feed files in the `preview` release, which preview apps and servers read. Two builds
-// may create the release at once, so a failed create still passes when the release now exists.
-function publishPreview(part: Part, files: readonly string[]): void {
-  const feed = feedFiles(part, PREVIEW_RELEASE, files);
-  if (!hasRelease(PREVIEW_RELEASE)) {
+// Replaces files in a feed's release. Two builds may create the release at once, so a failed create still passes when
+// the release now exists.
+function updateFeed(feed: string, files: readonly string[]): void {
+  if (!hasRelease(feed)) {
     try {
-      gh("release", "create", PREVIEW_RELEASE, "--prerelease", "--latest=false", "--title", "Preview builds", "--notes", "Test builds from the preview workflow. Only the Botsman Preview apps and preview servers read these files.");
+      gh("release", "create", feed, "--latest=false", ...FEEDS[feed]!);
     } catch (error) {
-      if (!hasRelease(PREVIEW_RELEASE)) throw error;
+      if (!hasRelease(feed)) throw error;
     }
   }
-  gh("release", "upload", PREVIEW_RELEASE, ...files, ...feed, "--clobber");
+  gh("release", "upload", feed, ...files, "--clobber");
+}
+
+// Publishes a tagged build as its own release, then replaces the part's files in both tracks' feeds, because nightly
+// users get stable releases too. The notes start at the part's stable release before this one.
+function publishRelease(part: Part, tag: string, files: readonly string[]): void {
+  const title = `${TITLES[part]} ${tagVersion(part, tag)}`;
+  gh("release", "create", tag, ...files, "--title", title, "--generate-notes", ...notesStart(part, tag), "--latest=false");
+  const feed = feedFiles(part, tag, files);
+  for (const release of Object.values(TRACK_RELEASES)) updateFeed(release, feed);
+}
+
+// Without a start, GitHub may begin a stable release's notes at a nightly, and leave out what came before it.
+function notesStart(part: Part, tag: string): string[] {
+  const previous = newestTag(`${part}-v`, tagVersion(part, tag));
+  return previous === undefined ? [] : ["--notes-start-tag", previous];
+}
+
+// Publishes a nightly build as its own pre-release, then replaces the part's files in the nightly feed. The tag leaves
+// out the commit, and starts with `nightly-` so it never starts a stable release.
+function publishNightly(part: Part, files: readonly string[]): void {
+  const version = fileVersion(part);
+  if (!isNightlyVersion(version)) throw new Error(`${VERSION_FILES[part]} says ${version}, which is not a nightly version`);
+  checkNoNewerStable(part, version);
+  const [name, commit] = version.split("+") as [string, string];
+  const tag = `nightly-${part}-v${name}`;
+  gh("release", "create", tag, ...files, "--target", requiredEnv("GITHUB_SHA"), "--prerelease", "--latest=false", "--title", `${TITLES[part]} ${name}`, "--notes", `Nightly build of main at ${commit}.`);
+  updateFeed(TRACK_RELEASES.nightly, feedFiles(part, tag, files));
+}
+
+// A stable release can come out while a nightly builds. The nightly must not replace it in the feed.
+function checkNoNewerStable(part: Part, version: string): void {
+  git("fetch", "--tags", "--quiet");
+  const stable = newestTag(`${part}-v`);
+  if (stable !== undefined && compareVersions(stable.slice(`${part}-v`.length), version) > 0) throw new Error(`${stable} came out while this nightly was building, so the nightly isn't published.`);
+}
+
+// Replaces the part's build and its feed files in the `preview` release, which preview apps and servers read.
+function publishPreview(part: Part, files: readonly string[]): void {
+  updateFeed(PREVIEW_RELEASE, [...files, ...feedFiles(part, PREVIEW_RELEASE, files)]);
 }
 
 function publish(part: Part, release: string, files: readonly string[]): void {
   if (release === PREVIEW_RELEASE) publishPreview(part, files);
+  else if (release === TRACK_RELEASES.nightly) publishNightly(part, files);
   else publishRelease(part, release, files);
 }
 
 const USAGE =
-  "Usage: release.ts check <android|windows|server> <tag> | preview <android|windows> | manifest <android|windows|server> <release> <file> [signature file or more builds] | publish <android|windows|server> <tag|preview> <file> [signature file or more builds]";
+  "Usage: release.ts check <android|windows|server> <tag> | preview <android|windows> | nightly-check <android|windows|server>... | nightly <android|windows|server> | manifest <android|windows|server> <release> <file> [signature file or more builds] | publish <android|windows|server> <tag|preview|nightly> <file> [signature file or more builds]";
 
 function parsePart(value: string | undefined): Part {
   if (value === "android" || value === "windows" || value === "server") return value;
@@ -231,9 +345,11 @@ function requiredArgument(value: string | undefined): string {
 
 function main(): void {
   const [command, partName, name, ...files] = process.argv.slice(2);
+  if (command === "nightly-check") return checkNightly(process.argv.slice(3).map(parsePart));
   const part = parsePart(partName);
   if (command === "check") return check(part, requiredArgument(name));
   if (command === "preview") return void console.log(preview(asApp(part)));
+  if (command === "nightly") return void console.log(nightly(part));
   if (files.length === 0) throw new Error(USAGE);
   if (command === "manifest") return void console.log(JSON.stringify(manifest(part, requiredArgument(name), files), null, 2));
   if (command === "publish") return publish(part, requiredArgument(name), files);

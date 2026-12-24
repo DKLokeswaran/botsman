@@ -138,8 +138,8 @@ The systemd unit sets these as `Environment=` lines. The install script fills in
 | `BOTSMAN_PORT` | `7600` | Listen port, 0 to 65535 |
 | `BOTSMAN_TRUST_PROXY` | `127.0.0.1,::1` | Proxy addresses whose `X-Forwarded-*` headers count |
 | `BOTSMAN_TLS_CERT`, `BOTSMAN_TLS_KEY` | unset | Certificate and key files for the server's own TLS |
-| `BOTSMAN_BACKUP_DIR` | `~/.botsman-backups` | Where nightly backups go |
-| `BOTSMAN_BACKUP_HOUR` | `3` | Local hour of the nightly backup, 0 to 23 |
+| `BOTSMAN_BACKUP_DIR` | `~/.botsman-backups` | Where the daily backups go |
+| `BOTSMAN_BACKUP_HOUR` | `3` | Local hour of the daily backup, 0 to 23 |
 | `BOTSMAN_BACKUP_KEEP` | `7` | Backups kept, 1 to 365; older ones are removed |
 | `BOTSMAN_DASHBOARD_DIR` | `dashboard` in the program folder, or `apps/web/dist` in a checkout | The built web dashboard's files |
 | `BOTSMAN_SCRIPT_MODEL` | unset | `1` adds the scripted test model. Tests only. |

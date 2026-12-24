@@ -4,12 +4,16 @@ on:
   push:
     tags: ["android-v*"]
   workflow_dispatch:
-  # preview.yml calls this to build the preview app.
+  # preview.yml calls this to build the preview app, and nightly.yml to build a nightly.
   workflow_call:
     inputs:
       preview:
         type: boolean
         default: false
+      # The nightly's date, such as 20261222, which nightly.yml passes to build a nightly. Empty for every other build.
+      nightly:
+        type: string
+        default: ""
   # Which pull requests build is decided in the jobs below. Adding the `build-apps` label to a draft builds it
   # through builds-on-request.yml.
   pull_request:
@@ -17,7 +21,7 @@ on:
 
 # A newer push cancels an older build of the same branch. A build asked for with the label has its own group.
 concurrency:
-  group: android-${{ github.ref }}-${{ inputs.preview && 'preview' || github.event.action == 'labeled' && 'request' || 'build' }}
+  group: android-${{ github.ref }}-${{ inputs.preview && 'preview' || inputs.nightly && 'nightly' || github.event.action == 'labeled' && 'request' || 'build' }}
   cancel-in-progress: true
 
 permissions:
@@ -57,14 +61,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
-      # A tag publishes a release and the update manifest, and a preview publishes to the `preview` release.
+      # Tags, nightlies, and previews publish releases and update manifests.
       contents: write
     env:
       KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
     steps:
+      # The release check compares this commit with earlier tags, so it needs the whole history.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: ./.github/actions/setup
       - name: Check the tag names the app's version
         if: startsWith(github.ref, 'refs/tags/android-v') && !inputs.preview
@@ -82,6 +89,16 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: gradle-
+      # A nightly is the real app with a nightly version, set on this machine only.
+      - name: Make this a nightly
+        if: inputs.nightly
+        env:
+          NIGHTLY_DATE: ${{ inputs.nightly }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "A nightly needs the signing keystore"; exit 1; }
+          version="$(node scripts/release.ts nightly android)"
+          echo "Android nightly $version" >> "$GITHUB_STEP_SUMMARY"
+          echo "NIGHTLY_NAME=${version%+*}" >> "$GITHUB_ENV"
       # The preview app has its own app id, name, version, and update feed, set on this machine only. A preview started
       # from a release tag never runs that tag's release steps.
       - name: Make this the preview app
@@ -122,6 +139,15 @@ jobs:
           apk="$RUNNER_TEMP/botsman-$version.apk"
           cp apps/android/android/app/build/outputs/apk/release/app-release.apk "$apk"
           node scripts/release.ts publish android "$GITHUB_REF_NAME" "$apk"
+      # Phones on the nightly track read android.json from the `nightly` release.
+      - name: Publish the nightly and its update manifest
+        if: inputs.nightly
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="$RUNNER_TEMP/botsman-$NIGHTLY_NAME.apk"
+          cp apps/android/android/app/build/outputs/apk/release/app-release.apk "$apk"
+          node scripts/release.ts publish android nightly "$apk"
       # Preview apps read android.json from the `preview` release. Without the keystore, the APK stays a workflow
       # artifact to install by hand.
       - name: Publish the preview and its update manifest

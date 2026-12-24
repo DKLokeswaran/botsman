@@ -139,7 +139,7 @@ The dashboard shares the server's version because each server build holds it. It
 
 Each part's version lives in one file, and its release workflow refuses a tag that disagrees with it: `apps/android/app.json`, `apps/windows/src-tauri/tauri.conf.json`, and `server/package.json`. The server reads its version from `server/package.json` at startup. The `version` fields in the other `package.json` files and in `Cargo.toml` mean nothing.
 
-Updating a server takes a release, never whatever is newest on `main`. The server reads `server.json` from its repo's `updates` release once a day and reports the version in `/api/health`. The apps and the dashboard show the update command in Settings, because an app can't update the server. Updating from an app is left for later.
+Updating a server takes a published build, never whatever is newest on `main`. The server reads `server.json` from its repo's `updates` release, or `nightly` on the nightly track, once a day and reports the version in `/api/health`. The apps and the dashboard show the update command in Settings, because an app can't update the server. Updating from an app is left for later.
 
 ### How the server is installed
 
@@ -177,12 +177,19 @@ A fix to one app needs only that app's tag. A fix to the server needs only the s
 
 ### Protocol version
 
-The `protocol` package holds one whole number. It goes up only when a change breaks an existing client or server. A new optional field or a new route leaves it alone.
+The apps and the server update separately, so an app can be newer than its server. The `protocol` package holds one whole number that tells an app whether the server is new enough. It is separate from the version.
+
+- **Raise `PROTOCOL_VERSION` by one when an app starts to need something a released server doesn't have**, in the same change. For example, an app gets a search box that calls a new search route. The number stays the same when the apps work without the server's change, such as a new optional field they don't show, or when the change is only on one side.
+- **Raise `OLDEST_ACCEPTED_PROTOCOL` only when the server drops something older apps need**, and only after both apps have a stable release that works without it. A nightly release doesn't count, because stable users don't have it. Until then the server keeps accepting the older numbers.
+- An app never works around a missing server feature, and there is no list of features or app versions. An app that doesn't fit its server doesn't connect.
+- The pull request checklist asks about both numbers.
+
+How the number is used:
 
 - The server reports the oldest number it accepts and its current number in `/api/health`. Both start at 1.
 - Each app has its number built in, and `client-core` checks it before connecting.
 - An app below the server's range shows "Update the app" and offers the update. An app above the range shows "Update the server". Neither connects until the versions fit.
-- After a breaking change, the server keeps accepting the previous number until both apps have shipped on the new one.
+- An app update whose number is above the server's range isn't offered. Settings shows "A newer version is available, but your server needs updating first". After the server is updated, the app offers the update the next time it checks.
 - One exception: the `live_patch` chat event replaced `live` while the number stayed at 1, because the released 0.1.0 apps had no users yet. A 0.1.0 app's chat screen breaks on a newer server.
 
 ### Where the apps get updates
@@ -201,6 +208,8 @@ An install follows one of two tracks. Stable gets tagged releases only. Nightly 
 - **Each part has its own track.** A nightly phone app can use a stable server, so a change to one part never waits for another part's nightly. The apps have a Stable or Nightly choice in Settings, saved on that device under `botsman.track`. The install command the owner runs decides the server's track, and the script writes it into the unit as `BOTSMAN_TRACK`, which `/api/health` reports as `track`. The dashboard comes with the server and has no track.
 - **Each track has its own feed.** Stable reads the `updates` release, and nightly reads the same files from a release with the fixed tag `nightly`. The app is built with only its stable address, and `client-core` works out the nightly one from it, so a fork's app stays on the fork. A preview app reads the preview feed, so it has no tracks and shows no choice. A feed with nothing published counts as no newer build.
 - **Tracks only move forward.** A nightly version, such as `0.3.1-nightly.20261222.57+abc1234`, is newer than the stable release it follows and older than the next one. An app moved back to stable keeps its nightly build until a stable release is newer, and Settings says so. The install script refuses to put an older server in place, because the database only moves to newer formats. A server that joins nightly is backed up first, into a folder the daily cleanup never touches.
+- **Nightlies are started by hand**, from `main` only, and only on a commit whose checks passed. Each build is kept as its own pre-release. The workflow computes the version, so no commit is needed. [Nightly builds](../operations/releases.md#nightly-builds) has the steps and the rules that keep the tracks in order.
+- **A nightly Android app keeps the stable version code.** Android compares only that code, and it accepts an equal one. The next stable release has a higher code, so it always installs over a nightly.
 - **Changing the track checks the new feed at once** and drops what the old one offered. The choice is off while a check or an install runs.
 - **Windows checks through its own Rust command**, `check_for_update`, because Tauri's JavaScript can't change the manifest's address. Tauri still checks the signature.
 
@@ -221,6 +230,7 @@ The repo is public, so standard GitHub-hosted runners are free.
 - `main` takes changes only through a pull request, and only once three checks pass or are skipped: "Type checks, tests, and the dashboard build", "Build the APK" and "Build the installer". A skipped build counts as passed, which lets through a pull request with nothing for that app. The rule is a GitHub ruleset on `main`, with no one allowed to bypass it. A draft can't merge, so its builds wait until it's ready for review.
 - A push whose commit message contains `[skip ci]` runs no workflows at all. On a pull request, that leaves the required checks waiting, so it can't merge until the next push.
 - The `Preview apps` workflow builds and publishes preview apps and the preview server from a chosen branch. It runs only when started by hand, which needs write access.
+- The `Nightly` workflow builds the ticked parts from `main` and publishes them to the nightly track. It also runs only when started by hand.
 - A `server-v*` tag checks that it names the version in `server/package.json`, then builds and publishes the server for x64 and arm64. Every pull request builds the x64 server too, without publishing it.
 - Build artifacts are kept for a short time.
 - The Android and Windows workflows share the step that finds a pull request's changes, `.github/actions/changed-files`, and the release publishing in `scripts/release.ts`. Each keeps its own copy of the pull request condition, because GitHub reads a job's condition only from its workflow file.
