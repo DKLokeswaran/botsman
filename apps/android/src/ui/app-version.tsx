@@ -4,9 +4,10 @@ import { StyleSheet, Text, View } from "react-native";
 import { space, useTheme } from "../theme";
 import { Button } from "./button";
 import { pageStyles } from "./page";
+import { TrackChoice } from "./track-choice";
 import { UpdateNotice } from "./update-notice";
 
-// This app's version, whether it is up to date, and a way to check now.
+// This app's version, whether it is up to date, a way to check now, and its release track.
 export function AppVersion({ updates }: { updates: UpdateChecker | undefined }) {
   const { colors } = useTheme();
   const { line, canCheck } = useAppVersion(updates);
@@ -18,6 +19,7 @@ export function AppVersion({ updates }: { updates: UpdateChecker | undefined }) 
         <Button label="Check" disabled={!canCheck} onPress={() => void updates.checkNow()} />
       </View>
       <UpdateNotice updates={updates} />
+      <TrackChoice updates={updates} />
     </View>
   );
 }

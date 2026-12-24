@@ -1,10 +1,12 @@
 import { expect, test } from "vitest";
-import { type AppUpdater, asksToUpdate, compareVersions, isOffered, UpdateChecker, versionLine } from "../src/index.ts";
+import { type AppUpdater, asksToUpdate, compareVersions, isOffered, nightlyFeed, savedTrackIn, trackHint, UpdateChecker, versionLine } from "../src/index.ts";
 
 const server = { oldest: 1, current: 2 };
+const FEED = "https://github.com/owner/botsman/releases/download/updates/android.json";
+const NIGHTLY_FEED = "https://github.com/owner/botsman/releases/download/nightly/android.json";
 
 function updater(latest: { version: string; protocol: number } | undefined, install: () => Promise<void> = async () => {}): AppUpdater {
-  return { installedVersion: async () => "0.2.0", latest: async () => (latest === undefined ? undefined : { ...latest, install }) };
+  return { feed: FEED, installedVersion: async () => "0.2.0", latest: async () => (latest === undefined ? undefined : { ...latest, install }) };
 }
 
 test("compares versions by their numbers, not as text", () => {
@@ -47,14 +49,14 @@ test("keeps the reason when an install fails, and reports none when nothing is n
 });
 
 test("a check that can't reach the release host changes nothing", async () => {
-  const offline = new UpdateChecker({ installedVersion: async () => "0.2.0", latest: async () => Promise.reject(new Error("offline")) });
+  const offline = new UpdateChecker({ feed: FEED, installedVersion: async () => "0.2.0", latest: async () => Promise.reject(new Error("offline")) });
   await offline.check(server);
   expect(offline.state.get()).toEqual({ status: "none" });
 });
 
 test("checks again on request, finds a build published since, and says when it last checked", async () => {
   let latest: { version: string; protocol: number } | undefined;
-  const updates = new UpdateChecker({ installedVersion: async () => "0.2.0", latest: async () => (latest === undefined ? undefined : { ...latest, install: async () => {} }) });
+  const updates = new UpdateChecker({ feed: FEED, installedVersion: async () => "0.2.0", latest: async () => (latest === undefined ? undefined : { ...latest, install: async () => {} }) });
   await updates.check(server);
   expect(updates.state.get()).toEqual({ status: "none" });
   expect(versionLine("Botsman", updates.info.get(), updates.state.get())).toMatch(/^Botsman 0\.2\.0 · Up to date, checked at /);
@@ -67,6 +69,7 @@ test("checks again on request, finds a build published since, and says when it l
 test("a failed check says why and keeps any offer it had", async () => {
   let fail = false;
   const updates = new UpdateChecker({
+    feed: FEED,
     installedVersion: async () => "0.2.0",
     latest: async () => {
       if (fail) throw new Error("offline");
@@ -83,7 +86,7 @@ test("a failed check says why and keeps any offer it had", async () => {
 
 test("the dialog asks once per version: Not now hides it until a newer build", async () => {
   let latest = { version: "0.3.0", protocol: 2 };
-  const updates = new UpdateChecker({ installedVersion: async () => "0.2.0", latest: async () => ({ ...latest, install: async () => {} }) });
+  const updates = new UpdateChecker({ feed: FEED, installedVersion: async () => "0.2.0", latest: async () => ({ ...latest, install: async () => {} }) });
   await updates.check(server);
   expect(asksToUpdate(updates.state.get(), updates.declined.get())).toBe(true);
   updates.notNow();
@@ -91,4 +94,79 @@ test("the dialog asks once per version: Not now hides it until a newer build", a
   latest = { version: "0.3.1", protocol: 2 };
   await updates.checkNow();
   expect(asksToUpdate(updates.state.get(), updates.declined.get())).toBe(true);
+});
+
+// An app whose feeds each hold one build, and a storage that keeps the track.
+function trackedApp(stored: Record<string, string> = {}) {
+  const versions: Record<string, string> = { [FEED]: "0.3.0", [NIGHTLY_FEED]: "0.3.1-nightly.20261224.58+abc1234" };
+  const read: string[] = [];
+  const savedTrack = savedTrackIn({
+    get: async (key) => stored[key],
+    set: async (key, value) => void (stored[key] = value),
+    remove: async (key) => void delete stored[key],
+  });
+  const latest = async (feed: string) => {
+    read.push(feed);
+    return { version: versions[feed]!, protocol: 1, install: async () => {} };
+  };
+  return { stored, read, updates: new UpdateChecker({ feed: FEED, installedVersion: async () => "0.2.0", latest }, savedTrack) };
+}
+
+test("choosing nightly saves it and offers the nightly build, and choosing stable goes back to stable builds", async () => {
+  const { stored, updates } = trackedApp();
+  await updates.check(server);
+  expect(updates.state.get()).toEqual({ status: "available", version: "0.3.0" });
+  await updates.chooseTrack("nightly");
+  expect(updates.state.get()).toEqual({ status: "available", version: "0.3.1-nightly.20261224.58+abc1234" });
+  expect(stored).toEqual({ "botsman.track": "nightly" });
+  await updates.chooseTrack("stable");
+  expect(updates.state.get()).toEqual({ status: "available", version: "0.3.0" });
+});
+
+test("the first check already follows the saved track, and an unknown one counts as stable", async () => {
+  const nightly = trackedApp({ "botsman.track": "nightly" });
+  await nightly.updates.check(server);
+  expect(nightly.read).toEqual([NIGHTLY_FEED]);
+  const unknown = trackedApp({ "botsman.track": "hourly" });
+  await unknown.updates.check(server);
+  expect(unknown.read).toEqual([FEED]);
+});
+
+test("a new track drops the old track's offer even when its own check fails", async () => {
+  const latest = async (feed: string) => {
+    if (feed === NIGHTLY_FEED) throw new Error("offline");
+    return { version: "0.3.0", protocol: 1, install: async () => {} };
+  };
+  const updates = new UpdateChecker({ feed: FEED, installedVersion: async () => "0.2.0", latest });
+  await updates.check(server);
+  await updates.chooseTrack("nightly");
+  expect(updates.state.get()).toEqual({ status: "none" });
+  expect(updates.info.get().error).toBe("offline");
+});
+
+test("the track can't change while a check runs", async () => {
+  const { updates } = trackedApp();
+  const check = updates.check(server);
+  await updates.chooseTrack("nightly");
+  await check;
+  expect(updates.track.get()).toBe("stable");
+});
+
+test("a fork's app has the fork's nightly feed, and a preview app has no tracks", () => {
+  expect(nightlyFeed("https://github.com/someone/fork/releases/download/updates/windows.json")).toBe("https://github.com/someone/fork/releases/download/nightly/windows.json");
+  expect(nightlyFeed("https://github.com/owner/botsman/releases/download/preview/windows.json")).toBeUndefined();
+  expect(nightlyFeed("")).toBeUndefined();
+});
+
+test("orders a nightly after the stable release it follows and before the next one", () => {
+  const nightly = "0.3.1-nightly.20261224.58+abc1234";
+  expect(isOffered({ version: nightly, protocol: 1 }, "0.3.0", server)).toBe(true);
+  expect(isOffered({ version: "0.3.1-nightly.20261225.59+def5678", protocol: 1 }, nightly, server)).toBe(true);
+  expect(isOffered({ version: "0.3.1", protocol: 1 }, nightly, server)).toBe(true);
+  expect(isOffered({ version: "0.3.0", protocol: 1 }, nightly, server)).toBe(false);
+});
+
+test("back on stable, a nightly build says it stays until the next stable release", () => {
+  expect(trackHint("stable", "0.3.1-nightly.20261224.58+abc1234")).toBe("You keep this nightly build until the next stable release.");
+  expect(trackHint("stable", "0.3.0")).toBe("Tested releases only.");
 });

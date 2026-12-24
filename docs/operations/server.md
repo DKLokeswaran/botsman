@@ -49,7 +49,7 @@ The dashboard is at `/app/` on the server's address, and the bare address sends 
 
 Run the install command again, from any folder. It replaces the program with the newest release and restarts the service. The server and the dashboard always come from the same release. The previous version isn't kept.
 
-The server looks for a newer release when it starts and once a day after, by reading `server.json` from the `updates` release of the repo it was published in, so a fork's server sees the fork's releases. `/api/health` reports the newest release it found as `latestVersion`, and the repo as `repository`. When the release is newer than the running version, the server section of Settings, in both apps and the dashboard, shows both versions and the install command, with a button to copy it. A server that still runs from a clone reports no `repository`, so it gets the command for `DKLokeswaran/botsman`. The "Update the server" screen, shown when an app is too new for the server, shows the same command, or the preview one when the server is a preview server. The apps learn about a release when they connect, and can't update the server themselves. A server run straight from a checkout never looks for releases.
+The server looks for a newer release when it starts and once a day after, by reading `server.json` from the `updates` release of the repo it was published in, or from the `nightly` release when it follows the nightly track, so a fork's server sees the fork's releases. `/api/health` reports the track as `track`. `/api/health` reports the newest release it found as `latestVersion`, and the repo as `repository`. When the release is newer than the running version, the server section of Settings, in both apps and the dashboard, shows both versions and the install command, with a button to copy it. A server that still runs from a clone reports no `repository`, so it gets the command for `DKLokeswaran/botsman`. The "Update the server" screen, shown when an app is too new for the server, shows the same command, or the preview one when the server is a preview server. The apps learn about a release when they connect, and can't update the server themselves. A server run straight from a checkout never looks for releases.
 
 ### Servers that run from a clone
 
@@ -123,6 +123,7 @@ The systemd unit sets these as `Environment=` lines. The install script fills in
 | `BOTSMAN_DASHBOARD_DIR` | `dashboard` in the program folder, or `apps/web/dist` in a checkout | The built web dashboard's files |
 | `BOTSMAN_SCRIPT_MODEL` | unset | `1` adds the scripted test model. Tests only. |
 | `BOTSMAN_PREVIEW` | unset | `1` marks a preview server, which reports `preview: true` and never looks for releases |
+| `BOTSMAN_TRACK` | `stable` | The release track the server follows, `stable` or `nightly`. It decides which release the server reads for newer versions and which update command the apps show. Any other value stops the server at startup. |
 
 A number setting outside its range, or not a whole number, stops the server at startup with the reason.
 

@@ -14,6 +14,7 @@ export * from "./session.ts";
 export * from "./store.ts";
 export * from "./stream-connection.ts";
 export * from "./updates.ts";
+export * from "./release-track.ts";
 export * from "./bot-settings.ts";
 export * from "./memory-notes.ts";
 export * from "./providers.ts";

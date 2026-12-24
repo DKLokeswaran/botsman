@@ -1,7 +1,7 @@
 import { type Health, PROTOCOL_VERSION, protocolFit } from "@botsman/protocol";
 import type { Fetch } from "./api-client.ts";
 import { BotsmanClient } from "./botsman-client.ts";
-import type { SavedServer } from "./device-storage.ts";
+import type { SavedServer, SavedTrack } from "./device-storage.ts";
 import type { TokenStore } from "./session.ts";
 import { Store } from "./store.ts";
 import type { SocketLike } from "./stream-connection.ts";
@@ -24,6 +24,7 @@ export type AppEnvironment = {
   tokenStore?: TokenStore;
   savedServer?: SavedServer;
   updater?: AppUpdater;
+  savedTrack?: SavedTrack;
   backgroundAlerts?: BackgroundAlertsService;
   cache?: LocalCache;
 };
@@ -57,7 +58,7 @@ export class AppController {
   constructor(environment: AppEnvironment) {
     this.#environment = environment;
     this.appName = new Store(environment.appName ?? APP_NAME);
-    this.updates = environment.updater === undefined ? undefined : new UpdateChecker(environment.updater);
+    this.updates = environment.updater === undefined ? undefined : new UpdateChecker(environment.updater, environment.savedTrack);
     this.background = environment.backgroundAlerts === undefined ? undefined : new BackgroundAlerts(environment.backgroundAlerts);
   }
 

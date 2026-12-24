@@ -56,14 +56,14 @@ export function ToggleRow({ title, detail, on, onChange }: { title: string; deta
 }
 
 // Several choices in one strip, with the chosen one filled.
-export function Segmented<T extends string>({ label, options, value, onChange }: { label: string; options: readonly { value: T; label: string }[]; value: T; onChange: (value: T) => void }) {
+export function Segmented<T extends string>({ label, options, value, onChange, disabled = false }: { label: string; options: readonly { value: T; label: string }[]; value: T; onChange: (value: T) => void; disabled?: boolean }) {
   const { colors } = useTheme();
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.segments, { borderColor: colors.border }]}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.segments, { borderColor: colors.border }, disabled && styles.disabled]}>
       {options.map((option) => {
         const chosen = option.value === value;
         return (
-          <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: chosen }} onPress={() => onChange(option.value)} style={[styles.segment, chosen && { backgroundColor: colors.primary }]}>
+          <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: chosen, disabled }} disabled={disabled} onPress={() => onChange(option.value)} style={[styles.segment, chosen && { backgroundColor: colors.primary }]}>
             <Text style={[styles.rowTitle, { color: chosen ? colors.primaryForeground : colors.foreground }]}>{option.label}</Text>
           </Pressable>
         );
@@ -104,6 +104,7 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, minWidth: 0 },
   rowTitle: pageStyles.rowTitle,
   small: pageStyles.small,
+  disabled: { opacity: 0.5 },
   text: { fontFamily: fontFamilies.body, fontSize: 14 },
   section: { fontFamily: fontFamilies.display, fontSize: 13 },
   segments: { flexDirection: "row", borderWidth: 1, borderRadius: radius.md, padding: 2 },

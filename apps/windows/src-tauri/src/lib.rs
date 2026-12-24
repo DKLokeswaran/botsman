@@ -4,6 +4,7 @@ mod autostart;
 mod chat_links;
 mod notification;
 mod tokens;
+mod updates;
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
@@ -43,6 +44,7 @@ pub fn run() {
             autostart::autostart_is_enabled,
             autostart::autostart_set,
             chat_links::take_chat_link,
+            updates::check_for_update,
             open_link
         ])
         .on_window_event(|window, event| {

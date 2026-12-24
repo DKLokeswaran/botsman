@@ -36,6 +36,14 @@ describe("server version", () => {
     });
   });
 
+  it("names the nightly track, offers its builds, and gives the command that stays on it", () => {
+    const nightly = health({ track: "nightly", latestVersion: "0.2.1-nightly.20261224.58+abc1234" });
+    expect(serverVersionLine(nightly)).toBe("Installed: 0.2.0 · Nightly track");
+    expect(serverUpdate(nightly)).toBe("0.2.1-nightly.20261224.58+abc1234");
+    expect(serverUpdateSteps(nightly).command).toBe("curl -fsSL https://github.com/DKLokeswaran/botsman/releases/download/nightly/install.sh | bash -s -- --nightly");
+    expect(serverVersionLine(health({ track: "stable" }))).toBe("Installed: 0.2.0");
+  });
+
   it("keeps a fork's server on the fork, and never puts an odd repo name in the command", () => {
     expect(serverUpdateSteps(health({ repository: "someone/botsman.fork" })).command).toContain("https://github.com/someone/botsman.fork/releases/");
     expect(serverUpdateSteps(health({ repository: "x/y; id" })).command).toContain("https://github.com/DKLokeswaran/botsman/releases/");

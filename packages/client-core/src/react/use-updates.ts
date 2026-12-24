@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from "react";
+import type { ReleaseTrack } from "@botsman/protocol";
+import { trackHint } from "../release-track.ts";
 import type { Store } from "../store.ts";
 import { asksToUpdate, type UpdateChecker, type UpdateInfo, type UpdateState, type UpdateView, updateView, versionLine } from "../updates.ts";
 import { useAppName } from "./app-name-context.tsx";
@@ -23,6 +25,18 @@ export function useAppVersion(updates: UpdateChecker | undefined): { line: strin
   const info = useUpdateInfo(updates);
   const state = useUpdateState(updates);
   return { line: versionLine(appName, info, state), canCheck: !info.checking && state.status !== "installing" };
+}
+
+// The release track choice in settings: the track, what it means, and how to change it. Undefined for an app with no
+// tracks, such as a preview app or the web dashboard.
+export type TrackChoice = { track: ReleaseTrack; hint: string; disabled: boolean; choose(track: ReleaseTrack): void };
+
+export function useReleaseTrack(updates: UpdateChecker | undefined): TrackChoice | undefined {
+  const track = useCheckerValue<ReleaseTrack>(updates?.track, "stable");
+  const { installed } = useUpdateInfo(updates);
+  const { canCheck } = useAppVersion(updates);
+  if (updates === undefined || !updates.hasTracks) return undefined;
+  return { track, hint: trackHint(track, installed), disabled: !canCheck, choose: (next) => void updates.chooseTrack(next) };
 }
 
 const NO_UPDATE: UpdateState = { status: "none" };

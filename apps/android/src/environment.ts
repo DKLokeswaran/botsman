@@ -1,4 +1,4 @@
-import { type AppEnvironment, type DeviceStorage, savedServerIn, tokenStoreIn } from "@botsman/client-core";
+import { type AppEnvironment, type DeviceStorage, savedServerIn, savedTrackIn, tokenStoreIn } from "@botsman/client-core";
 import * as SecureStore from "expo-secure-store";
 import { BotsmanAlerts } from "../modules/botsman-alerts";
 import { APP_NAME } from "./app-name";
@@ -23,6 +23,7 @@ export const environment: AppEnvironment = {
   tokenStore: tokenStoreIn(secureStorage),
   savedServer: savedServerIn(secureStorage),
   updater,
+  savedTrack: savedTrackIn(secureStorage),
   backgroundAlerts,
   cache: localCache,
 };

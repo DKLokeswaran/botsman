@@ -37,6 +37,7 @@ export function testConfig(home: string, dataDir: string, root: string): Config 
     commit: undefined,
     branch: undefined,
     preview: false,
+    track: "stable",
   };
 }
 

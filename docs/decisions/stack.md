@@ -194,6 +194,16 @@ GitHub marks only one release in a repo as the latest, and Botsman has three lin
 - **Windows.** Tauri's updater reads `windows.json` from the `updates` release. Tauri refuses an update without a valid signature, and that check can't be turned off.
 - **Android.** The app reads `android.json`, downloads the APK, checks its SHA-256 digest against the manifest, and installs it through Android's package installer. This needs the `REQUEST_INSTALL_PACKAGES` permission and the owner's "install unknown apps" grant. Android accepts the update only when both APKs carry the same signing key.
 
+### Release tracks
+
+An install follows one of two tracks. Stable gets tagged releases only. Nightly gets builds of `main` between them, and the next stable release too. Both are the same app and server with the same data.
+
+- **Each part has its own track.** A nightly phone app can use a stable server, so a change to one part never waits for another part's nightly. The apps have a Stable or Nightly choice in Settings, saved on that device under `botsman.track`. The server's track is `BOTSMAN_TRACK`, which `/api/health` reports as `track`. The dashboard comes with the server and has no track.
+- **Each track has its own feed.** Stable reads the `updates` release, and nightly reads the same files from a release with the fixed tag `nightly`. The app is built with only its stable address, and `client-core` works out the nightly one from it, so a fork's app stays on the fork. A preview app reads the preview feed, so it has no tracks and shows no choice. A feed with nothing published counts as no newer build.
+- **Tracks only move forward.** A nightly version, such as `0.3.1-nightly.20261222.57+abc1234`, is newer than the stable release it follows and older than the next one. An app moved back to stable keeps its nightly build until a stable release is newer, and Settings says so.
+- **Changing the track checks the new feed at once** and drops what the old one offered. The choice is off while a check or an install runs.
+- **Windows checks through its own Rust command**, `check_for_update`, because Tauri's JavaScript can't change the manifest's address. Tauri still checks the signature.
+
 Someone who forks Botsman sets their own repo address and signing keys at build time.
 
 Preview apps read the same kind of manifests from a second fixed release, `preview`. Their manifest address names the repo they were built in, so a fork's previews read the fork's feed.

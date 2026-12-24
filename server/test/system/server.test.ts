@@ -56,9 +56,9 @@ describe("auth and exposure", () => {
     expect(await response.json()).toMatchObject({ error: "https_required" });
   });
 
-  it("reports its version from server/package.json", async () => {
+  it("reports its version from server/package.json, and its release track", async () => {
     const response = await server.client.raw("GET", "/api/health");
-    expect(await response.json()).toMatchObject({ version: SERVER_VERSION, preview: false });
+    expect(await response.json()).toMatchObject({ version: SERVER_VERSION, preview: false, track: "stable" });
   });
 
   it("says so when the dashboard is not built", async () => {

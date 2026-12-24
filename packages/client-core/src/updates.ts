@@ -1,9 +1,11 @@
-import { compareVersions, type ProtocolRange, protocolFit } from "@botsman/protocol";
+import { compareVersions, type ProtocolRange, protocolFit, type ReleaseTrack } from "@botsman/protocol";
+import type { SavedTrack } from "./device-storage.ts";
+import { nightlyFeed } from "./release-track.ts";
 
 export { compareVersions } from "@botsman/protocol";
 import { Store } from "./store.ts";
 
-// What a release says about its newest build. Each app reads it from the repo's `updates` release.
+// What a feed says about its newest build. Each app reads it from the release that holds its track's manifests.
 export type UpdateManifest = { version: string; protocol: number };
 
 // The newest build an app found, with the way to install it.
@@ -12,8 +14,10 @@ export type AvailableBuild = UpdateManifest & { install(): Promise<void> };
 // What each app supplies to update itself: Tauri's updater on Windows, a download and install on Android.
 // The web dashboard has none, because it comes with the server.
 export type AppUpdater = {
+  // The address of the manifest the app was built to read: the stable track's, or the preview feed's.
+  feed: string;
   installedVersion(): Promise<string>;
-  latest(): Promise<AvailableBuild | undefined>;
+  latest(feed: string): Promise<AvailableBuild | undefined>;
 };
 
 export type UpdateState =
@@ -42,14 +46,27 @@ export class UpdateChecker {
   readonly info = new Store<UpdateInfo>({ installed: undefined, checking: false, checkedAt: undefined, error: undefined });
   // The version the owner answered "Not now" to, so the dialog doesn't ask again until a newer one appears.
   readonly declined = new Store<string | undefined>(undefined);
+  // The track this app follows, which the owner chooses in settings.
+  readonly track = new Store<ReleaseTrack>("stable");
+  // The nightly track's manifest, or undefined for an app with no tracks to choose from.
+  readonly #nightlyFeed: string | undefined;
   readonly #updater: AppUpdater;
+  readonly #savedTrack: SavedTrack | undefined;
+  readonly #trackLoaded: Promise<void>;
   #offered: AvailableBuild | undefined;
   #server: ProtocolRange | undefined;
   #timer: ReturnType<typeof setInterval> | undefined;
 
-  constructor(updater: AppUpdater) {
+  constructor(updater: AppUpdater, savedTrack?: SavedTrack) {
     this.#updater = updater;
+    this.#savedTrack = savedTrack;
+    this.#nightlyFeed = nightlyFeed(updater.feed);
+    this.#trackLoaded = this.#loadTrack();
     void updater.installedVersion().then((installed) => this.info.update((info) => ({ ...info, installed })), () => undefined);
+  }
+
+  get hasTracks(): boolean {
+    return this.#nightlyFeed !== undefined;
   }
 
   // Checks against the connected server's protocol range, and keeps checking every six hours.
@@ -61,16 +78,29 @@ export class UpdateChecker {
 
   // A check the owner asks for. One that fails, for example with no network, keeps any offer it had and says why.
   async checkNow(): Promise<void> {
-    if (this.state.get().status === "installing" || this.info.get().checking) return;
+    if (this.#busy) return;
     this.info.update((info) => ({ ...info, checking: true, error: undefined }));
     try {
-      const [build, installed] = await Promise.all([this.#updater.latest(), this.#updater.installedVersion()]);
+      await this.#trackLoaded;
+      const [build, installed] = await Promise.all([this.#updater.latest(this.#feed), this.#updater.installedVersion()]);
       this.#offered = build !== undefined && isOffered(build, installed, this.#server) ? build : undefined;
       this.state.set(this.#offered === undefined ? { status: "none" } : { status: "available", version: this.#offered.version });
       this.info.set({ installed, checking: false, checkedAt: Date.now(), error: undefined });
     } catch (error) {
       this.info.update((info) => ({ ...info, checking: false, error: error instanceof Error ? error.message : "Couldn't check for updates" }));
     }
+  }
+
+  // Moves the app to another track, drops what the old track offered, and looks for a build on the new one. It does
+  // nothing during a check or an install, when settings turns the choice off.
+  async chooseTrack(track: ReleaseTrack): Promise<void> {
+    await this.#trackLoaded;
+    if (this.#busy || track === this.track.get()) return;
+    this.track.set(track);
+    void this.#savedTrack?.save(track);
+    this.#offered = undefined;
+    this.state.set({ status: "none" });
+    await this.checkNow();
   }
 
   notNow(): void {
@@ -87,6 +117,19 @@ export class UpdateChecker {
     } catch (error) {
       this.state.set({ status: "failed", version: build.version, error: error instanceof Error ? error.message : "The update couldn't be installed" });
     }
+  }
+
+  get #busy(): boolean {
+    return this.state.get().status === "installing" || this.info.get().checking;
+  }
+
+  // The manifest of the track the app follows.
+  get #feed(): string {
+    return this.track.get() === "nightly" ? (this.#nightlyFeed ?? this.#updater.feed) : this.#updater.feed;
+  }
+
+  async #loadTrack(): Promise<void> {
+    if (this.#savedTrack !== undefined) this.track.set(await this.#savedTrack.load());
   }
 }
 
