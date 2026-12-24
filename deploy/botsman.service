@@ -1,4 +1,5 @@
-# systemd user unit for the Botsman server. install.sh fills in the @...@ values, for the real server or a preview.
+# systemd user unit for the Botsman server. install.sh fills in the @...@ values, for the real server or a preview, and
+# the release track.
 [Unit]
 Description=@DESCRIPTION@
 After=network-online.target
@@ -12,6 +13,7 @@ Environment=BOTSMAN_PORT=@PORT@
 Environment=BOTSMAN_DATA_DIR=@DATA_DIR@
 Environment=BOTSMAN_BACKUP_DIR=@BACKUP_DIR@
 Environment=BOTSMAN_PREVIEW=@PREVIEW@
+Environment=BOTSMAN_TRACK=stable
 Restart=on-failure
 RestartSec=5
 KillSignal=SIGTERM

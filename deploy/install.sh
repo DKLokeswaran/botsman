@@ -5,6 +5,9 @@
 #
 #   curl -fsSL https://github.com/DKLokeswaran/botsman/releases/download/updates/install.sh | bash
 #       Installs the newest server release, or updates to it.
+#   curl -fsSL https://github.com/DKLokeswaran/botsman/releases/download/nightly/install.sh | bash -s -- --nightly
+#       Installs the newest nightly build, or moves the server to the nightly track. The command without --nightly moves
+#       it back once a stable release is newer.
 #   curl -fsSL https://github.com/DKLokeswaran/botsman/releases/download/preview/install.sh | bash -s -- --preview
 #       Installs the newest preview build as a preview server, next to the real one.
 #
@@ -20,17 +23,22 @@ say() { printf '\n==> %s\n' "$*"; }
 fail() { printf '\nerror: %s\n' "$*" >&2; exit 1; }
 
 # The real server and a preview server each have their own program folder, service, port, and data, so neither touches
-# the other. The program folder is replaced on every update, and the data folder never is.
+# the other. Nightly is the real server on another release track, with everything else the same. The program folder is
+# replaced on every update, and the data folder never is.
 configure() {
+  TRACK="stable"
   case "$*" in
     "")
       CHANNEL="updates" SERVICE="botsman" DESCRIPTION="Botsman server" PORT="7600" PREVIEW="0"
+      ;;
+    --nightly)
+      CHANNEL="nightly" SERVICE="botsman" DESCRIPTION="Botsman server" PORT="7600" PREVIEW="0" TRACK="nightly"
       ;;
     --preview)
       CHANNEL="preview" SERVICE="botsman-preview" DESCRIPTION="Botsman preview server" PORT="7601" PREVIEW="1"
       ;;
     "--preview "*) fail "--preview takes no branch: it installs the newest preview build. Build your branch with the Preview apps workflow first." ;;
-    *) fail "Unknown options: $*. The only option is --preview." ;;
+    *) fail "Unknown options: $*. The options are --nightly and --preview." ;;
   esac
   APP_DIR="$HOME/.local/lib/$SERVICE"
   DATA_DIR="$HOME/.$SERVICE"
@@ -82,6 +90,25 @@ field() {
   sed -nE "s/^ *\"$1\": \"([^\"]*)\",?$/\1/p" | head -n 1
 }
 
+# True when the first version is older than the second. A nightly such as 0.3.1-nightly.20261222.57 comes before 0.3.1:
+# "~" is the one character sort -V puts before the end of a version. What follows a "+" doesn't count.
+is_older() {
+  local first="${1%%+*}" second="${2%%+*}"
+  first="${first/-/\~}" second="${second/-/\~}"
+  [ "$first" != "$second" ] && [ "$(printf '%s\n' "$first" "$second" | sort -V | head -n 1)" = "$first" ]
+}
+
+# Stops before the server would go back to an older version, because its database may already be in a newer format that
+# the older version can't read. A preview server may go back, because it moves between branches.
+refuse_older() {
+  local installed
+  if [ "$PREVIEW" = "1" ] || [ ! -f "$APP_DIR/product.json" ]; then return; fi
+  installed="$(field version < "$APP_DIR/product.json")"
+  if [ -n "$installed" ] && is_older "$VERSION" "$installed"; then
+    fail "This server runs $installed, and the newest version on the $TRACK track is $VERSION, which is older. A server can't go back to an older version, so nothing was changed. Run this again when a newer version is out on the $TRACK track."
+  fi
+}
+
 # Downloads the newest build, checks it, and unpacks it next to the program folder. The running server isn't touched.
 download_server() {
   local manifest build url sha256
@@ -93,6 +120,7 @@ download_server() {
   url="$(printf '%s\n' "$build" | field url)"
   sha256="$(printf '%s\n' "$build" | field sha256)"
   [ -n "$url" ] && [ -n "$sha256" ] || fail "The newest build has no download for $PLATFORM."
+  refuse_older
 
   WORK="$(mktemp -d)"
   curl -fL --progress-bar -o "$WORK/server.tar.gz" "$url" || fail "Couldn't download server $VERSION."
@@ -135,6 +163,11 @@ runs_from_clone() {
   [ -f "$UNIT" ] && ! grep -qxF "WorkingDirectory=$APP_DIR" "$UNIT"
 }
 
+# True when a stable server is about to move to the nightly track.
+joins_nightly() {
+  [ "$TRACK" = "nightly" ] && [ -f "$UNIT" ] && ! grep -qxF "Environment=BOTSMAN_TRACK=nightly" "$UNIT"
+}
+
 # A folder the installed service uses, which the owner may have set in a systemd override, or else the default given.
 service_folder() {
   local folder
@@ -142,15 +175,27 @@ service_folder() {
   printf '%s\n' "${folder:-$2}"
 }
 
-# Backs up the data once, before a server moves off its clone. The highest keep limit means it removes no older backup.
+# Backs up the data into the folder given, and keeps that many backups there.
 back_up_data() {
-  local data backups
+  local data backups="$1" keep="$2"
   data="$(service_folder BOTSMAN_DATA_DIR "$DATA_DIR")"
-  backups="$(service_folder BOTSMAN_BACKUP_DIR "$BACKUP_DIR")"
   if [ ! -f "$data/server.db" ]; then return; fi
-  say "Backing up $data"
-  BOTSMAN_DATA_DIR="$data" BOTSMAN_BACKUP_DIR="$backups" BOTSMAN_BACKUP_KEEP=365 \
+  say "Backing up $data to $backups"
+  BOTSMAN_DATA_DIR="$data" BOTSMAN_BACKUP_DIR="$backups" BOTSMAN_BACKUP_KEEP="$keep" \
     "$STAGED/node" "$STAGED/out/backup.js" || fail "The backup failed, so nothing was changed."
+}
+
+# Backs up before a server moves off its clone or joins the nightly track. The first goes with the server's own backups,
+# and the highest limit means it removes none of them. The second is the only way back to stable before its next release,
+# so it has its own folder, where the server's daily cleanup never removes it. Only the newest one there is kept.
+back_up_before_move() {
+  local backups
+  backups="$(service_folder BOTSMAN_BACKUP_DIR "$BACKUP_DIR")"
+  if joins_nightly; then
+    back_up_data "$backups-before-nightly" 1
+  elif runs_from_clone; then
+    back_up_data "$backups" 365
+  fi
 }
 
 # Puts the new program in place of the old one while the service is stopped, then starts it. Ctrl-C and a closed terminal
@@ -163,7 +208,8 @@ install_service() {
   mv "$STAGED" "$APP_DIR"
   mkdir -p "$(dirname "$UNIT")"
   sed -e "s|@APP_DIR@|$APP_DIR|" -e "s|@DESCRIPTION@|$DESCRIPTION|" -e "s|@PORT@|$PORT|" \
-    -e "s|@DATA_DIR@|$DATA_DIR|" -e "s|@BACKUP_DIR@|$BACKUP_DIR|" -e "s|@PREVIEW@|$PREVIEW|" "$APP_DIR/setup/botsman.service" > "$UNIT"
+    -e "s|@DATA_DIR@|$DATA_DIR|" -e "s|@BACKUP_DIR@|$BACKUP_DIR|" -e "s|@PREVIEW@|$PREVIEW|" \
+    -e "s|^Environment=BOTSMAN_TRACK=.*|Environment=BOTSMAN_TRACK=$TRACK|" "$APP_DIR/setup/botsman.service" > "$UNIT"
   systemctl --user daemon-reload
   systemctl --user enable "$SERVICE.service"
   systemctl --user restart "$SERVICE.service"
@@ -174,6 +220,8 @@ install_service() {
 }
 
 print_release_next() {
+  local update="bash"
+  if [ "$TRACK" = "nightly" ]; then update="bash -s -- --nightly"; fi
   cat <<NEXT
 It accepts HTTPS only. Put TLS in front of it, for example:
   tailscale serve --bg --https=443 http://127.0.0.1:$PORT
@@ -183,8 +231,8 @@ or a Caddy site block:
   }
 Then open the app, enter the address, and finish first-run setup.
 Check sandboxes with: curl -s -H 'x-forwarded-proto: https' http://127.0.0.1:$PORT/api/health
-To update to a newer release later, run:
-  curl -fsSL $RELEASES/$CHANNEL/install.sh | bash
+It follows the $TRACK track. To update to a newer version later, run:
+  curl -fsSL $RELEASES/$CHANNEL/install.sh | $update
 NEXT
 }
 
@@ -210,10 +258,8 @@ main() {
   download_server
   install_bwrap
   install_apparmor_profile
-  if runs_from_clone; then
-    from_clone=1
-    back_up_data
-  fi
+  if runs_from_clone; then from_clone=1; fi
+  back_up_before_move
   install_service
 
   say "$DESCRIPTION $VERSION is running on 127.0.0.1:$PORT"
