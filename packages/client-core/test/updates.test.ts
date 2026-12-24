@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { type AppUpdater, asksToUpdate, compareVersions, isOffered, nightlyFeed, savedTrackIn, trackHint, UpdateChecker, versionLine } from "../src/index.ts";
+import { type AppUpdater, asksToUpdate, compareVersions, nightlyFeed, offerFor, savedTrackIn, trackHint, UpdateChecker, updateView, versionLine } from "../src/index.ts";
 
 const server = { oldest: 1, current: 2 };
 const FEED = "https://github.com/owner/botsman/releases/download/updates/android.json";
@@ -16,16 +16,29 @@ test("compares versions by their numbers, not as text", () => {
 });
 
 test("offers the next preview build over the installed one, whatever version its branch states", () => {
-  expect(isOffered({ version: "0.0.10-preview+0.2.0.abc1234", protocol: 2 }, "0.0.9-preview+0.2.0.def5678", server)).toBe(true);
-  expect(isOffered({ version: "0.0.61-preview+0.2.0.abc1234", protocol: 2 }, "0.0.60-preview+0.3.0.def5678", server)).toBe(true);
-  expect(isOffered({ version: "0.0.9-preview+0.2.0.abc1234", protocol: 2 }, "0.0.9-preview+0.2.0.def5678", server)).toBe(false);
+  expect(offerFor({ version: "0.0.10-preview+0.2.0.abc1234", protocol: 2 }, "0.0.9-preview+0.2.0.def5678", server)).toBe("available");
+  expect(offerFor({ version: "0.0.61-preview+0.2.0.abc1234", protocol: 2 }, "0.0.60-preview+0.3.0.def5678", server)).toBe("available");
+  expect(offerFor({ version: "0.0.9-preview+0.2.0.abc1234", protocol: 2 }, "0.0.9-preview+0.2.0.def5678", server)).toBe("none");
 });
 
 test("offers a newer build only when the server speaks its protocol", () => {
-  expect(isOffered({ version: "0.3.0", protocol: 2 }, "0.2.0", server)).toBe(true);
-  expect(isOffered({ version: "0.3.0", protocol: 3 }, "0.2.0", server)).toBe(false);
-  expect(isOffered({ version: "0.2.0", protocol: 2 }, "0.2.0", server)).toBe(false);
-  expect(isOffered({ version: "0.3.0", protocol: 9 }, "0.2.0", undefined)).toBe(true);
+  expect(offerFor({ version: "0.3.0", protocol: 2 }, "0.2.0", server)).toBe("available");
+  expect(offerFor({ version: "0.3.0", protocol: 3 }, "0.2.0", server)).toBe("needs_server");
+  expect(offerFor({ version: "0.2.0", protocol: 2 }, "0.2.0", server)).toBe("none");
+  expect(offerFor({ version: "0.3.0", protocol: 9 }, "0.2.0", undefined)).toBe("available");
+  expect(offerFor({ version: "0.3.0", protocol: 1 }, "0.2.0", { oldest: 2, current: 3 })).toBe("none");
+  expect(offerFor(undefined, "0.2.0", server)).toBe("none");
+});
+
+test("says when a newer build waits for the server, and offers it once the server is updated", async () => {
+  const updates = new UpdateChecker(updater({ version: "0.3.0", protocol: 3 }));
+  await updates.check(server);
+  expect(updates.state.get()).toEqual({ status: "needs_server" });
+  expect(versionLine("Botsman", updates.info.get(), updates.state.get())).toBe("Botsman 0.2.0 · A newer version is available, but your server needs updating first");
+  expect(asksToUpdate(updates.state.get(), undefined)).toBe(false);
+  expect(updateView(updates.state.get(), "0.2.0", "")).toBeUndefined();
+  await updates.check({ oldest: 1, current: 3 });
+  expect(updates.state.get()).toEqual({ status: "available", version: "0.3.0" });
 });
 
 test("reports an available update, then installs it", async () => {
@@ -160,10 +173,10 @@ test("a fork's app has the fork's nightly feed, and a preview app has no tracks"
 
 test("orders a nightly after the stable release it follows and before the next one", () => {
   const nightly = "0.3.1-nightly.20261224.58+abc1234";
-  expect(isOffered({ version: nightly, protocol: 1 }, "0.3.0", server)).toBe(true);
-  expect(isOffered({ version: "0.3.1-nightly.20261225.59+def5678", protocol: 1 }, nightly, server)).toBe(true);
-  expect(isOffered({ version: "0.3.1", protocol: 1 }, nightly, server)).toBe(true);
-  expect(isOffered({ version: "0.3.0", protocol: 1 }, nightly, server)).toBe(false);
+  expect(offerFor({ version: nightly, protocol: 1 }, "0.3.0", server)).toBe("available");
+  expect(offerFor({ version: "0.3.1-nightly.20261225.59+def5678", protocol: 1 }, nightly, server)).toBe("available");
+  expect(offerFor({ version: "0.3.1", protocol: 1 }, nightly, server)).toBe("available");
+  expect(offerFor({ version: "0.3.0", protocol: 1 }, nightly, server)).toBe("none");
 });
 
 test("back on stable, a nightly build says it stays until the next stable release", () => {

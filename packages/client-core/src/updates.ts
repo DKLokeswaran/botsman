@@ -22,15 +22,19 @@ export type AppUpdater = {
 
 export type UpdateState =
   | { status: "none" }
+  // A newer build exists, but it needs a newer server than the connected one.
+  | { status: "needs_server" }
   | { status: "available"; version: string }
   | { status: "installing"; version: string }
   | { status: "failed"; version: string; error: string };
 
-// A build is worth offering when it is newer than the installed one and the connected server speaks its protocol.
-// With no server yet, any newer build is offered.
-export function isOffered(manifest: UpdateManifest, installedVersion: string, server: ProtocolRange | undefined): boolean {
-  if (compareVersions(manifest.version, installedVersion) <= 0) return false;
-  return server === undefined || protocolFit(manifest.protocol, server) === "fits";
+// What to do with the build a feed holds. It is offered when it is newer than the installed one and the connected
+// server speaks its protocol. With no server yet, any newer build is offered.
+export function offerFor(manifest: UpdateManifest | undefined, installedVersion: string, server: ProtocolRange | undefined): "available" | "needs_server" | "none" {
+  if (manifest === undefined || compareVersions(manifest.version, installedVersion) <= 0) return "none";
+  const fit = server === undefined ? "fits" : protocolFit(manifest.protocol, server);
+  if (fit === "update_server") return "needs_server";
+  return fit === "fits" ? "available" : "none";
 }
 
 // What settings shows about this app's version: the installed one, whether a check is running, when the last one
@@ -83,8 +87,9 @@ export class UpdateChecker {
     try {
       await this.#trackLoaded;
       const [build, installed] = await Promise.all([this.#updater.latest(this.#feed), this.#updater.installedVersion()]);
-      this.#offered = build !== undefined && isOffered(build, installed, this.#server) ? build : undefined;
-      this.state.set(this.#offered === undefined ? { status: "none" } : { status: "available", version: this.#offered.version });
+      const offer = offerFor(build, installed, this.#server);
+      this.#offered = offer === "available" ? build : undefined;
+      this.state.set(this.#offered === undefined ? { status: offer === "needs_server" ? offer : "none" } : { status: "available", version: this.#offered.version });
       this.info.set({ installed, checking: false, checkedAt: Date.now(), error: undefined });
     } catch (error) {
       this.info.update((info) => ({ ...info, checking: false, error: error instanceof Error ? error.message : "Couldn't check for updates" }));
@@ -139,7 +144,7 @@ export type UpdateView = { title: string; message: string; notice: string; error
 // What to show for an update, or undefined when there is none. `installingNote` is what the app's platform does while
 // it installs.
 export function updateView(state: UpdateState, installed: string | undefined, installingNote: string): UpdateView | undefined {
-  if (state.status === "none") return undefined;
+  if (state.status === "none" || state.status === "needs_server") return undefined;
   if (state.status === "installing") return { title: "Installing", message: `Installing ${state.version}. ${installingNote}`, notice: `Installing ${state.version}…`, error: undefined, install: undefined };
   const notice = `Version ${state.version} is ready to install.`;
   const current = installed === undefined ? "" : ` You're on ${installed}.`;
@@ -158,6 +163,7 @@ export function versionLine(appName: string, info: UpdateInfo, state: UpdateStat
   const name = info.installed === undefined ? appName : `${appName} ${info.installed}`;
   if (info.checking) return `${name} · Checking for updates…`;
   if (info.error !== undefined) return `${name} · Couldn't check: ${info.error}`;
+  if (state.status === "needs_server") return `${name} · A newer version is available, but your server needs updating first`;
   if (state.status !== "none") return `${name} · Version ${state.version} is available`;
   if (info.checkedAt === undefined) return name;
   return `${name} · Up to date, checked at ${new Date(info.checkedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
@@ -166,5 +172,5 @@ export function versionLine(appName: string, info: UpdateInfo, state: UpdateStat
 // Whether the "Update available" dialog should ask: a build is ready, or installing or failed, and the owner hasn't
 // said "Not now" to this version.
 export function asksToUpdate(state: UpdateState, declined: string | undefined): boolean {
-  return state.status !== "none" && !(state.status === "available" && state.version === declined);
+  return state.status !== "none" && state.status !== "needs_server" && !(state.status === "available" && state.version === declined);
 }

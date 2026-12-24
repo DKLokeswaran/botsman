@@ -1,10 +1,11 @@
 import { int, obj, type Static } from "@earendil-works/pi-schema";
 
-// The protocol number this code speaks. Raise it only for a change that breaks an existing client or server;
-// a new optional field or a new route leaves it alone.
+// The protocol number this code speaks. Raise it by one in the change that makes an app need something a released
+// server doesn't have. docs/decisions/stack.md#protocol-version has the rule.
 export const PROTOCOL_VERSION = 1;
 
-// The oldest protocol number the server still accepts. It trails PROTOCOL_VERSION until both apps have moved on.
+// The oldest protocol number the server still accepts. Raise it only when the server drops something older apps need,
+// and only after both apps have a stable release that works without it.
 export const OLDEST_ACCEPTED_PROTOCOL = 1;
 
 // The protocol numbers a server accepts, as it reports them.
