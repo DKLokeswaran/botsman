@@ -171,7 +171,10 @@ function nightly(part: Part): string {
   return holder.version;
 }
 
-// Refuses a nightly that isn't from `main`, whose commit hasn't passed its checks, or whose stable version isn't out.
+// The file that every stable release with release tracks holds.
+const TRACKS_FILE = "packages/protocol/src/release-track.ts";
+
+// Refuses a nightly that isn't from `main`, whose commit hasn't passed its checks, or whose stable version isn't ready.
 function checkNightly(parts: readonly Part[]): void {
   if (requiredEnv("GITHUB_REF") !== "refs/heads/main") throw new Error("Nightlies are built from main only. Pick main under \"Use workflow from\".");
   if (parts.length === 0) throw new Error("Tick at least one part to build.");
@@ -179,10 +182,13 @@ function checkNightly(parts: readonly Part[]): void {
   checkCommitPassed(requiredEnv("GITHUB_SHA"));
 }
 
-// Without this, nightlies made after a version is raised would be newer than the stable release of that version.
+// Without this, nightlies made after a version is raised would be newer than the stable release of that version. A tag
+// isn't enough: a stable release that publishes later would replace a newer nightly in the feed. A stable server from
+// before release tracks has an install script that would put it back over a nightly.
 function checkStableIsOut(part: Part): void {
   const tag = `${part}-v${fileVersion(part)}`;
-  if (git("tag", "--list", tag) === "") throw new Error(`${TITLES[part]} ${fileVersion(part)} isn't released yet. Release ${tag} as stable first, then build nightlies.`);
+  if (!hasRelease(tag)) throw new Error(`${TITLES[part]} ${fileVersion(part)} isn't released yet. Release ${tag} as stable first, then build nightlies.`);
+  if (git("ls-tree", "--name-only", tag, TRACKS_FILE) === "") throw new Error(`${tag} came before release tracks. Release a newer stable version first, then build nightlies.`);
 }
 
 function checkCommitPassed(commit: string): void {

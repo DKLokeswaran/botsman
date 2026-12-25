@@ -73,7 +73,8 @@ A nightly needs the signing keys. Without them the app builds stop. The server n
 
 ### Keeping the two tracks in order
 
-- **After raising a part's version, release it as stable before its next nightly.** With 0.4.0 in the config file, a nightly would be `0.4.1-nightly…`, which is newer than 0.4.0, so nightly users would never get the 0.4.0 release. The Nightly workflow refuses a part whose version has no stable tag.
+- **After raising a part's version, release it as stable before its next nightly.** With 0.4.0 in the config file, a nightly would be `0.4.1-nightly…`, which is newer than 0.4.0, so nightly users would never get the 0.4.0 release. The Nightly workflow refuses a part whose version has no published stable release. A tag alone isn't enough, because a stable release that publishes later would replace a newer nightly in the feed.
+- **A part's first nightly comes after a stable release that has release tracks.** An older server's install script doesn't refuse an older version, so the stable command would put that server back over a nightly. The Nightly workflow refuses a part whose stable release came before tracks.
 - **A stable release includes everything in the part's newest nightly.** Otherwise nightly users would lose changes they have, and a server could end up older than its database. The release check refuses a tag on a commit that lacks them. So a stable fix can't be shipped while holding back something already in a nightly.
 - **A nightly never replaces a newer stable release in the feed.** If a stable release's tag appears while the nightly builds, the nightly isn't published.
 

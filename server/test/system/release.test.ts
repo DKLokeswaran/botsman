@@ -37,7 +37,7 @@ describe("release script", () => {
     }
   }
 
-  // Answers the question about the commit's checks, and says that every feed already exists.
+  // Answers the question about the commit's checks, and says that every release exists but the ones in unpublished.txt.
   function standInGh(checks: object[]): void {
     writeFileSync(
       inRoot("bin", "gh"),
@@ -45,6 +45,7 @@ describe("release script", () => {
 echo "$*" >> "${inRoot("gh.log")}"
 case "$1 $2" in
   "run list") echo '${JSON.stringify(checks)}' ;;
+  "release view") ! grep -qxF "$3" "${inRoot("unpublished.txt")}" ;;
   "release upload") mkdir -p "${inRoot("feeds")}/$3"; for file in "\${@:4}"; do [ -f "$file" ] && cp "$file" "${inRoot("feeds")}/$3/"; done; exit 0 ;;
 esac
 `,
@@ -80,6 +81,7 @@ esac
     commit("Release 0.3.0");
     for (const part of PARTS) git("tag", `${part}-v0.3.0`);
     commit("Add search");
+    writeFileSync(inRoot("unpublished.txt"), "");
     standInGh([{ status: "completed", conclusion: "success" }]);
   });
 
@@ -107,9 +109,22 @@ esac
   it("refuses a nightly after a version is raised, until that version is out as stable", () => {
     setVersion("0.4.0");
     commit("Raise the version");
+    writeFileSync(inRoot("unpublished.txt"), "windows-v0.4.0\n");
     expect(release(["nightly-check", "windows"])).toMatchObject({ ok: false, output: expect.stringContaining("Release windows-v0.4.0 as stable first") });
+    // The tag alone isn't enough, because its release may still be building.
     git("tag", "windows-v0.4.0");
+    expect(release(["nightly-check", "windows"])).toMatchObject({ ok: false, output: expect.stringContaining("Release windows-v0.4.0 as stable first") });
+    writeFileSync(inRoot("unpublished.txt"), "");
     expect(release(["nightly-check", "windows"])).toMatchObject({ ok: true });
+  });
+
+  it("refuses a nightly while the part's stable release is from before release tracks", () => {
+    git("rm", "-q", "--cached", "packages/protocol/src/release-track.ts");
+    git("commit", "-q", "-m", "A release without tracks");
+    git("tag", "-f", "server-v0.3.0");
+    commit("Add release tracks");
+    expect(release(["nightly-check", "server"])).toMatchObject({ ok: false, output: expect.stringContaining("server-v0.3.0 came before release tracks") });
+    expect(release(["nightly-check", "android"])).toMatchObject({ ok: true });
   });
 
   it("publishes a nightly as its own pre-release and changes only the nightly feed", () => {
