@@ -146,6 +146,8 @@ const MIGRATIONS: readonly string[] = [
   // Whether an approval raises an alert, decided when it is created: not while the owner has approval alerts off.
   // Approvals from before this count as alerted.
   `ALTER TABLE approvals ADD COLUMN alerted INTEGER NOT NULL DEFAULT 1;`,
+  // The models the owner chose for the pickers. A provider's choices stay when it is disconnected.
+  `CREATE TABLE selected_models (provider_id TEXT NOT NULL, model_id TEXT NOT NULL, PRIMARY KEY (provider_id, model_id));`,
 ];
 
 // Opens server.db and brings its schema up to date.

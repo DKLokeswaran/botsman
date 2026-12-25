@@ -6,11 +6,22 @@ import { fontFamilies, radius, space, useTheme } from "../theme";
 
 // A settings-style screen: a header with a back button, then a scrolling column.
 export function Page({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
+  return (
+    <PageFrame title={title} subtitle={subtitle}>
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        {children}
+      </ScrollView>
+    </PageFrame>
+  );
+}
+
+// The same header over content that scrolls itself, such as a long list. Back leaves the screen unless `onBack` is given.
+export function PageFrame({ title, subtitle, onBack = () => router.back(), children }: { title: string; subtitle?: string; onBack?: () => void; children: ReactNode }) {
   const { colors } = useTheme();
   return (
     <SafeAreaView style={styles.screen}>
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} hitSlop={12}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} hitSlop={12}>
           <Text style={[styles.back, { color: colors.foreground }]}>‹</Text>
         </Pressable>
         <View style={styles.headerText}>
@@ -20,9 +31,7 @@ export function Page({ title, subtitle, children }: { title: string; subtitle?: 
           {subtitle === undefined ? null : <Text style={[styles.small, { color: colors.mutedForeground }]}>{subtitle}</Text>}
         </View>
       </View>
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        {children}
-      </ScrollView>
+      {children}
     </SafeAreaView>
   );
 }

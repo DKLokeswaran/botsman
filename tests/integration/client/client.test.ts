@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { alertText, BackgroundAlerts, BotsmanClient, type LocalCache, type SocketLike, type BackgroundAlertsService, type ChatState, modelProblem, newNoteName, noteNameProblem, offeredSendModes, suggestedModel } from "@botsman/client-core";
+import { alertText, BackgroundAlerts, BotsmanClient, type LocalCache, type SocketLike, type BackgroundAlertsService, type ChatState, modelProblem, newNoteName, noteNameProblem, offeredSendModes, selectedModels, suggestedModel } from "@botsman/client-core";
 import { type Alert, PROTOCOL_VERSION, protocolFit, type Tokens } from "@botsman/protocol";
 import { scriptSwitches } from "@botsman/server/src/testing/script-model.ts";
 import { memoryTokenStore, PASSWORD, proxiedFetch, type Rig, startRig, until } from "../real-server.ts";
@@ -96,6 +96,13 @@ describe("model providers", () => {
     const providers = await rig.client.providers();
     expect(providers.find((provider) => provider.id === "script")).toMatchObject({ connected: true, connectedWith: "api_key" });
     expect(modelProblem(await rig.client.models(), { provider: "script", modelId: "script-1" })).toBeUndefined();
+  });
+
+  it("tells open apps when the selected models change", async () => {
+    const version = rig.client.server.get().providersVersion;
+    await rig.client.selectModels("script", { select: ["script-1"] });
+    await until(rig.client.server, (state) => state.providersVersion > version);
+    expect(selectedModels(await rig.client.models()).map((model) => model.id)).toEqual(["script-1"]);
   });
 });
 

@@ -22,6 +22,7 @@ import {
   type NoteSearchResult,
   type ModelInfo,
   type ModelList,
+  type ModelSelectionUpdate,
   type Ok,
   type Provider,
   type ProviderList,
@@ -182,7 +183,12 @@ export class BotsmanClient {
     return login;
   }
 
-  // Models from every connected provider.
+  // Selects and unselects models of one provider for the pickers.
+  selectModels(providerId: string, change: ModelSelectionUpdate): Promise<Ok> {
+    return this.session.request("PATCH", apiPath(API.providerModels, { id: providerId }), change);
+  }
+
+  // Models from every connected provider, selected or not.
   async models(): Promise<ModelInfo[]> {
     return (await this.session.request<ModelList>("GET", API.models)).models;
   }

@@ -20,21 +20,10 @@ export function ModelSheet({ visible, bot, chat, onClose }: { visible: boolean; 
           <Note>{picker.note}</Note>
           <Text style={[styles.label, { color: colors.foreground }]}>Model</Text>
           {picker.loading ? <Note>Loading…</Note> : null}
-          <ScrollView style={styles.models} nestedScrollEnabled>
-            {picker.models.map((model) => (
-              <Pressable key={model.key} accessibilityRole="radio" accessibilityState={{ checked: model.chosen }} onPress={() => picker.pickModel(model.ref)} style={styles.option}>
-                <Text style={[styles.optionText, { color: model.chosen ? colors.primary : colors.foreground }]}>
-                  {model.chosen ? "● " : "○ "}
-                  {model.label}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-          <Text style={[styles.label, { color: colors.foreground }]}>Reasoning effort</Text>
-          <EffortChips efforts={picker.efforts} onPick={picker.pickEffort} />
+          {picker.emptyText === undefined ? <Choices picker={picker} /> : <Text style={[styles.optionText, { color: colors.foreground }]}>{picker.emptyText}</Text>}
           <ErrorText>{picker.error}</ErrorText>
           <Pressable accessibilityRole="button" onPress={() => (onClose(), router.push("/providers"))} hitSlop={8} style={styles.footer}>
-            <Text style={[styles.optionText, { color: colors.primary }]}>Connect a provider</Text>
+            <Text style={[styles.optionText, { color: colors.primary }]}>Model providers</Text>
           </Pressable>
         </View>
       </SafeAreaView>
@@ -43,6 +32,27 @@ export function ModelSheet({ visible, bot, chat, onClose }: { visible: boolean; 
 }
 
 type Picker = ReturnType<typeof useModelPicker>;
+
+// The selected models, and the reasoning levels the chosen one offers.
+function Choices({ picker }: { picker: Picker }) {
+  const { colors } = useTheme();
+  return (
+    <>
+      <ScrollView style={styles.models} nestedScrollEnabled>
+        {picker.models.map((model) => (
+          <Pressable key={model.key} accessibilityRole="radio" accessibilityState={{ checked: model.chosen }} onPress={() => picker.pickModel(model.ref)} style={styles.option}>
+            <Text style={[styles.optionText, { color: model.chosen ? colors.primary : colors.foreground }]}>
+              {model.chosen ? "● " : "○ "}
+              {model.label}
+            </Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      <Text style={[styles.label, { color: colors.foreground }]}>Reasoning effort</Text>
+      <EffortChips efforts={picker.efforts} onPick={picker.pickEffort} />
+    </>
+  );
+}
 
 // The reasoning efforts the model offers, with the one in use marked.
 function EffortChips({ efforts, onPick }: { efforts: Picker["efforts"]; onPick: Picker["pickEffort"] }) {

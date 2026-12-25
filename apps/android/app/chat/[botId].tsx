@@ -1,4 +1,4 @@
-import type { Bot, ChatItem } from "@botsman/client-core";
+import type { Bot, ChatItem, ModelProblem } from "@botsman/client-core";
 import { useBot, useChat, useFocusMessage } from "@botsman/client-core/react";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { useEffect, useRef } from "react";
@@ -49,17 +49,25 @@ export default function ChatScreen() {
           ListFooterComponent={state.live.compacting ? <Text style={[styles.compacting, { color: colors.mutedForeground }]}>Compacting the chat…</Text> : null}
           ListEmptyComponent={<Text style={[styles.empty, { color: colors.mutedForeground }]}>{state.status === "loading" ? "Loading…" : `Say hello to ${bot.name}.`}</Text>}
         />
-        {problem === undefined ? null : (
-          <Pressable accessibilityRole="button" onPress={() => router.push("/providers")} style={[styles.problem, { borderColor: colors.primary }]}>
-            <Text style={[styles.sub, { color: colors.foreground }]}>{problem}</Text>
-            <Text style={[styles.sub, { color: colors.primary }]}>Model providers ›</Text>
-          </Pressable>
-        )}
+        {problem === undefined ? null : <ProblemBox problem={problem} />}
         <View style={styles.composer}>
           <Composer chat={chat} bot={bot} settings={state.settings} sendModes={sendModes} busy={busy} />
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+// Why the chat can't run. It opens the model providers when the fix is there.
+function ProblemBox({ problem }: { problem: ModelProblem }) {
+  const { colors } = useTheme();
+  const text = <Text style={[styles.sub, { color: colors.foreground }]}>{problem.text}</Text>;
+  if (!problem.opensProviders) return <View style={[styles.problem, { borderColor: colors.primary }]}>{text}</View>;
+  return (
+    <Pressable accessibilityRole="button" onPress={() => router.push("/providers")} style={[styles.problem, { borderColor: colors.primary }]}>
+      {text}
+      <Text style={[styles.sub, { color: colors.primary }]}>Model providers ›</Text>
+    </Pressable>
   );
 }
 

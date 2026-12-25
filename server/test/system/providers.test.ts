@@ -1,6 +1,6 @@
 import type { ModelList, ProviderList } from "@botsman/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { setUpServer, startTestServer, type TestServer } from "../helpers.ts";
+import { PASSWORD, setUpServer, startTestServer, type TestServer } from "../helpers.ts";
 
 describe("model providers", () => {
   let server: TestServer;
@@ -44,6 +44,36 @@ describe("model providers", () => {
     const { models } = await server.client.request<ModelList>("GET", "/api/models");
     expect(models.some((model) => model.provider === "openrouter")).toBe(true);
     await server.client.request("DELETE", "/api/providers/openrouter");
+  });
+
+  it("keeps the owner's selected models through a disconnect and a restart, and starts with none", async () => {
+    const selected = async () => (await server.client.request<ModelList>("GET", "/api/models")).models.filter((model) => model.selected).map((model) => model.id);
+    await server.client.saveKey("anthropic", "sk-ant-test");
+    const ids = (await server.client.request<ModelList>("GET", "/api/models")).models.filter((model) => model.provider === "anthropic").map((model) => model.id);
+    const [first, second] = [ids[0]!, ids[1]!];
+    expect(await selected()).toEqual([]);
+
+    await server.client.request("PATCH", "/api/providers/anthropic/models", { select: [first, second] });
+    await server.client.request("PATCH", "/api/providers/anthropic/models", { unselect: [second] });
+    expect(await selected()).toEqual([first]);
+
+    await server.client.request("DELETE", "/api/providers/anthropic");
+    expect(await selected()).toEqual([]);
+    await server.client.saveKey("anthropic", "sk-ant-test");
+    expect(await selected()).toEqual([first]);
+
+    await server.botsman.stop();
+    server = await startTestServer(server.root);
+    await server.client.login(PASSWORD);
+    expect(await selected()).toEqual([first]);
+    await server.client.request("DELETE", "/api/providers/anthropic");
+  });
+
+  it("refuses to select a model or provider that doesn't exist, and changes nothing", async () => {
+    const refused = async (provider: string, select: string[]) => (await server.client.raw("PATCH", `/api/providers/${provider}/models`, { select })).status;
+    expect(await refused("script", ["script-1", "gone"])).toBe(400);
+    expect(await refused("nobody", ["script-1"])).toBe(404);
+    expect((await server.client.request<ModelList>("GET", "/api/models")).models.filter((model) => model.selected)).toEqual([]);
   });
 
   it("refuses a sign-in for a provider without one", async () => {

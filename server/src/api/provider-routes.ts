@@ -1,4 +1,4 @@
-import { API, ApiKeyRequest, IdParams, LoginAnswer, LoginParams, type ModelList, type Ok, type ProviderList, type ProviderLogin } from "@botsman/protocol";
+import { API, ApiKeyRequest, IdParams, LoginAnswer, LoginParams, type ModelList, ModelSelectionUpdate, type Ok, type ProviderList, type ProviderLogin } from "@botsman/protocol";
 import type { FastifyInstance } from "fastify";
 import type { Services } from "../services.ts";
 
@@ -12,6 +12,11 @@ export function registerProviderRoutes(app: FastifyInstance, services: Services)
 
   app.put<{ Params: IdParams; Body: ApiKeyRequest }>(API.providerKey, { schema: { params: IdParams, body: ApiKeyRequest } }, async (request): Promise<Ok> => {
     await catalog.saveApiKey(request.params.id, request.body.key.trim());
+    return { ok: true };
+  });
+
+  app.patch<{ Params: IdParams; Body: ModelSelectionUpdate }>(API.providerModels, { schema: { params: IdParams, body: ModelSelectionUpdate } }, async (request): Promise<Ok> => {
+    catalog.selectModels(request.params.id, request.body);
     return { ok: true };
   });
 

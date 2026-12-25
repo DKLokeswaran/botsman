@@ -18,6 +18,7 @@ export * from "./release-track.ts";
 export * from "./bot-settings.ts";
 export * from "./memory-notes.ts";
 export * from "./providers.ts";
+export * from "./model-selection.ts";
 export * from "./slash.ts";
 export * from "./usage-view.ts";
 export * from "./settings-view.ts";
