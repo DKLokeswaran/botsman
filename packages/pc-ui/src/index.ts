@@ -4,7 +4,7 @@ export { browserNotifications } from "./browser-notifications.ts";
 export { browserStorage } from "./browser-storage.ts";
 
 // The storage helpers a shell wires to its own storage.
-export { savedServerIn, STORAGE_KEYS, tokenStoreIn } from "@botsman/client-core";
+export { savedServerIn, savedTrackIn, STORAGE_KEYS, tokenStoreIn } from "@botsman/client-core";
 export { openChatLink } from "./use-route.ts";
 export { indexedDbCache } from "./indexed-db-cache.ts";
 

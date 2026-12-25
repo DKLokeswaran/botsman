@@ -1,4 +1,4 @@
-import { App, indexedDbCache, type Platform } from "@botsman/pc-ui";
+import { App, browserStorage, indexedDbCache, type Platform, savedTrackIn } from "@botsman/pc-ui";
 import "@botsman/pc-ui/styles.css";
 import { getName } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
@@ -23,6 +23,7 @@ const platformNamed = (appName: string): Platform => ({
   tokenStore,
   savedServer,
   updater,
+  savedTrack: savedTrackIn(browserStorage),
   backgroundAlerts,
   autostart,
   cache: indexedDbCache(),

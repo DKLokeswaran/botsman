@@ -49,7 +49,28 @@ The dashboard is at `/app/` on the server's address, and the bare address sends 
 
 Run the install command again, from any folder. It replaces the program with the newest release and restarts the service. The server and the dashboard always come from the same release. The previous version isn't kept.
 
-The server looks for a newer release when it starts and once a day after, by reading `server.json` from the `updates` release of the repo it was published in, so a fork's server sees the fork's releases. `/api/health` reports the newest release it found as `latestVersion`, and the repo as `repository`. When the release is newer than the running version, the server section of Settings, in both apps and the dashboard, shows both versions and the install command, with a button to copy it. A server that still runs from a clone reports no `repository`, so it gets the command for `DKLokeswaran/botsman`. The "Update the server" screen, shown when an app is too new for the server, shows the same command, or the preview one when the server is a preview server. The apps learn about a release when they connect, and can't update the server themselves. A server run straight from a checkout never looks for releases.
+The script never installs a version older than the one that is installed. The database only moves to newer formats, and an older server would run on one it doesn't know. It compares the versions before it downloads anything, and stops with nothing changed.
+
+The server looks for a newer release when it starts and once a day after, by reading `server.json` from the `updates` release of the repo it was published in, or from the `nightly` release when it follows the [nightly track](#nightly-track), so a fork's server sees the fork's releases. `/api/health` reports the track as `track`. `/api/health` reports the newest release it found as `latestVersion`, and the repo as `repository`. When the release is newer than the running version, the server section of Settings, in both apps and the dashboard, shows both versions and the install command, with a button to copy it. A server that still runs from a clone reports no `repository`, so it gets the command for `DKLokeswaran/botsman`. The "Update the server" screen, shown when an app is too new for the server, shows the same command, or the preview one when the server is a preview server. The apps learn about a release when they connect, and can't update the server themselves. A server run straight from a checkout never looks for releases.
+
+### Nightly track
+
+A server on the nightly track gets builds of `main` between stable releases, and the next stable release too. It is the same server, with the same service, port, and data. To join, or to update on the track:
+
+```bash
+curl -fsSL https://github.com/DKLokeswaran/botsman/releases/download/nightly/install.sh | bash -s -- --nightly
+```
+
+The script writes the track into the systemd unit as `BOTSMAN_TRACK`, and prints the command that stays on it.
+
+When a stable server joins, the script first writes a backup to `~/.botsman-backups-before-nightly`, next to the server's own backup folder, and stops with nothing changed if the backup fails. The server's daily cleanup never touches that folder. The script keeps only the newest backup there.
+
+To leave, wait for a stable release newer than the installed nightly, then run the [install command](#install). Before that, the command refuses. The only way back sooner is that backup, and it loses everything since:
+
+1. Stop the server: `systemctl --user stop botsman`.
+2. Put the data back as in [Restore](#restore), steps 2 to 5, from `~/.botsman-backups-before-nightly`. Take `secret.key` from the folder moved aside in step 2.
+3. Remove the nightly program: `rm -r ~/.local/lib/botsman`.
+4. Run the [install command](#install), which installs the newest stable release.
 
 ### Servers that run from a clone
 
@@ -108,7 +129,7 @@ The server listens on `127.0.0.1:7600` and accepts only HTTPS requests. Every re
 
 ## Settings
 
-The systemd unit sets these as `Environment=` lines. The install script fills in the port, the data and backup folders, and the preview flag, and rewrites the unit on every update. Put your own settings in a systemd override, with `systemctl --user edit botsman`, which updates leave alone.
+The systemd unit sets these as `Environment=` lines. The install script fills in the port, the data and backup folders, the preview flag, and the release track, and rewrites the unit on every update. Put your own settings in a systemd override, with `systemctl --user edit botsman`, which updates leave alone.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -117,12 +138,13 @@ The systemd unit sets these as `Environment=` lines. The install script fills in
 | `BOTSMAN_PORT` | `7600` | Listen port, 0 to 65535 |
 | `BOTSMAN_TRUST_PROXY` | `127.0.0.1,::1` | Proxy addresses whose `X-Forwarded-*` headers count |
 | `BOTSMAN_TLS_CERT`, `BOTSMAN_TLS_KEY` | unset | Certificate and key files for the server's own TLS |
-| `BOTSMAN_BACKUP_DIR` | `~/.botsman-backups` | Where nightly backups go |
-| `BOTSMAN_BACKUP_HOUR` | `3` | Local hour of the nightly backup, 0 to 23 |
+| `BOTSMAN_BACKUP_DIR` | `~/.botsman-backups` | Where the daily backups go |
+| `BOTSMAN_BACKUP_HOUR` | `3` | Local hour of the daily backup, 0 to 23 |
 | `BOTSMAN_BACKUP_KEEP` | `7` | Backups kept, 1 to 365; older ones are removed |
 | `BOTSMAN_DASHBOARD_DIR` | `dashboard` in the program folder, or `apps/web/dist` in a checkout | The built web dashboard's files |
 | `BOTSMAN_SCRIPT_MODEL` | unset | `1` adds the scripted test model. Tests only. |
 | `BOTSMAN_PREVIEW` | unset | `1` marks a preview server, which reports `preview: true` and never looks for releases |
+| `BOTSMAN_TRACK` | `stable` | The release track the server follows, `stable` or `nightly`. It decides which release the server reads for newer versions and which update command the apps show. Any other value stops the server at startup. |
 
 A number setting outside its range, or not a whole number, stops the server at startup with the reason.
 

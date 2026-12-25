@@ -1,5 +1,5 @@
 import { isThemeMode, type ThemeMode } from "./theme-mode.ts";
-import type { Tokens } from "@botsman/protocol";
+import { isReleaseTrack, type ReleaseTrack, type Tokens } from "@botsman/protocol";
 import type { TokenStore } from "./session.ts";
 
 // A device's own key-value storage. Each app passes its own; client-core decides the keys and what goes in them.
@@ -11,9 +11,11 @@ export type DeviceStorage = {
   remove(key: string): Promise<void>;
 };
 
-export const STORAGE_KEYS = { server: "botsman.server", tokens: "botsman.tokens", theme: "botsman.theme" } as const;
+export const STORAGE_KEYS = { server: "botsman.server", tokens: "botsman.tokens", theme: "botsman.theme", track: "botsman.track" } as const;
 
 export type SavedServer = { load(): Promise<string | undefined>; save(address: string): Promise<void>; clear(): Promise<void> };
+
+export type SavedTrack = { load(): Promise<ReleaseTrack>; save(track: ReleaseTrack): Promise<void> };
 
 // The session's tokens, kept as JSON.
 export function tokenStoreIn(storage: DeviceStorage): TokenStore {
@@ -33,6 +35,18 @@ export function savedServerIn(storage: DeviceStorage): SavedServer {
     load: () => storage.get(STORAGE_KEYS.server),
     save: (address) => storage.set(STORAGE_KEYS.server, address),
     clear: () => storage.remove(STORAGE_KEYS.server),
+  };
+}
+
+// The release track this app follows. Anything unreadable or unknown counts as stable, and a failed save is dropped: the
+// choice still applies until the app restarts.
+export function savedTrackIn(storage: DeviceStorage): SavedTrack {
+  return {
+    load: async () => {
+      const stored = await storage.get(STORAGE_KEYS.track).catch(() => undefined);
+      return isReleaseTrack(stored) ? stored : "stable";
+    },
+    save: (track) => storage.set(STORAGE_KEYS.track, track).catch(() => undefined),
   };
 }
 

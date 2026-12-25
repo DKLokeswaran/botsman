@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
 import path from "node:path";
+import { isReleaseTrack, type ReleaseTrack } from "@botsman/protocol";
 import { PRODUCT, programPath } from "./release/product.ts";
 
 export type Config = {
@@ -20,6 +21,8 @@ export type Config = {
   readonly branch: string | undefined;
   // A preview server runs a branch under test next to the real server, and never looks for releases.
   readonly preview: boolean;
+  // Which releases the server looks for.
+  readonly track: ReleaseTrack;
 };
 
 // The dashboard of an installed server, or where `pnpm --filter @botsman/web build` writes it in a checkout.
@@ -59,6 +62,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     commit: PRODUCT?.commit,
     branch: PRODUCT?.branch,
     preview: env.BOTSMAN_PREVIEW === "1",
+    track: trackFromEnv(env),
   };
 }
 
@@ -68,6 +72,13 @@ function integerSetting(env: NodeJS.ProcessEnv, name: string, fallback: number, 
   if (raw === undefined || raw === "") return fallback;
   const value = /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
   if (!Number.isInteger(value) || value < min || value > max) throw new Error(`${name} must be a whole number from ${min} to ${max}; got "${raw}"`);
+  return value;
+}
+
+// The release track, stable unless set. A misspelled one stops startup, so a server never follows the wrong track unnoticed.
+function trackFromEnv(env: NodeJS.ProcessEnv): ReleaseTrack {
+  const value = env.BOTSMAN_TRACK || "stable";
+  if (!isReleaseTrack(value)) throw new Error(`BOTSMAN_TRACK must be stable or nightly; got "${value}"`);
   return value;
 }
 

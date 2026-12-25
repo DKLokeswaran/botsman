@@ -1,26 +1,33 @@
+import { isNightlyVersion, type ReleaseTrack, TRACK_RELEASES } from "@botsman/protocol";
+
 const CHECK_EVERY_MS = 24 * 3_600_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 
-// The version in the repo's published server manifest. A fork's server reads the fork's own manifest.
-async function publishedServerVersion(repository: string): Promise<string | undefined> {
-  const response = await fetch(`https://github.com/${repository}/releases/download/updates/server.json`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
-  return response.ok ? manifestVersion(await response.json()) : undefined;
+type FindVersion = (repository: string, track: ReleaseTrack) => Promise<string | undefined>;
+
+// The version in the server manifest the repo publishes for a track. A fork's server reads the fork's own manifest.
+async function publishedServerVersion(repository: string, track: ReleaseTrack): Promise<string | undefined> {
+  const response = await fetch(`https://github.com/${repository}/releases/download/${TRACK_RELEASES[track]}/server.json`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  return response.ok ? manifestVersion(await response.json(), track) : undefined;
 }
 
-// The release version a server manifest names, or undefined when it names none.
-export function manifestVersion(manifest: unknown): string | undefined {
+// The version a track's server manifest names, or undefined when it names none. Only the nightly track offers nightly
+// builds, and it offers stable releases too.
+export function manifestVersion(manifest: unknown, track: ReleaseTrack): string | undefined {
   const version = (manifest as { version?: unknown } | null)?.version;
-  return typeof version === "string" && /^\d+\.\d+\.\d+$/.test(version) ? version : undefined;
+  if (typeof version !== "string") return undefined;
+  const offered = /^\d+\.\d+\.\d+$/.test(version) || (track === "nightly" && isNightlyVersion(version));
+  return offered ? version : undefined;
 }
 
-// The newest server release, checked at startup and then once a day. A failed check, for example with no network,
-// keeps the last answer.
+// The newest server version on the server's track, checked at startup and then once a day. A failed check, for example
+// with no network, keeps the last answer.
 export class LatestRelease {
   #version: string | undefined;
   #timer: ReturnType<typeof setInterval> | undefined;
-  readonly #findVersion: (repository: string) => Promise<string | undefined>;
+  readonly #findVersion: FindVersion;
 
-  constructor(findVersion: (repository: string) => Promise<string | undefined> = publishedServerVersion) {
+  constructor(findVersion: FindVersion = publishedServerVersion) {
     this.#findVersion = findVersion;
   }
 
@@ -28,15 +35,15 @@ export class LatestRelease {
     return this.#version;
   }
 
-  start(repository: string): void {
-    void this.check(repository);
-    this.#timer = setInterval(() => void this.check(repository), CHECK_EVERY_MS);
+  start(repository: string, track: ReleaseTrack): void {
+    void this.check(repository, track);
+    this.#timer = setInterval(() => void this.check(repository, track), CHECK_EVERY_MS);
     this.#timer.unref();
   }
 
-  async check(repository: string): Promise<void> {
+  async check(repository: string, track: ReleaseTrack): Promise<void> {
     try {
-      this.#version = (await this.#findVersion(repository)) ?? this.#version;
+      this.#version = (await this.#findVersion(repository, track)) ?? this.#version;
     } catch {
       // The next check tries again.
     }

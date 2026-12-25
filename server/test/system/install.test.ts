@@ -65,12 +65,13 @@ describe("install script", () => {
   const releasesUrl = () => `http://127.0.0.1:${(downloads.address() as AddressInfo).port}`;
 
   // Publishes a small build holding only what the script itself uses: Node, the unit file, and the backup command.
-  function publish(channel: "updates" | "preview", version: string, sha256?: string): void {
+  function publish(channel: "updates" | "nightly" | "preview", version: string, sha256?: string): void {
     const build = path.join(root.root, "build", "botsman");
     rmSync(build, { recursive: true, force: true });
     for (const folder of ["setup", "out"]) mkdirSync(path.join(build, folder), { recursive: true });
     symlinkSync(process.execPath, path.join(build, "node"));
     writeFileSync(path.join(build, "version.txt"), version);
+    writeFileSync(path.join(build, "product.json"), JSON.stringify({ version, repository: "owner/botsman" }, null, 2));
     writeFileSync(path.join(build, "setup", "botsman.service"), readFileSync(path.join(REPO, "deploy", "botsman.service")));
     writeFileSync(path.join(build, "out", "backup.js"), `await import(${JSON.stringify(path.join(REPO, "server", "src", "backup-cli.ts"))});\n`);
     const folder = path.join(root.root, "releases", channel);
@@ -93,11 +94,16 @@ describe("install script", () => {
     writeFileSync(path.join(clone, "server", "main.ts"), "old");
     mkdirSync(path.dirname(unitFile("botsman")), { recursive: true });
     writeFileSync(unitFile("botsman"), `[Service]\nWorkingDirectory=${clone}/server\n`);
+    writeData();
+    return clone;
+  }
+
+  // Gives the installed server a database in the first format.
+  function writeData(): void {
     mkdirSync(root.dataDir);
     const db = openDatabase(path.join(root.dataDir, "server.db"));
     db.exec("PRAGMA user_version = 1");
     db.close();
-    return clone;
   }
 
   // The old server may still be running during the backup, so the backup must not upgrade its database.
@@ -190,6 +196,53 @@ describe("install script", () => {
     expect(serviceCalls().trim().split("\n").at(-1)).toBe("--user restart botsman.service");
   });
 
+  it("moves to nightly with a backup of its own, updates there, and goes on to the next stable release", async () => {
+    publish("updates", "0.3.0");
+    await install();
+    writeData();
+    const beforeNightly = inHome(".botsman-backups-before-nightly");
+    publish("nightly", "0.3.1-nightly.20261222.9+abc1234");
+    expect(await install("--nightly")).toContain("/nightly/install.sh | bash -s -- --nightly");
+    expect(readFileSync(unitFile("botsman"), "utf8")).toContain("\nEnvironment=BOTSMAN_TRACK=nightly\n");
+    const [backup] = readdirSync(beforeNightly);
+    expect(existsSync(path.join(beforeNightly, backup!, "data", "server.db"))).toBe(true);
+    expect(schemaVersion()).toBe(1);
+
+    publish("nightly", "0.3.1-nightly.20261222.10+def5678");
+    await install("--nightly");
+    expect(appFile("version.txt")).toBe("0.3.1-nightly.20261222.10+def5678");
+    expect(readdirSync(beforeNightly)).toEqual([backup]);
+
+    publish("updates", "0.3.1");
+    await install();
+    expect(appFile("version.txt")).toBe("0.3.1");
+    expect(readFileSync(unitFile("botsman"), "utf8")).toContain("\nEnvironment=BOTSMAN_TRACK=stable\n");
+  });
+
+  it("never replaces a server with an older version, on either track", async () => {
+    publish("updates", "0.3.0");
+    publish("nightly", "0.3.1-nightly.20261222.57+abc1234");
+    await install("--nightly");
+    const [unit, calls] = [readFileSync(unitFile("botsman"), "utf8"), serviceCalls()];
+    await expect(install()).rejects.toThrow("can't go back to an older version");
+    expect(appFile("version.txt")).toBe("0.3.1-nightly.20261222.57+abc1234");
+    expect(readFileSync(unitFile("botsman"), "utf8")).toBe(unit);
+    expect(serviceCalls()).toBe(calls);
+
+    publish("updates", "0.4.0");
+    await install();
+    await expect(install("--nightly")).rejects.toThrow("can't go back to an older version");
+    expect(appFile("version.txt")).toBe("0.4.0");
+  });
+
+  it("changes tracks when both offer the version that is installed", async () => {
+    for (const channel of ["updates", "nightly"] as const) publish(channel, "0.4.0");
+    await install();
+    await install("--nightly");
+    expect(readFileSync(unitFile("botsman"), "utf8")).toContain("\nEnvironment=BOTSMAN_TRACK=nightly\n");
+    expect(existsSync(inHome(".botsman-backups-before-nightly"))).toBe(false);
+  });
+
   it("installs a preview next to the real server, and refuses a branch name", async () => {
     publish("updates", "0.3.0");
     await install();
@@ -200,6 +253,8 @@ describe("install script", () => {
     expect(readFileSync(unitFile("botsman"), "utf8")).toBe(unit);
     const preview = readFileSync(unitFile("botsman-preview"), "utf8");
     for (const line of ["BOTSMAN_PREVIEW=1", "BOTSMAN_PORT=7601", `BOTSMAN_DATA_DIR=${inHome(".botsman-preview")}`]) expect(preview).toContain(line);
+    publish("preview", "0.1.0");
+    await install("--preview");
     await expect(install("--preview", "fix-login")).rejects.toThrow("takes no branch");
   });
 });

@@ -1,9 +1,10 @@
 import type { UpdateChecker } from "@botsman/client-core";
 import { useAppVersion } from "@botsman/client-core/react";
+import { TrackChoice } from "./track-choice.tsx";
 import { UpdateNotice } from "./update-notice.tsx";
 import { Button } from "./ui/button.tsx";
 
-// This app's version, whether it is up to date, and a way to check now. The web dashboard updates with the server.
+// This app's version, whether it is up to date, a way to check now, and its release track. The web dashboard updates with the server.
 export function AppVersion({ updates }: { updates: UpdateChecker | undefined }) {
   const { line, canCheck } = useAppVersion(updates);
   if (updates === undefined) return <p className="text-sm text-muted-foreground">The dashboard updates with the server.</p>;
@@ -16,6 +17,7 @@ export function AppVersion({ updates }: { updates: UpdateChecker | undefined }) 
         </Button>
       </div>
       <UpdateNotice updates={updates} />
+      <TrackChoice updates={updates} />
     </div>
   );
 }

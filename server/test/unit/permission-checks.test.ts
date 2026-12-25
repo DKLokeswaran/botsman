@@ -70,5 +70,8 @@ describe("settings", () => {
     expect(() => loadConfig({ BOTSMAN_PORT: "0x10" })).toThrow("BOTSMAN_PORT");
     expect(() => loadConfig({ BOTSMAN_BACKUP_KEEP: "1e2" })).toThrow("BOTSMAN_BACKUP_KEEP");
     expect(loadConfig({ BOTSMAN_BACKUP_HOUR: "23" }).backupHour).toBe(23);
+    expect(() => loadConfig({ BOTSMAN_TRACK: "nightl" })).toThrow("BOTSMAN_TRACK");
+    expect(loadConfig({ BOTSMAN_TRACK: "nightly" }).track).toBe("nightly");
+    expect(loadConfig({}).track).toBe("stable");
   });
 });

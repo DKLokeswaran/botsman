@@ -97,7 +97,7 @@ export async function createServices(config: Config, options: ServiceOptions = {
   const auth = new AuthService(db, box.deriveKey("access-tokens"));
 
   const latestRelease = new LatestRelease();
-  if (config.repository !== undefined && !config.preview) latestRelease.start(config.repository);
+  if (config.repository !== undefined && !config.preview) latestRelease.start(config.repository, config.track);
 
   const usage = new UsageLog(db);
   // Each new reply's usage is logged once, when it first appears; replies already there at startup are not counted again.
