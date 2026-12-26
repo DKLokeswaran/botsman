@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { alertText, BackgroundAlerts, BotsmanClient, type LocalCache, type SocketLike, type BackgroundAlertsService, type ChatState, modelProblem, newNoteName, noteNameProblem, offeredSendModes, selectedModels, suggestedModel } from "@botsman/client-core";
-import { type Alert, PROTOCOL_VERSION, protocolFit, type Tokens } from "@botsman/protocol";
+import { type Alert, type ModelInfo, PROTOCOL_VERSION, protocolFit, type Tokens } from "@botsman/protocol";
 import { scriptSwitches } from "@botsman/server/src/testing/script-model.ts";
 import { memoryTokenStore, PASSWORD, proxiedFetch, type Rig, startRig, until } from "../real-server.ts";
 
@@ -103,6 +103,23 @@ describe("model providers", () => {
     await rig.client.selectModels("script", { select: ["script-1"] });
     await until(rig.client.server, (state) => state.providersVersion > version);
     expect(selectedModels(await rig.client.models()).map((model) => model.id)).toEqual(["script-1"]);
+  });
+
+  it("keeps the model list current without a screen asking for it", async () => {
+    const selectedIds = (list: { models: ModelInfo[] }) => selectedModels(list.models).map((model) => model.id);
+    await until(rig.client.modelList.state, (list) => selectedIds(list).includes("script-1"));
+    await rig.client.selectModels("script", { unselect: ["script-1"] });
+    await until(rig.client.modelList.state, (list) => !list.loading && selectedIds(list).length === 0);
+    await rig.client.selectModels("script", { select: ["script-1"] });
+    await until(rig.client.modelList.state, (list) => selectedIds(list).includes("script-1"));
+  });
+
+  it("loads the model list again after a dropped connection", async () => {
+    const before = rig.client.modelList.state.get();
+    rig.sockets.at(-1)!.close();
+    await until(rig.client.connection.status, (status) => status === "reconnecting");
+    const after = await until(rig.client.modelList.state, (list) => list !== before);
+    expect(after).toEqual(before);
   });
 });
 
@@ -442,6 +459,7 @@ describe("reconnect", () => {
     expect(rig.client.session.state.get()).toEqual({ status: "signed_out" });
     expect(rig.client.connection.status.get()).toBe("offline");
     expect(rig.tokenStore.tokens).toBeUndefined();
+    expect(rig.client.modelList.state.get()).toEqual({ models: [], loading: true, error: undefined });
 
     await rig.client.session.signIn(PASSWORD);
     await until(rig.client.server, (state) => state.status === "ready");

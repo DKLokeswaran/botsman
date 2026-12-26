@@ -1,19 +1,17 @@
-import type { FreeSpace, ModelInfo } from "@botsman/protocol";
+import type { FreeSpace } from "@botsman/protocol";
+import { useEffect } from "react";
+import type { ModelListState } from "../model-list.ts";
 import { useBotsmanClient } from "./client-context.tsx";
-import { useServerState } from "./use-server-state.ts";
 import { useLoaded } from "./use-loaded.ts";
+import { useStore } from "./use-server-state.ts";
 
 const FOLDER_CHECK_DELAY_MS = 400;
 
-// One empty list for every render, so effects that follow the models don't run again for nothing.
-const NO_MODELS: ModelInfo[] = [];
-
-// Models from every connected provider, loaded again when a provider or its selected models change. A failed load shows none.
-export function useModels(): { models: ModelInfo[]; loading: boolean; error: string | undefined } {
-  const client = useBotsmanClient();
-  const { providersVersion } = useServerState();
-  const { value, error } = useLoaded(() => client.models(), [client, providersVersion]);
-  return { models: error === undefined ? (value ?? NO_MODELS) : NO_MODELS, loading: value === undefined && error === undefined, error };
+// Models from every connected provider, from the copy the app keeps. A screen that opens after a failed load tries again.
+export function useModels(): ModelListState {
+  const { modelList } = useBotsmanClient();
+  useEffect(() => modelList.retry(), [modelList]);
+  return useStore(modelList.state);
 }
 
 // Free space for a folder the owner is typing, checked shortly after they stop. A failed check shows nothing.
