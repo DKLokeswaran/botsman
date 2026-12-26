@@ -56,6 +56,8 @@ To build without GitHub Actions:
 
 These build the real app's id and version, so they replace an installed real app.
 
+Both `pnpm` commands draw the app's icon files first. Running `cargo` or the Tauri CLI directly doesn't, so on a fresh clone run `node scripts/write-app-icon.ts windows` before them.
+
 ## Preview server
 
 Build the branch as above with the server ticked. It needs no signing secrets. Then, on a machine with the real server, or any Linux machine that can run one:
