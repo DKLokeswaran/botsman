@@ -128,7 +128,7 @@ Where code goes:
 - **`protocol`** holds what both sides must agree on: message types, stream names, every `/api` path in `API`, the version check, and each limit and pattern the server enforces, such as the shortest owner password, `BotLimits`, and the note name pattern. The server and `client-core` read those and never write the numbers again. `botIdOfStream` stays here though only the server calls it, because it reverses `chatStream`. `protocolFit` and `compareVersions` stay here as part of the version contract, though only `client-core` decides with `protocolFit`. Code that only builds or checks the package, such as the alerts JSON Schema, lives in its `scripts`.
 - **`client-core`** holds every rule, state, and text that depends on state for the screens. A screen or form whose logic both apps need has one hook, such as `useModelPicker` or `useSetUpForm`, with its decisions in plain functions that have tests. A form's `submit` does nothing until the form is ready, so the keyboard's Enter and the button agree.
 - **Screens** hold layout, styling, navigation, fixed wording, and calls to the platform, such as the clipboard and photo picker. A line about what the platform does, such as how an update installs, comes from the screen.
-- **`tokens`** holds sizes and shapes both apps draw, such as how much of a bot's picture its mark fills, the two corner sizes, the Markdown sizes, the send arrow, and the Stop square.
+- **`tokens`** holds sizes and shapes both apps draw, such as how much of a bot's picture its mark fills, the two corner sizes, the Markdown sizes, the send arrow, the Stop square, and the app icon.
 - **Native alerts code** fills a bot's name into the wording itself, because Kotlin and Rust can't call `client-core`.
 
 Both apps name the server in the line under the bot list, "Connected to" and "Reconnecting to" followed by its host, and label the memory files without `.md`, so the labels fit a phone.
@@ -184,6 +184,21 @@ Slash commands cover compact, clear, memory, notes, and usage, and `/skills` fol
 The local cache keeps the last server state and each opened chat's newest 50 messages on the device, under the server's address, so the bot list and a chat show at once at launch. They show as cached until the live snapshot replaces them, and live state such as a running reply is never cached. Writes wait a second after the last change. Signing out clears the cache.
 
 The server serves the dashboard from its own origin, so the dashboard needs no CORS rules. The dashboard's files come ready built with the server.
+
+### App icon
+
+The app icon is a bot in a cricket cap, a play on "batsman". Its three legs are the stumps, for the main bot and the team it leads. The icon has the same colours in light and dark mode, because the home screen and the Start menu can't follow the mode chosen in the app.
+
+| Edition | Icon | Why |
+| --- | --- | --- |
+| Stable | Amber bot on black | Amber is the main accent colour in dark mode |
+| Nightly | The stable icon with a white moon at the bottom right | It is the real app, only newer, and replaces the stable one |
+| Preview | Blue bot on black | It sits next to the real app, so it must look different even in the tray |
+
+- **One drawing.** `appIconSvg` in `tokens` draws all three as SVG, and every icon comes from it. No icon file is committed.
+- **The version picks the icon.** `buildEdition` in `client-core` reads the edition from the build's version, so an icon can't disagree with the build.
+- **The apps** get their files from `scripts/write-app-icon.ts`, which runs before Android's `prebuild` and every `tauri` command. It turns the SVG into image files with Tauri's icon command, so Android needs no tool of its own. On Android, the drawing fills the middle two thirds of the foreground layer, so no phone's icon shape cuts it.
+- **The web dashboard** draws its browser tab icon in the page, once it has read the server's health. It takes the edition of the server that served it, as it does the name.
 
 ### Dashboard sign-in
 

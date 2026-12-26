@@ -6,7 +6,7 @@
     "scheme": "botsman",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/generated/icon.png",
     "platforms": [
       "android"
     ],
@@ -15,7 +15,7 @@
       "versionCode": 301,
       "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
+        "foregroundImage": "./assets/generated/icon-foreground.png",
         "backgroundColor": "#000000"
       }
     },

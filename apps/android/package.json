@@ -5,7 +5,7 @@
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
-    "prebuild": "expo prebuild --platform android --clean",
+    "prebuild": "node ../../scripts/write-app-icon.ts android && expo prebuild --platform android --clean",
     "bundle": "expo export --platform android",
     "typecheck": "tsc -p tsconfig.json"
   },
