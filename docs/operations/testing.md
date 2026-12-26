@@ -37,7 +37,7 @@ In the repo, or in a fork with Actions turned on:
 2. In GitHub Actions, open `Preview apps`, press Run workflow, pick the branch under "Use workflow from", and tick the parts the change touches: Android, Windows, and the server.
 3. When the run finishes, install the app build from the `preview` release, or from the run's artifacts when nothing was published.
 
-Preview apps are named Botsman Preview everywhere they show a name: the launcher or Start menu, the wordmark, alerts, Settings, and, on Windows, the window title and tray icon. A preview server's web dashboard is named Botsman Preview too. They have their own app id, data, and sign-in. Their version, such as `0.0.42-preview+0.2.0.abc1234`, names the run, the branch's own version, and the commit, and Settings shows it. [Releasing](releases.md#preview-builds) explains the version and the feed.
+Preview apps are named Botsman Preview everywhere they show a name: the launcher or Start menu, the wordmark, alerts, Settings, and, on Windows, the window title and tray icon. A preview server's web dashboard is named Botsman Preview too. The [preview icon](../decisions/overview.md#app-icon) is blue instead of amber. They have their own app id, data, and sign-in. Their version, such as `0.0.42-preview+0.2.0.abc1234`, names the run, the branch's own version, and the commit, and Settings shows it. [Releasing](releases.md#preview-builds) explains the version and the feed.
 
 Publishing to the `preview` release needs the signing secrets listed in [releasing](releases.md#signing-keys). A fork sets up its own:
 
@@ -55,6 +55,8 @@ To build without GitHub Actions:
 - Windows: `pnpm --filter @botsman/windows tauri build --config '{"bundle":{"createUpdaterArtifacts":false}}'` on Windows.
 
 These build the real app's id and version, so they replace an installed real app.
+
+Both `pnpm` commands draw the app's icon files first. Running `cargo` or the Tauri CLI directly doesn't, so on a fresh clone run `node scripts/write-app-icon.ts windows` before them.
 
 ## Preview server
 

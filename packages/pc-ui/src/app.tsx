@@ -3,6 +3,7 @@ import { AppNameProvider, BotsmanProvider, useApp, useAppName } from "@botsman/c
 import { useEffect } from "react";
 import { OpenLinkContext } from "./open-link.tsx";
 import type { Platform } from "./platform.ts";
+import { useTabIcon } from "./use-tab-icon.ts";
 import { useThemeMode } from "./use-theme-mode.ts";
 import { AddProviderScreen } from "./screens/add-provider.tsx";
 import { ChooseServerScreen } from "./screens/choose-server.tsx";
@@ -15,6 +16,7 @@ import { UpdateNeededScreen } from "./screens/update-needed.tsx";
 // open links, and shows the screen for the step the app is on.
 export function App({ platform }: { platform: Platform }) {
   const { app, state } = useApp(platform);
+  useTabIcon(app, platform.kind);
   return (
     <AppNameProvider app={app}>
       <OpenLinkContext.Provider value={platform.openLink}>
