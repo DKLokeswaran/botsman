@@ -258,6 +258,13 @@ describe("bots", () => {
     const bot = await server.client.createBot({ name: "No model" });
     await expectError(server.client.send(bot.id, "hi"), 409, "model_not_connected");
   });
+
+  it("chats on a model the owner hasn't selected, and says when a model is gone", async () => {
+    const bot = await server.client.createBot({ name: "Unselected", defaultModel: SCRIPT_MODEL_REF });
+    await server.client.send(bot.id, "hi");
+    server.botsman.services.registry.setChatSettings(bot.id, { provider: SCRIPT_MODEL_REF.provider, modelId: "gone" }, undefined);
+    await expect(server.client.send(bot.id, "hi")).rejects.toThrow("gone is no longer available. Choose another model.");
+  });
 });
 
 describe("approvals", () => {

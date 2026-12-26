@@ -6,6 +6,7 @@ import type { TokenStore } from "./session.ts";
 import { Store } from "./store.ts";
 import type { SocketLike } from "./stream-connection.ts";
 import { suggestedModel } from "./bot-settings.ts";
+import { selectedModels } from "./model-selection.ts";
 import { BackgroundAlerts, type BackgroundAlertsService } from "./background-alerts.ts";
 import type { LocalCache } from "./local-cache.ts";
 import { type AppUpdater, UpdateChecker } from "./updates.ts";
@@ -126,14 +127,14 @@ export class AppController {
     show();
   }
 
-  // Ends first-run setup. When a provider is now connected and the main bot has no model yet, the main bot gets the
-  // first connected model as its default.
+  // Ends first-run setup. When the owner selected a model and the main bot has none yet, the main bot gets the first
+  // selected model as its default.
   async finishSetup(): Promise<void> {
     const current = this.state.get();
     if (current.step !== "add_provider") return;
     const { client } = current;
     const main = client.server.get().bots.find((bot) => bot.isMain);
-    const models = await client.models().catch(() => []);
+    const models = selectedModels(await client.models().catch(() => []));
     if (main !== undefined && main.defaultModel === null && models.length > 0) {
       await client.updateBot(main.id, { defaultModel: suggestedModel(models, null) }).catch(() => undefined);
     }

@@ -32,6 +32,7 @@ export const API = {
   models: "/api/models",
   provider: "/api/providers/:id",
   providerKey: "/api/providers/:id/key",
+  providerModels: "/api/providers/:id/models",
   providerLogin: "/api/providers/:id/login",
   providerLoginStatus: "/api/provider-logins/:loginId",
   providerLoginAnswer: "/api/provider-logins/:loginId/answer",

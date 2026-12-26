@@ -1,144 +1,30 @@
-import type { Provider } from "@botsman/client-core";
-import { useApiKeyForm, useConnectForm, useLoginPrompt, useLoginSteps, useProviderList, useProviderRow, useProviderSignIn } from "@botsman/client-core/react";
-import * as Linking from "expo-linking";
+import { useProviderList } from "@botsman/client-core/react";
 import { StyleSheet, Text, View } from "react-native";
-import { fontFamilies, radius, space, useTheme } from "../theme";
+import { useTheme } from "../theme";
 import { Button } from "./button";
-import { Field } from "./field";
-import { ErrorText, Note, pageStyles, Segmented } from "./page";
+import { ErrorText, Note, pageStyles } from "./page";
 
-// Every provider, each opening to its Connect form. Used by the providers screen and first-run setup.
-export function ProviderList() {
-  const { providers, error, openId, toggle } = useProviderList();
+// Every provider, with a button that opens its settings. Used by the providers screen and first-run setup.
+export function ProviderList({ onOpen }: { onOpen: (providerId: string) => void }) {
+  const { colors } = useTheme();
+  const { rows, error } = useProviderList();
   return (
     <>
       <ErrorText>{error}</ErrorText>
-      {providers === undefined ? <Note>Loading…</Note> : null}
-      {providers?.map((provider) => (
-        <ProviderRow key={provider.id} provider={provider} open={openId === provider.id} onOpen={() => toggle(provider.id)} />
+      {rows === undefined && error === undefined ? <Note>Loading…</Note> : null}
+      {rows?.map((row) => (
+        <View key={row.id} style={[pageStyles.row, { borderColor: colors.border }]}>
+          <View style={styles.grow}>
+            <Text style={[pageStyles.rowTitle, { color: colors.foreground }]}>{row.name}</Text>
+            <Text style={[pageStyles.small, { color: row.connected ? colors.primary : colors.mutedForeground }]}>{row.status}</Text>
+          </View>
+          <Button label={row.openLabel} variant={row.connected ? "ghost" : "primary"} onPress={() => onOpen(row.id)} />
+        </View>
       ))}
     </>
   );
 }
 
-function ProviderRow({ provider, open, onOpen }: { provider: Provider; open: boolean; onOpen: () => void }) {
-  const { colors } = useTheme();
-  const { status, connectLabel, remove } = useProviderRow(provider, open);
-  return (
-    <View style={[styles.card, { borderColor: colors.border }]}>
-      <Text style={[pageStyles.rowTitle, { color: colors.foreground }]}>{provider.name}</Text>
-      <Text style={[pageStyles.small, { color: provider.connected ? colors.primary : colors.mutedForeground }]}>{status}</Text>
-      <View style={styles.row}>
-        <Button label={connectLabel} variant={provider.connected ? "ghost" : "primary"} onPress={onOpen} />
-        {provider.connected ? <Button label="Remove" variant="danger" disabled={remove.busy} onPress={() => void remove.run()} /> : null}
-      </View>
-      <ErrorText>{remove.error}</ErrorText>
-      {open ? <ConnectForm provider={provider} onDone={onOpen} /> : null}
-    </View>
-  );
-}
-
-function ConnectForm({ provider, onDone }: { provider: Provider; onDone: () => void }) {
-  const { method, setMethod, methods } = useConnectForm(provider);
-  return (
-    <View style={styles.group}>
-      {methods === undefined ? null : <Segmented label="How to connect" options={methods} value={method} onChange={setMethod} />}
-      {method === "api_key" ? <ApiKeyForm provider={provider} onDone={onDone} /> : <SignIn provider={provider} />}
-    </View>
-  );
-}
-
-function ApiKeyForm({ provider, onDone }: { provider: Provider; onDone: () => void }) {
-  const form = useApiKeyForm(provider, onDone);
-  return (
-    <View style={styles.group}>
-      <Field label={form.label} secureTextEntry value={form.key} onChangeText={form.setKey} />
-      <ErrorText>{form.error}</ErrorText>
-      <Button label="Save key" variant="primary" disabled={!form.ready} onPress={form.submit} />
-    </View>
-  );
-}
-
-// A browser sign-in the server runs: open the address, enter any code there, and answer what the provider asks.
-function SignIn({ provider }: { provider: Provider }) {
-  const { login, start, restart } = useProviderSignIn(provider);
-  if (login === undefined)
-    return (
-      <View style={styles.group}>
-        <ErrorText>{start.error}</ErrorText>
-        <Button label="Start sign-in" variant="primary" disabled={start.busy} onPress={() => void start.run()} />
-      </View>
-    );
-  return <LoginSteps login={login} onRestart={restart} />;
-}
-
-type Login = NonNullable<ReturnType<typeof useProviderSignIn>["login"]>;
-type SignInSteps = ReturnType<typeof useLoginSteps>;
-
-// The running sign-in: the address to open, any code to enter, the provider's question, and how it ended.
-function LoginSteps({ login, onRestart }: { login: Login; onRestart: () => void }) {
-  const { colors } = useTheme();
-  const { link, linkText, code, prompt, line, cancel } = useLoginSteps(login);
-  return (
-    <View style={styles.group}>
-      {link === undefined ? null : (
-        <View style={styles.group}>
-          <Note>{linkText}</Note>
-          <Button label="Open in browser" variant="primary" onPress={() => void Linking.openURL(link.url)} />
-          <Text selectable style={[pageStyles.small, { color: colors.mutedForeground }]}>
-            {link.url}
-          </Text>
-        </View>
-      )}
-      {code === undefined ? null : (
-        <View style={styles.group}>
-          <Note>Enter this code on the provider's page:</Note>
-          <Text selectable style={[styles.code, { color: colors.foreground }]}>
-            {code.userCode}
-          </Text>
-          <Button label="Open the page" variant="ghost" onPress={() => void Linking.openURL(code.verificationUri)} />
-        </View>
-      )}
-      {prompt === undefined ? null : <LoginPrompt key={prompt.promptId} loginId={login.id} prompt={prompt} />}
-      <LoginOutcome line={line} cancel={cancel} onRestart={onRestart} />
-    </View>
-  );
-}
-
-// Progress while the sign-in runs, how it ended, and a way to cancel it or start again.
-function LoginOutcome({ line, cancel, onRestart }: Pick<SignInSteps, "line" | "cancel"> & { onRestart: () => void }) {
-  const { colors } = useTheme();
-  return (
-    <>
-      {line?.tone === "muted" ? <Note>{line.text}</Note> : null}
-      {line?.tone === "good" ? <Text style={[pageStyles.rowTitle, { color: colors.primary }]}>{line.text}</Text> : null}
-      {line?.tone === "bad" ? <ErrorText>{line.text}</ErrorText> : null}
-      {cancel === undefined ? <Button label="Start again" variant="text" onPress={onRestart} /> : <Button label="Cancel sign-in" variant="text" onPress={cancel} />}
-    </>
-  );
-}
-
-function LoginPrompt({ loginId, prompt }: { loginId: string; prompt: NonNullable<SignInSteps["prompt"]> }) {
-  const { value, setValue, answer } = useLoginPrompt(loginId, prompt);
-  return (
-    <View style={styles.group}>
-      {prompt.kind === "select" ? (
-        <>
-          <Note>{prompt.message}</Note>
-          <Segmented label={prompt.message} options={prompt.options.map((option) => ({ value: option.id, label: option.label }))} value={value} onChange={setValue} />
-        </>
-      ) : (
-        <Field label={prompt.message} secureTextEntry={prompt.kind === "secret"} placeholder={prompt.placeholder ?? undefined} value={value} onChangeText={setValue} />
-      )}
-      <ErrorText>{answer.error}</ErrorText>
-      <Button label="Continue" variant="primary" disabled={answer.busy} onPress={() => void answer.run()} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: radius.md, padding: space[3], gap: space[2] },
-  group: { gap: space[2] },
-  row: { flexDirection: "row", gap: space[2] },
-  code: { fontFamily: fontFamilies.mono, fontSize: 22, letterSpacing: 2 },
+  grow: { flex: 1, minWidth: 0 },
 });

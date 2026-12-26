@@ -1,4 +1,4 @@
-import type { ModelInfo, Provider as ProviderView } from "@botsman/protocol";
+import type { ModelInfo, ModelSelectionUpdate, Provider as ProviderView } from "@botsman/protocol";
 import { createModels, type CredentialStore, getSupportedThinkingLevels, type MutableModels, type Provider } from "@earendil-works/pi-ai";
 import { registerBunOAuthFlows } from "@earendil-works/pi-ai/bun-oauth";
 import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
@@ -6,7 +6,8 @@ import { githubCopilotProvider } from "@earendil-works/pi-ai/providers/github-co
 import { openaiProvider } from "@earendil-works/pi-ai/providers/openai";
 import { opencodeGoProvider } from "@earendil-works/pi-ai/providers/opencode-go";
 import { openrouterProvider } from "@earendil-works/pi-ai/providers/openrouter";
-import { notFound } from "../errors.ts";
+import { badRequest, notFound } from "../errors.ts";
+import type { ModelSelectionStore } from "./model-selection.ts";
 
 // Pi loads its sign-ins from separate files by default, which an installed server, packed into one file, doesn't have.
 // This builds them in. Pi named it after Bun, but it works on Node too.
@@ -36,9 +37,11 @@ export class ProviderCatalog {
   readonly models: MutableModels;
   readonly #entries: ProviderEntry[];
   readonly #credentials: CredentialStore;
+  readonly #selection: ModelSelectionStore;
 
-  constructor(credentials: CredentialStore, extra: readonly ProviderEntry[] = []) {
+  constructor(credentials: CredentialStore, selection: ModelSelectionStore, extra: readonly ProviderEntry[] = []) {
     this.#credentials = credentials;
+    this.#selection = selection;
     this.#entries = [...firstProviders(), ...extra];
     this.models = createModels({ credentials, authContext: NO_AMBIENT_AUTH, identity: { attribution: null } });
     for (const entry of this.#entries) this.models.setProvider(entry.provider);
@@ -66,20 +69,34 @@ export class ProviderCatalog {
     return (await this.#credentials.list()).some((info) => info.providerId === providerId);
   }
 
-  // Chat models of every connected provider, each with the reasoning levels Pi's catalog says it supports.
+  // Chat models of every connected provider, each with the reasoning levels Pi's catalog says it supports and whether
+  // the owner selected it.
   async connectedModels(): Promise<ModelInfo[]> {
     const connected = new Set((await this.#credentials.list()).map((info) => info.providerId));
     return this.#entries
       .filter(({ provider }) => connected.has(provider.id))
-      .flatMap(({ provider }) => this.models.getModels(provider.id))
-      .map((model) => ({
-        provider: model.provider,
-        id: model.id,
-        name: model.name,
-        contextWindow: model.contextWindow,
-        reasoning: model.reasoning,
-        thinkingLevels: getSupportedThinkingLevels(model),
-      }));
+      .flatMap(({ provider }) => this.#providerModels(provider.id));
+  }
+
+  #providerModels(providerId: string): ModelInfo[] {
+    const selected = this.#selection.selected(providerId);
+    return this.models.getModels(providerId).map((model) => ({
+      provider: model.provider,
+      id: model.id,
+      name: model.name,
+      contextWindow: model.contextWindow,
+      reasoning: model.reasoning,
+      thinkingLevels: getSupportedThinkingLevels(model),
+      selected: selected.has(model.id),
+    }));
+  }
+
+  // Saves which of a provider's models the pickers list. Only a model the provider has can be selected.
+  selectModels(providerId: string, change: ModelSelectionUpdate): void {
+    this.entry(providerId);
+    const unknown = change.select?.find((modelId) => !this.hasModel(providerId, modelId));
+    if (unknown !== undefined) throw badRequest(`Unknown model ${providerId}/${unknown}`);
+    this.#selection.update(providerId, change);
   }
 
   hasModel(providerId: string, modelId: string): boolean {

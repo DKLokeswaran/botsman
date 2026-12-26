@@ -1,6 +1,6 @@
 import type { Bot, ChatSettings, LoginStep, ModelInfo, ModelRef, Provider, ProviderLogin, ThinkingLevel } from "@botsman/protocol";
 import { ThinkingLevels } from "@botsman/protocol";
-import { sameModel } from "./bot-settings.ts";
+import { selectedModels } from "./model-selection.ts";
 
 type Prompt = Extract<LoginStep, { type: "prompt" }>;
 
@@ -38,12 +38,6 @@ export function loginLine(view: LoginView): { tone: "muted" | "good" | "bad"; te
   return view.progress === undefined ? undefined : { tone: "muted", text: view.progress };
 }
 
-// The button that opens and closes a provider's Connect form.
-export function connectLabel(provider: Pick<Provider, "connected">, open: boolean): string {
-  if (open) return "Close";
-  return provider.connected ? "Replace" : "Connect";
-}
-
 // The ways to connect a provider, as its form's switch labels them, or undefined when there is nothing to switch.
 export function connectMethods(provider: Pick<Provider, "methods" | "oauthLabel">): { value: Provider["methods"][number]; label: string }[] | undefined {
   if (provider.methods.length < 2) return undefined;
@@ -56,19 +50,22 @@ export function providerStatus(connected: boolean, connectedWith: "api_key" | "o
   return connectedWith === "oauth" ? "Connected with a sign-in" : "Connected with an API key";
 }
 
+// A provider as its row in the list shows it: its status, with how many of its models are selected once they have loaded,
+// and the button that opens its settings.
+export type ProviderRow = { id: string; name: string; connected: boolean; status: string; openLabel: string };
+
+export function providerRow(provider: Provider, models: readonly ModelInfo[] | undefined): ProviderRow {
+  const { id, name, connected } = provider;
+  const own = models?.filter((model) => model.provider === id);
+  const count = connected && own !== undefined ? ` · ${selectedModels(own).length} selected` : "";
+  return { id, name, connected, status: `${providerStatus(connected, provider.connectedWith)}${count}`, openLabel: connected ? "Settings" : "Connect" };
+}
+
 // The reasoning levels a model offers, from Pi's catalog on the server. Servers older than that list send only whether
 // the model reasons.
 export function effortChoices(model: ModelInfo | undefined): readonly ThinkingLevel[] {
   if (model?.thinkingLevels !== undefined) return model.thinkingLevels;
   return model === undefined || model.reasoning ? ThinkingLevels.filter((level) => level !== "max") : ["off"];
-}
-
-// Why a chat can't run, from the connected models and the chat's model, or undefined when it can.
-export function modelProblem(models: readonly ModelInfo[], model: ModelRef | null): string | undefined {
-  if (models.length === 0) return "Connect a model provider to start chatting.";
-  if (model === null) return "Choose a model for this chat.";
-  const found = models.some((candidate) => sameModel(candidate, model));
-  return found ? undefined : `${model.modelId} isn't available. Connect its provider or choose another model.`;
 }
 
 export type PickerScope = "chat" | "bot";

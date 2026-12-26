@@ -31,7 +31,12 @@ function ModelList({ draft }: { draft: ReturnType<typeof useNewBotDraft> }) {
     <View style={styles.group}>
       <Text style={[pageStyles.rowTitle, { color: colors.foreground }]}>Default model</Text>
       {draft.loading ? <Note>Loading…</Note> : null}
-      {draft.modelHint === undefined ? null : <Note>{draft.modelHint}</Note>}
+      {draft.modelHint === undefined ? null : (
+        <>
+          <Note>{draft.modelHint}</Note>
+          <Button label="Model providers" variant="text" onPress={() => router.push("/providers")} />
+        </>
+      )}
       {draft.models.map((model) => (
         <Pressable key={model.key} accessibilityRole="radio" accessibilityState={{ checked: model.chosen }} onPress={() => draft.chooseModel(model.key)} style={[pageStyles.row, { borderColor: model.chosen ? colors.primary : colors.border }]}>
           <Text style={[pageStyles.small, { color: model.chosen ? colors.primary : colors.foreground }]}>{model.label}</Text>

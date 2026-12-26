@@ -18,6 +18,7 @@ import { ApprovalAlerts, approvalAlert } from "./permissions/approval-alerts.ts"
 import { ApprovalStore } from "./permissions/approval-store.ts";
 import { PermissionPolicy } from "./permissions/permission-policy.ts";
 import { SealedCredentialStore } from "./providers/credential-store.ts";
+import { ModelSelectionStore } from "./providers/model-selection.ts";
 import { ProviderCatalog } from "./providers/provider-catalog.ts";
 import { ProviderLogins } from "./providers/provider-logins.ts";
 import { RoutineService, type RoutineServiceParts } from "./routines/routine-service.ts";
@@ -92,8 +93,9 @@ export async function createServices(config: Config, options: ServiceOptions = {
   const notes = new NotesStore(db, paths.botDir);
   const approvalStore = new ApprovalStore(db, Date.now, () => alertSettings.wants("approval"));
   const sandbox = new SandboxManager({ skillsDir: paths.skillsDir, agentsDir: path.join(config.homeDir, ".agents") });
-  const credentials = new SealedCredentialStore(db, box, () => publish({ type: "providers_changed" }));
-  const catalog = new ProviderCatalog(credentials, options.extraProviders);
+  const providersChanged = () => publish({ type: "providers_changed" });
+  const credentials = new SealedCredentialStore(db, box, providersChanged);
+  const catalog = new ProviderCatalog(credentials, new ModelSelectionStore(db, providersChanged), options.extraProviders);
   const auth = new AuthService(db, box.deriveKey("access-tokens"));
 
   const latestRelease = new LatestRelease();

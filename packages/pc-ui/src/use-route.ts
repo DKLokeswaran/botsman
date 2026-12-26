@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 // and in the Windows app's window.
 export type Route =
   | { name: "home" | "new-bot" | "providers" | "usage" | "settings" | "all-routines" }
+  | { name: "provider"; providerId: string }
   | { name: "bot" | "bot-settings" | "memory" | "notes" | "routines"; botId: string }
   // `messageId` scrolls the chat to a message, such as a routine's result.
   | { name: "chat"; botId: string; messageId?: string }
@@ -26,6 +27,7 @@ export function openChatLink(link: string): void {
   if (botId !== undefined) window.location.hash = chatHref(botId);
 }
 
+export const providerHref = (providerId: string) => at("provider", providerId);
 export const botInfoHref = (botId: string) => at("bot", botId);
 export const botSettingsHref = (botId: string) => at("bot-settings", botId);
 export const memoryHref = (botId: string) => at("memory", botId);
@@ -42,6 +44,7 @@ const PLAIN_ROUTES = ["new-bot", "providers", "usage", "settings"] as const;
 function parseRoute(hash: string): Route {
   const [name, id, extra] = hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
   if (name === "routine") return routineRoute(id, extra);
+  if (name === "provider" && id) return { name, providerId: id };
   if (id) return botRoute(name, id, extra) ?? { name: "home" };
   if (name === "routines") return { name: "all-routines" };
   const plain = PLAIN_ROUTES.find((route) => route === name);

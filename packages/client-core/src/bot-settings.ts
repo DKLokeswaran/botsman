@@ -63,7 +63,7 @@ export function botInitial(name: string): string {
   return name.trim().charAt(0).toUpperCase();
 }
 
-// The model a new bot starts with: the main bot's default when it is still connected, else the first connected model.
+// The model a new bot starts with: the main bot's default when it is among these, else the first of them.
 export function suggestedModel(models: readonly ModelInfo[], mainDefault: ModelRef | null | undefined): ModelRef | null {
   const main = models.find((model) => sameModel(model, mainDefault ?? null));
   const pick = main ?? models[0];

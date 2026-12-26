@@ -190,7 +190,7 @@ describe("run footer", () => {
 });
 
 describe("bot forms", () => {
-  const models = [{ provider: "a", id: "m1", name: "M1", contextWindow: 1, reasoning: false }, { provider: "b", id: "m1", name: "M1", contextWindow: 1, reasoning: false }];
+  const models = [{ provider: "a", id: "m1", name: "M1", contextWindow: 1, reasoning: false, selected: true }, { provider: "b", id: "m1", name: "M1", contextWindow: 1, reasoning: false, selected: true }];
 
   it("marks the model in use by its provider too", () => {
     expect(modelChoices(models, { provider: "b", modelId: "m1" })).toEqual([
