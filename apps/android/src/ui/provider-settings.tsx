@@ -30,6 +30,9 @@ export function ProviderSettings({ providerId, onBack }: { providerId: string; o
   );
 }
 
+// How far above and below the screen rows are drawn, about one screen, so a fast scroll doesn't run into blank space.
+const DRAW_DISTANCE = 1000;
+
 // A provider can have hundreds of models, so they are drawn as a virtual list with everything else above them.
 function ConnectedProvider({ provider, settings }: { provider: Provider; settings: Settings }) {
   const selection = useModelSelection(provider.id);
@@ -39,6 +42,8 @@ function ConnectedProvider({ provider, settings }: { provider: Provider; setting
       keyExtractor={(model) => model.id}
       renderItem={({ item }) => <ModelRow model={item} onToggle={selection.toggle} />}
       estimatedItemSize={48}
+      drawDistance={DRAW_DISTANCE}
+      recycleItems
       keyboardShouldPersistTaps="handled"
       style={styles.list}
       contentContainerStyle={styles.listContent}

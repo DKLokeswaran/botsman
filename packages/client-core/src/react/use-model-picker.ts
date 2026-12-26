@@ -11,7 +11,7 @@ import { useModels } from "./use-models.ts";
 
 // The model and reasoning picker, for an open chat or for the bot's default. Without a chat it changes only the bot's
 // default, so `scopes` is undefined and there is nothing to switch. It lists the selected models, and
-// \`emptyText\` says what to do when there are none.
+// `emptyText` says what to do when there are none.
 export function useModelPicker(bot: Bot, chat: { controller: ChatController; settings: ChatSettings } | undefined) {
   const client = useBotsmanClient();
   const { models, loading } = useModels();
