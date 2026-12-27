@@ -1,7 +1,7 @@
 import type { ModelSelectionUpdate } from "@botsman/protocol";
 import { type Database, type Row, transaction } from "../store/database.ts";
 
-// The models the owner chose for the pickers, kept in server.db so every device shares them. None are chosen at first.
+// The models the owner chose for the pickers, kept in server.db so every device shares them.
 export class ModelSelectionStore {
   readonly #db: Database;
   readonly #onChange: () => void;

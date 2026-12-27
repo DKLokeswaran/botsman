@@ -24,9 +24,10 @@ export function useNewBotDraft(onCreated: (botId: string) => void) {
   const space = useFreeSpace(folder);
   const model = picked === undefined ? suggestedModel(models, main?.defaultModel) : picked;
   const choices = modelChoices(models, model);
+  const chosen = chosenModel(choices);
   const problem = name === "" ? undefined : botNameProblem(name);
   const create = useAction(async () => {
-    const bot = await client.createBot({ name: name.trim(), description: description.trim(), purpose: purpose.trim(), defaultModel: model, folder: folder.trim() });
+    const bot = await client.createBot({ name: name.trim(), description: description.trim(), purpose: purpose.trim(), defaultModel: chosen.ref, folder: folder.trim() });
     onCreated(bot.id);
   });
   const folderAllowed = space?.allowed !== false;
@@ -39,7 +40,7 @@ export function useNewBotDraft(onCreated: (botId: string) => void) {
     setPurpose,
     limits: BotLimits,
     models: choices,
-    modelKey: chosenKey(choices),
+    modelKey: chosen.key,
     loading,
     modelHint: emptyPickerText(connected, loading),
     chooseModel: (key: string) => setPicked(choices.find((choice) => choice.key === key)?.ref ?? null),
@@ -52,9 +53,9 @@ export function useNewBotDraft(onCreated: (botId: string) => void) {
   };
 }
 
-// The key of the chosen model, or the empty key for none.
-function chosenKey(choices: readonly ModelChoice[]): string {
-  return choices.find((choice) => choice.chosen)?.key ?? "";
+// The model the form shows as chosen, or none when it isn't among the choices any more.
+function chosenModel(choices: readonly ModelChoice[]): { key: string; ref: ModelRef | null } {
+  return choices.find((choice) => choice.chosen) ?? { key: "", ref: null };
 }
 
 type FreeSpace = ReturnType<typeof useFreeSpace>;

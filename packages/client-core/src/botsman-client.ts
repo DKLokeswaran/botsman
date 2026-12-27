@@ -70,6 +70,7 @@ export class BotsmanClient {
   readonly #chats = new Map<string, ChatController>();
   readonly #newRequestId: () => string;
   #stopServerStream: (() => void) | undefined;
+  #lastSelection: Promise<unknown> = Promise.resolve();
   readonly #cache: { store: LocalCache; writer: CacheWriter; prefix: string } | undefined;
 
   constructor(options: BotsmanClientOptions) {
@@ -185,9 +186,12 @@ export class BotsmanClient {
     return login;
   }
 
-  // Selects and unselects models of one provider for the pickers.
+  // Selects and unselects models of one provider for the pickers. Each save waits for the one before it, so the server
+  // ends with the owner's last choice.
   selectModels(providerId: string, change: ModelSelectionUpdate): Promise<Ok> {
-    return this.session.request("PATCH", apiPath(API.providerModels, { id: providerId }), change);
+    const save = this.#lastSelection.then(() => this.session.request<Ok>("PATCH", apiPath(API.providerModels, { id: providerId }), change));
+    this.#lastSelection = save.catch(() => undefined);
+    return save;
   }
 
   // Models from every connected provider, selected or not.
