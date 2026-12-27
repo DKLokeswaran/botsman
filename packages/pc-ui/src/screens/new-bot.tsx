@@ -41,7 +41,14 @@ function ModelSelect({ draft }: { draft: ReturnType<typeof useNewBotDraft> }) {
           </option>
         ))}
       </select>
-      {draft.modelHint === undefined ? null : <span className="text-xs text-muted-foreground">{draft.modelHint}</span>}
+      {draft.modelHint === undefined ? null : (
+        <span className="text-xs text-muted-foreground">
+          {draft.modelHint}{" "}
+          <a href="#/providers" className="text-primary underline">
+            Model providers
+          </a>
+        </span>
+      )}
     </label>
   );
 }

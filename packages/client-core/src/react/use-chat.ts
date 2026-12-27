@@ -3,7 +3,7 @@ import type { ChatController } from "../chat-controller.ts";
 import { type ChatItem, chatItems } from "../chat-items.ts";
 import type { ChatState } from "../chat-state.ts";
 import { chatSubtitle, contextTokens } from "../format.ts";
-import { modelProblem } from "../providers.ts";
+import { type ModelProblem, modelProblem } from "../model-selection.ts";
 import { isBusy, offeredSendModes, type SendMode } from "../send-rule.ts";
 import { useBotsmanClient } from "./client-context.tsx";
 import { useConnectionStatus, useNeedsYou, useStore } from "./use-server-state.ts";
@@ -18,7 +18,7 @@ export type ChatView = {
   reconnecting: boolean;
   subtitle: string;
   // Why the chat can't run, once its settings and the models have loaded.
-  problem: string | undefined;
+  problem: ModelProblem | undefined;
 };
 
 // One bot's chat, followed for as long as the screen showing it is mounted.

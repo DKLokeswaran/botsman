@@ -1,22 +1,16 @@
 import type { LoginStep, Provider, ProviderLogin } from "@botsman/protocol";
 import { useState } from "react";
-import { connectLabel, connectMethods, loginLine, loginView, providerStatus } from "../providers.ts";
+import { connectMethods, loginLine, loginView, providerRow } from "../providers.ts";
 import { useBotsmanClient } from "./client-context.tsx";
 import { useAction } from "./use-action.ts";
+import { useModels } from "./use-models.ts";
 import { useLogin, useProviders } from "./use-providers.ts";
 
-// The provider list, with at most one provider's Connect form open.
+// The provider list, one row each. Undefined until it loads.
 export function useProviderList() {
   const { providers, error } = useProviders();
-  const [openId, setOpenId] = useState<string>();
-  return { providers, error, openId, toggle: (id: string) => setOpenId(openId === id ? undefined : id) };
-}
-
-// One provider's row: its status, the label of the button that opens its form, and removing it.
-export function useProviderRow(provider: Provider, open: boolean) {
-  const client = useBotsmanClient();
-  const remove = useAction(() => client.disconnectProvider(provider.id));
-  return { status: providerStatus(provider.connected, provider.connectedWith), connectLabel: connectLabel(provider, open), remove };
+  const { models, loading } = useModels();
+  return { rows: providers?.map((provider) => providerRow(provider, loading ? undefined : models)), error };
 }
 
 // A provider's Connect form: the chosen way to connect, and the others, if there are any.

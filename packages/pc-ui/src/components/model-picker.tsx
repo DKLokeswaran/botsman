@@ -14,6 +14,19 @@ export function ModelPicker({ chat, bot, onClose, className = POPOVER }: { chat?
       <p className="text-xs text-muted-foreground">{picker.note}</p>
       <h4 className="font-semibold">Model</h4>
       {picker.loading ? <p className="text-muted-foreground">Loading…</p> : null}
+      {picker.emptyText === undefined ? <Choices picker={picker} /> : <p>{picker.emptyText}</p>}
+      <ErrorText>{picker.error}</ErrorText>
+      <a href="#/providers" className="text-primary underline" onClick={onClose}>
+        Model providers
+      </a>
+    </div>
+  );
+}
+
+// The selected models, and the reasoning levels the chosen one offers.
+function Choices({ picker }: { picker: ReturnType<typeof useModelPicker> }) {
+  return (
+    <>
       <div className="flex max-h-56 flex-col overflow-y-auto">
         {picker.models.map((model) => (
           <Choice key={model.key} label={model.label} chosen={model.chosen} onPick={() => picker.pickModel(model.ref)} />
@@ -27,11 +40,7 @@ export function ModelPicker({ chat, bot, onClose, className = POPOVER }: { chat?
           </button>
         ))}
       </div>
-      <ErrorText>{picker.error}</ErrorText>
-      <a href="#/providers" className="text-primary underline" onClick={onClose}>
-        Connect a provider
-      </a>
-    </div>
+    </>
   );
 }
 

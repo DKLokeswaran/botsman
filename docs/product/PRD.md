@@ -108,6 +108,7 @@ One owner per server. Anyone else who wants Botsman runs their own server. The p
 
 - PRV-1. The first providers are OpenCode Go, Anthropic, OpenAI, OpenRouter, and GitHub Copilot. Provider settings stay generic, so others can follow.
 - PRV-2. Each provider offers every connection method Pi supports. A Claude subscription connects through Claude Code on the server instead of Pi's sign-in, with a Usage label option that defaults to Default. See [model provider access](../decisions/permissions.md#model-provider-access).
+- PRV-3. The owner selects which of each provider's models the model pickers show. A picker with none selected links to the provider settings.
 
 ## Requirements on quality
 

@@ -1,64 +1,135 @@
 import type { Provider } from "@botsman/client-core";
-import { useApiKeyForm, useConnectForm, useLoginPrompt, useLoginSteps, useProviderList, useProviderRow, useProviderSignIn } from "@botsman/client-core/react";
+import { useApiKeyForm, useConnectForm, useLoginPrompt, useLoginSteps, useModelSelection, useProviderList, useProviderSettings, useProviderSignIn } from "@botsman/client-core/react";
+import type { ReactNode } from "react";
 import { ErrorText, Page, Segmented } from "../components/page.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { Field } from "../components/ui/field.tsx";
 import { OutsideLink } from "../open-link.tsx";
+import { providerHref } from "../use-route.ts";
 
-// Every model provider with its status, and the ways to connect, replace, or remove one. Saved keys are never shown.
+// Every model provider with its status, each opening its own screen.
 export function ProvidersScreen() {
   return (
     <Page title="Model providers" back="#/">
       <p className="text-sm text-muted-foreground">Keys and sign-ins are stored on the server, sealed, and can't be viewed again.</p>
-      <ProviderList />
+      <ProviderList onOpen={(providerId) => (window.location.hash = providerHref(providerId))} />
     </Page>
   );
 }
 
-// Every provider, each opening to its Connect form. Also used in first-run setup.
-export function ProviderList() {
-  const { providers, error, openId, toggle } = useProviderList();
+// Every provider, with a button that opens its settings. Also used in first-run setup.
+export function ProviderList({ onOpen }: { onOpen: (providerId: string) => void }) {
+  const { rows, error } = useProviderList();
   return (
     <>
       <ErrorText>{error}</ErrorText>
-      {providers === undefined ? <p className="text-sm text-muted-foreground">Loading…</p> : null}
-      {providers?.map((provider) => (
-        <ProviderRow key={provider.id} provider={provider} open={openId === provider.id} onOpen={() => toggle(provider.id)} />
+      {rows === undefined && error === undefined ? <p className="text-sm text-muted-foreground">Loading…</p> : null}
+      {rows?.map((row) => (
+        <div key={row.id} className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2.5">
+          <span>
+            <span className="block text-sm font-semibold">{row.name}</span>
+            <span className={`block text-xs ${row.connected ? "text-primary" : "text-muted-foreground"}`}>{row.status}</span>
+          </span>
+          <Button variant={row.connected ? "ghost" : "primary"} aria-label={`${row.openLabel}: ${row.name}`} onClick={() => onOpen(row.id)}>
+            {row.openLabel}
+          </Button>
+        </div>
       ))}
     </>
   );
 }
 
-function ProviderRow({ provider, open, onOpen }: { provider: Provider; open: boolean; onOpen: () => void }) {
-  const { status, connectLabel, remove } = useProviderRow(provider, open);
+// One provider's page, opened from the list.
+export function ProviderScreen({ providerId }: { providerId: string }) {
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-border px-3 py-2.5">
+    <ProviderSettings providerId={providerId} onRemoved={() => (window.location.hash = "#/providers")}>
+      {(title, content) => (
+        <Page title={title} back="#/providers">
+          {content}
+        </Page>
+      )}
+    </ProviderSettings>
+  );
+}
+
+// Everything about one provider: its connect form, and once it is connected, its connection and its models. `children`
+// draws the page around it, so first-run setup can use its own.
+export function ProviderSettings({ providerId, onRemoved, children }: { providerId: string; onRemoved: () => void; children: (title: string, content: ReactNode) => ReactNode }) {
+  const settings = useProviderSettings(providerId, onRemoved);
+  return children(settings.title, <ProviderContent settings={settings} />);
+}
+
+type Settings = ReturnType<typeof useProviderSettings>;
+
+function ProviderContent({ settings }: { settings: Settings }) {
+  const { provider, problem } = settings;
+  if (problem !== undefined) return <ErrorText>{problem}</ErrorText>;
+  if (provider === undefined) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (!provider.connected) return <ConnectForm provider={provider} onDone={() => undefined} />;
+  return (
+    <>
+      <Connection provider={provider} settings={settings} />
+      <ModelSelection providerId={provider.id} />
+    </>
+  );
+}
+
+// How the provider is connected, with a way to replace its key or sign-in and to remove it.
+function Connection({ provider, settings }: { provider: Provider; settings: Settings }) {
+  const { status, replacing, replaceLabel, toggleReplacing, remove } = settings;
+  return (
+    <>
+      <h2 className="font-display text-sm font-bold uppercase">Connection</h2>
       <div className="flex items-center justify-between gap-3">
-        <span>
-          <span className="block text-sm font-semibold">{provider.name}</span>
-          <span className={`block text-xs ${provider.connected ? "text-primary" : "text-muted-foreground"}`}>{status}</span>
-        </span>
+        <span className="text-sm text-primary">{status}</span>
         <span className="flex gap-2">
-          <Button variant={provider.connected ? "ghost" : "primary"} onClick={onOpen}>
-            {connectLabel}
+          <Button onClick={toggleReplacing}>{replaceLabel}</Button>
+          <Button variant="danger" disabled={remove.busy} onClick={() => void remove.run()}>
+            Remove
           </Button>
-          {provider.connected ? (
-            <Button variant="danger" disabled={remove.busy} onClick={() => void remove.run()}>
-              Remove
-            </Button>
-          ) : null}
         </span>
       </div>
       <ErrorText>{remove.error}</ErrorText>
-      {open ? <ConnectForm provider={provider} onDone={onOpen} /> : null}
-    </div>
+      {replacing ? <ConnectForm provider={provider} onDone={toggleReplacing} /> : null}
+    </>
+  );
+}
+
+// The provider's models, with a checkbox for the ones pickers list.
+function ModelSelection({ providerId }: { providerId: string }) {
+  const { query, setQuery, models, count, emptyText, toggle, selectShown, clearShown, error } = useModelSelection(providerId);
+  return (
+    <>
+      <h2 className="font-display text-sm font-bold uppercase">Models</h2>
+      <p className="text-sm text-muted-foreground">Model pickers show only the models you select.</p>
+      <Field label="Search" type="search" placeholder="Search by name" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <div className="flex items-center gap-2">
+        <span className="flex-1 text-sm text-muted-foreground">{count}</span>
+        <Button variant="text" onClick={selectShown}>
+          Select all
+        </Button>
+        <Button variant="text" onClick={clearShown}>
+          Clear
+        </Button>
+      </div>
+      <ErrorText>{error}</ErrorText>
+      {models.length === 0 ? <p className="text-sm text-muted-foreground">{emptyText}</p> : null}
+      <div className="flex flex-col">
+        {models.map((model) => (
+          <label key={model.id} className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-sm hover:bg-accent">
+            <input type="checkbox" className="size-4 shrink-0 accent-[var(--color-primary)]" checked={model.selected} onChange={() => toggle(model)} />
+            {model.name}
+          </label>
+        ))}
+      </div>
+    </>
   );
 }
 
 function ConnectForm({ provider, onDone }: { provider: Provider; onDone: () => void }) {
   const { method, setMethod, methods } = useConnectForm(provider);
   return (
-    <div className="flex flex-col gap-3 border-t border-border pt-3">
+    <div className="flex flex-col gap-3">
       {methods === undefined ? null : <Segmented label="How to connect" options={methods} value={method} onChange={setMethod} />}
       {method === "api_key" ? <ApiKeyForm provider={provider} onDone={onDone} /> : <SignIn provider={provider} />}
     </div>

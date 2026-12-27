@@ -1,6 +1,6 @@
 import type { ProviderLogin } from "@botsman/protocol";
 import { describe, expect, it } from "vitest";
-import { connectLabel, connectMethods, effortChoices, loginLine, loginView, modelProblem, shownEffort } from "../src/index.ts";
+import { connectMethods, effortChoices, loginLine, loginView, providerRow, shownEffort } from "../src/index.ts";
 
 const login = (change: Partial<ProviderLogin>): ProviderLogin => ({ id: "l1", providerId: "p", status: "running", steps: [], pendingPrompt: null, error: null, ...change });
 
@@ -30,22 +30,15 @@ describe("sign-in view", () => {
   });
 });
 
-describe("model problems", () => {
-  const models = [{ provider: "a", id: "m1", name: "M1", contextWindow: 1000, reasoning: false }];
-
-  it("explains why a chat can't run", () => {
-    expect(modelProblem([], null)).toMatch(/Connect a model provider/);
-    expect(modelProblem(models, null)).toMatch(/Choose a model/);
-    expect(modelProblem(models, { provider: "b", modelId: "gone" })).toMatch(/isn't available/);
-    expect(modelProblem(models, { provider: "a", modelId: "m1" })).toBeUndefined();
-  });
+describe("reasoning levels", () => {
+  const models = [{ provider: "a", id: "m1", name: "M1", contextWindow: 1000, reasoning: false, selected: true }];
 
   it("offers only Off for a model without reasoning", () => {
     expect(effortChoices(models[0])).toEqual(["off"]);
   });
 
   it("offers the levels the server lists, and marks the level a chat really runs at", () => {
-    const model = { provider: "a", id: "m2", name: "M2", contextWindow: 1000, reasoning: true, thinkingLevels: ["off", "low", "high"] as ("off" | "low" | "high")[] };
+    const model = { provider: "a", id: "m2", name: "M2", contextWindow: 1000, reasoning: true, selected: true, thinkingLevels: ["off", "low", "high"] as ("off" | "low" | "high")[] };
     expect(effortChoices(model)).toEqual(["off", "low", "high"]);
     expect(shownEffort(model, "medium")).toBe("high");
     expect(shownEffort(model, "max")).toBe("high");
@@ -63,8 +56,16 @@ describe("provider connection", () => {
     expect(line({ status: "failed", error: "Denied" })).toEqual({ tone: "bad", text: "Denied" });
   });
 
-  it("labels the form's button, and offers a switch only between two ways", () => {
-    expect([connectLabel({ connected: true }, true), connectLabel({ connected: true }, false), connectLabel({ connected: false }, false)]).toEqual(["Close", "Replace", "Connect"]);
+  it("shows a connected provider's row with its selected models, and Settings in place of Connect", () => {
+    const provider = { id: "a", name: "A", methods: ["api_key" as const], oauthLabel: null, connected: true, connectedWith: "api_key" as const };
+    const model = (providerId: string, id: string, selected: boolean) => ({ provider: providerId, id, name: id, contextWindow: 1, reasoning: false, selected });
+    const models = [model("a", "m1", true), model("a", "m2", false), model("b", "m1", true)];
+    expect(providerRow(provider, models)).toMatchObject({ status: "Connected with an API key · 1 selected", openLabel: "Settings" });
+    expect(providerRow(provider, undefined).status).toBe("Connected with an API key");
+    expect(providerRow({ ...provider, connected: false, connectedWith: null }, models)).toMatchObject({ status: "Not connected", openLabel: "Connect" });
+  });
+
+  it("offers a switch only between two ways to connect", () => {
     expect(connectMethods({ methods: ["api_key"], oauthLabel: null })).toBeUndefined();
     expect(connectMethods({ methods: ["api_key", "oauth"], oauthLabel: null })).toEqual([{ value: "api_key", label: "API key" }, { value: "oauth", label: "Sign in" }]);
   });

@@ -93,7 +93,6 @@ function runnableBot(services: Services, id: string): Bot {
 async function assertModelConnected(services: Services, bot: Bot): Promise<void> {
   const model = services.registry.chatSettings(bot).model;
   if (model === null) throw new ApiError(409, "model_not_connected", "Choose a model for this bot first");
-  if (!services.catalog.hasModel(model.provider, model.modelId) || !(await services.catalog.isConnected(model.provider))) {
-    throw new ApiError(409, "model_not_connected", `Connect ${model.provider} to use ${model.modelId}`);
-  }
+  if (!(await services.catalog.isConnected(model.provider))) throw new ApiError(409, "model_not_connected", `Connect ${model.provider} to use ${model.modelId}`);
+  if (!services.catalog.hasModel(model.provider, model.modelId)) throw new ApiError(409, "model_not_connected", `${model.modelId} is no longer available. Choose another model.`);
 }

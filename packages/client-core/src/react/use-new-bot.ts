@@ -1,6 +1,7 @@
-import { BotLimits, type ModelInfo, type ModelRef } from "@botsman/protocol";
+import { BotLimits, type ModelRef } from "@botsman/protocol";
 import { useState } from "react";
 import { botNameProblem, type ModelChoice, modelChoices, suggestedModel } from "../bot-settings.ts";
+import { emptyPickerText, selectedModels } from "../model-selection.ts";
 import { formatBytes } from "../format.ts";
 import { useBotsmanClient } from "./client-context.tsx";
 import { useBots } from "./use-server-state.ts";
@@ -13,7 +14,8 @@ import { useFreeSpace, useModels } from "./use-models.ts";
 export function useNewBotDraft(onCreated: (botId: string) => void) {
   const client = useBotsmanClient();
   const main = useBots().find((bot) => bot.isMain);
-  const { models, loading } = useModels();
+  const { models: connected, loading } = useModels();
+  const models = selectedModels(connected);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [purpose, setPurpose] = useState("");
@@ -22,9 +24,10 @@ export function useNewBotDraft(onCreated: (botId: string) => void) {
   const space = useFreeSpace(folder);
   const model = picked === undefined ? suggestedModel(models, main?.defaultModel) : picked;
   const choices = modelChoices(models, model);
+  const chosen = chosenModel(choices);
   const problem = name === "" ? undefined : botNameProblem(name);
   const create = useAction(async () => {
-    const bot = await client.createBot({ name: name.trim(), description: description.trim(), purpose: purpose.trim(), defaultModel: model, folder: folder.trim() });
+    const bot = await client.createBot({ name: name.trim(), description: description.trim(), purpose: purpose.trim(), defaultModel: chosen.ref, folder: folder.trim() });
     onCreated(bot.id);
   });
   const folderAllowed = space?.allowed !== false;
@@ -37,9 +40,9 @@ export function useNewBotDraft(onCreated: (botId: string) => void) {
     setPurpose,
     limits: BotLimits,
     models: choices,
-    modelKey: chosenKey(choices),
+    modelKey: chosen.key,
     loading,
-    modelHint: modelHint(models, loading),
+    modelHint: emptyPickerText(connected, loading),
     chooseModel: (key: string) => setPicked(choices.find((choice) => choice.key === key)?.ref ?? null),
     folder,
     setFolder,
@@ -50,14 +53,9 @@ export function useNewBotDraft(onCreated: (botId: string) => void) {
   };
 }
 
-// The key of the chosen model, or the empty key for none.
-function chosenKey(choices: readonly ModelChoice[]): string {
-  return choices.find((choice) => choice.chosen)?.key ?? "";
-}
-
-// What the model field says when there is nothing to choose.
-function modelHint(models: readonly ModelInfo[], loading: boolean): string | undefined {
-  return !loading && models.length === 0 ? "Connect a model provider to choose a model." : undefined;
+// The model the form shows as chosen, or none when it isn't among the choices any more.
+function chosenModel(choices: readonly ModelChoice[]): { key: string; ref: ModelRef | null } {
+  return choices.find((choice) => choice.chosen) ?? { key: "", ref: null };
 }
 
 type FreeSpace = ReturnType<typeof useFreeSpace>;

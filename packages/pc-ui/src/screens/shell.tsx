@@ -12,7 +12,7 @@ import { ChatScreen } from "./chat.tsx";
 import { MemoryScreen } from "./memory.tsx";
 import { NewBotScreen } from "./new-bot.tsx";
 import { NoteScreen, NotesScreen } from "./notes.tsx";
-import { ProvidersScreen } from "./providers.tsx";
+import { ProviderScreen, ProvidersScreen } from "./providers.tsx";
 import { EditRoutineScreen, NewRoutineScreen } from "./routine-form.tsx";
 import { RoutineRunsScreen, RoutinesScreen } from "./routines.tsx";
 import { type NotificationChoice, SettingsScreen, type ThemeChoice } from "./settings.tsx";
@@ -38,14 +38,22 @@ export function Shell({ app, client, notifications, autostart, theme }: { app: A
 // The page beside the bot list. Home is the main bot's chat.
 function MainPane({ app, route, loading, botId, notifications, autostart, theme }: { app: AppController; route: Route; loading: boolean; botId: string | undefined; notifications: NotificationChoice; autostart: Autostart | undefined; theme: ThemeChoice }) {
   if (route.name === "new-bot") return <NewBotScreen />;
-  if (route.name === "providers") return <ProvidersScreen />;
   if (route.name === "usage") return <UsageScreen />;
   if (route.name === "settings") return <SettingsScreen app={app} notifications={notifications} autostart={autostart} theme={theme} />;
+  const providerPage = providerScreen(route);
+  if (providerPage !== null) return providerPage;
   if (loading) return <p className="p-6 text-muted-foreground">Loading…</p>;
   const routinePage = routineScreen(route);
   if (routinePage !== null) return routinePage;
   if (botId === undefined) return <p className="p-6 text-muted-foreground">Loading…</p>;
   return <BotPage route={route} botId={botId} />;
+}
+
+// The provider list, and one provider's page.
+function providerScreen(route: Route) {
+  if (route.name === "providers") return <ProvidersScreen />;
+  if (route.name === "provider") return <ProviderScreen key={route.providerId} providerId={route.providerId} />;
+  return null;
 }
 
 // The routine pages: all routines or one bot's, the form, and a routine's history.

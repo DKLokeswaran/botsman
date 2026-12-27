@@ -20,6 +20,7 @@ export * from "./use-chat.ts";
 export * from "./use-entry.ts";
 export * from "./use-model-picker.ts";
 export * from "./use-provider-connection.ts";
+export * from "./use-provider-settings.ts";
 export * from "./use-updates.ts";
 export * from "./use-routines.ts";
 export * from "./use-theme-choice.ts";

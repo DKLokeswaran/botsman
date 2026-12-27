@@ -146,6 +146,16 @@ const MIGRATIONS: readonly string[] = [
   // Whether an approval raises an alert, decided when it is created: not while the owner has approval alerts off.
   // Approvals from before this count as alerted.
   `ALTER TABLE approvals ADD COLUMN alerted INTEGER NOT NULL DEFAULT 1;`,
+  // The models the owner chose for the pickers. A provider's choices stay when it is disconnected. Models that bots or
+  // their chats use already start as chosen.
+  `
+  CREATE TABLE selected_models (provider_id TEXT NOT NULL, model_id TEXT NOT NULL, PRIMARY KEY (provider_id, model_id));
+  INSERT INTO selected_models (provider_id, model_id)
+    SELECT model_provider, model_id FROM bots WHERE model_provider IS NOT NULL AND deleted_at IS NULL
+    UNION
+    SELECT chat_settings.model_provider, chat_settings.model_id FROM chat_settings JOIN bots ON bots.id = chat_settings.bot_id
+      WHERE chat_settings.model_provider IS NOT NULL AND bots.deleted_at IS NULL;
+  `,
 ];
 
 // Opens server.db and brings its schema up to date.

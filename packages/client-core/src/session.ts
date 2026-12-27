@@ -74,14 +74,14 @@ export class Session {
   }
 
   // Sends a request as the signed-in owner, renewing the access token first when it is about to run out.
-  async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
     await this.#renewIfDue();
     try {
-      return await this.#api.request<T>(method, path, body);
+      return await this.#api.request<T>(method, path, body, signal);
     } catch (error) {
       if (!isUnauthorized(error)) throw error;
       await this.#renew();
-      return this.#api.request<T>(method, path, body);
+      return this.#api.request<T>(method, path, body, signal);
     }
   }
 

@@ -190,7 +190,8 @@ How the number is used:
 - Each app has its number built in, and `client-core` checks it before connecting.
 - An app below the server's range shows "Update the app" and offers the update. An app above the range shows "Update the server". Neither connects until the versions fit.
 - An app update whose number is above the server's range isn't offered. Settings shows "A newer version is available, but your server needs updating first". After the server is updated, the app offers the update the next time it checks.
-- One exception: the `live_patch` chat event replaced `live` while the number stayed at 1, because the released 0.1.0 apps had no users yet. A 0.1.0 app's chat screen breaks on a newer server.
+- An exception: the selected models and the route that saves them were added while the number stayed at 1, because the owner is the only user. An app with them connects to an older server, but its pickers are empty and choices can't be saved, so the server is updated first.
+- Another exception: the `live_patch` chat event replaced `live` while the number stayed at 1, because the released 0.1.0 apps had no users yet. A 0.1.0 app's chat screen breaks on a newer server.
 
 ### Where the apps get updates
 
