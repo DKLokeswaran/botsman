@@ -67,7 +67,10 @@ export class RoutineRunner {
     const settled = await submission.wait(context);
     const entries = await this.#entries(conversation);
     const usages = entries.flatMap(usageOf);
-    if (settled.status !== "done" || settled.type !== "input") return { status: "failed", error: failureText(settled), usages };
+    if (settled.status !== "done" || settled.type !== "input") {
+      const missingModel = settled.status === "unanswered" && settled.reason === "no_model" ? (await conversation.agent(context)).model : undefined;
+      return { status: "failed", error: failureText(settled), missingModel, usages };
+    }
     const answer = entries.find((entry) => entry.id === settled.answer);
     return { status: "answered", text: answerText(answer), usages };
   }

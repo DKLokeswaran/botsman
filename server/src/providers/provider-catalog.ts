@@ -1,4 +1,4 @@
-import type { ModelInfo, ModelSelectionUpdate, Provider as ProviderView } from "@botsman/protocol";
+import type { ModelInfo, ModelRef, ModelSelectionUpdate, Provider as ProviderView } from "@botsman/protocol";
 import { createModels, type CredentialStore, getSupportedThinkingLevels, type MutableModels, type Provider } from "@earendil-works/pi-ai";
 import { registerBunOAuthFlows } from "@earendil-works/pi-ai/bun-oauth";
 import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
@@ -7,6 +7,7 @@ import { openaiProvider } from "@earendil-works/pi-ai/providers/openai";
 import { opencodeGoProvider } from "@earendil-works/pi-ai/providers/opencode-go";
 import { openrouterProvider } from "@earendil-works/pi-ai/providers/openrouter";
 import { badRequest, notFound } from "../errors.ts";
+import type { ModelLists } from "./model-lists.ts";
 import type { ModelSelectionStore } from "./model-selection.ts";
 
 // Pi loads its sign-ins from separate files by default, which an installed server, packed into one file, doesn't have.
@@ -29,20 +30,30 @@ function firstProviders(): ProviderEntry[] {
   ];
 }
 
+// The provider with its synced list in place of the one built into Pi, which serves until the first sync.
+function withSyncedList(provider: Provider, lists: ModelLists): Provider {
+  const getModels = () => lists.current(provider.id)?.models ?? provider.getModels();
+  return { ...provider, getModels, getAllModels: getModels };
+}
+
 // Credentials resolve only from the server's own store, never from the server's environment variables.
 const NO_AMBIENT_AUTH = { env: async () => undefined, fileExists: async () => false };
 
 // The model providers the server offers, and the pi-ai `Models` collection bots use.
 export class ProviderCatalog {
   readonly models: MutableModels;
+  // The providers whose lists pi.dev publishes, with the lists built into Pi.
+  readonly builtIn: readonly Provider[];
   readonly #entries: ProviderEntry[];
   readonly #credentials: CredentialStore;
   readonly #selection: ModelSelectionStore;
 
-  constructor(credentials: CredentialStore, selection: ModelSelectionStore, extra: readonly ProviderEntry[] = []) {
+  constructor(credentials: CredentialStore, selection: ModelSelectionStore, lists: ModelLists, extra: readonly ProviderEntry[] = []) {
     this.#credentials = credentials;
     this.#selection = selection;
-    this.#entries = [...firstProviders(), ...extra];
+    const published = firstProviders();
+    this.builtIn = published.map(({ provider }) => provider);
+    this.#entries = [...published.map((entry) => ({ ...entry, provider: withSyncedList(entry.provider, lists) })), ...extra];
     this.models = createModels({ credentials, authContext: NO_AMBIENT_AUTH, identity: { attribution: null } });
     for (const entry of this.#entries) this.models.setProvider(entry.provider);
   }
@@ -62,6 +73,7 @@ export class ProviderCatalog {
       oauthLabel: methods.includes("oauth") ? (provider.auth.oauth?.loginLabel ?? provider.auth.oauth?.name ?? "Sign in") : null,
       connected: stored.has(provider.id),
       connectedWith: stored.get(provider.id) ?? null,
+      selectNewModels: this.#selection.selectsNewModels(provider.id),
     }));
   }
 
@@ -91,7 +103,8 @@ export class ProviderCatalog {
     }));
   }
 
-  // Saves which of a provider's models the pickers list. Only a model the provider has can be selected.
+  // Saves which of a provider's models the pickers list, and whether its new ones join them. Only a
+  // model the provider has can be selected.
   selectModels(providerId: string, change: ModelSelectionUpdate): void {
     this.entry(providerId);
     const unknown = change.select?.find((modelId) => !this.hasModel(providerId, modelId));
@@ -101,6 +114,14 @@ export class ProviderCatalog {
 
   hasModel(providerId: string, modelId: string): boolean {
     return this.models.getModel(providerId, modelId) !== undefined;
+  }
+
+  // Why nothing can run on this model, or undefined when it can.
+  async modelProblem(model: ModelRef | null): Promise<string | undefined> {
+    if (model === null) return "Choose a model for this bot first";
+    if (!(await this.isConnected(model.provider))) return `Connect ${model.provider} to use ${model.modelId}`;
+    if (!this.hasModel(model.provider, model.modelId)) return `${model.modelId} is no longer available. Choose another model.`;
+    return undefined;
   }
 
   async saveApiKey(providerId: string, key: string): Promise<void> {

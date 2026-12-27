@@ -57,7 +57,7 @@ describe("provider connection", () => {
   });
 
   it("shows a connected provider's row with its selected models, and Settings in place of Connect", () => {
-    const provider = { id: "a", name: "A", methods: ["api_key" as const], oauthLabel: null, connected: true, connectedWith: "api_key" as const };
+    const provider = { id: "a", name: "A", methods: ["api_key" as const], oauthLabel: null, connected: true, connectedWith: "api_key" as const, selectNewModels: false };
     const model = (providerId: string, id: string, selected: boolean) => ({ provider: providerId, id, name: id, contextWindow: 1, reasoning: false, selected });
     const models = [model("a", "m1", true), model("a", "m2", false), model("b", "m1", true)];
     expect(providerRow(provider, models)).toMatchObject({ status: "Connected with an API key · 1 selected", openLabel: "Settings" });

@@ -6,7 +6,7 @@ import { fontFamilies, radius, space, useTheme } from "../theme";
 import { Button } from "./button";
 import { ConnectForm } from "./connect-form";
 import { Field } from "./field";
-import { ErrorText, Note, PageFrame, pageStyles, SectionTitle } from "./page";
+import { ErrorText, Note, PageFrame, pageStyles, SectionTitle, ToggleRow } from "./page";
 
 type Settings = ReturnType<typeof useProviderSettings>;
 
@@ -35,7 +35,7 @@ const DRAW_DISTANCE = 1000;
 
 // A provider can have hundreds of models, so they are drawn as a virtual list with everything else above them.
 function ConnectedProvider({ provider, settings }: { provider: Provider; settings: Settings }) {
-  const selection = useModelSelection(provider.id);
+  const selection = useModelSelection(provider);
   return (
     <LegendList
       data={selection.models}
@@ -76,12 +76,13 @@ function Connection({ provider, settings }: { provider: Provider; settings: Sett
   );
 }
 
-// Above the models: the search, how many are selected, and selecting or clearing the ones shown.
+// Above the models: whether new ones are selected, the search, how many are selected, and selecting or clearing the ones shown.
 function ModelTools({ selection }: { selection: ReturnType<typeof useModelSelection> }) {
   return (
     <>
       <SectionTitle>Models</SectionTitle>
       <Note>Model pickers show only the models you select.</Note>
+      <ToggleRow title="Select new models automatically" detail="Applies to models this provider adds from now on" on={selection.selectNew} onChange={selection.setSelectNew} />
       <Field label="Search" placeholder="Search by name" value={selection.query} onChangeText={selection.setQuery} />
       <Note>{selection.count}</Note>
       <View style={styles.buttons}>

@@ -32,6 +32,7 @@ export function testConfig(home: string, dataDir: string, root: string): Config 
     backupHour: 3,
     backupKeep: 3,
     scriptModel: true,
+    syncModels: false,
     dashboardDir: path.join(root, "dashboard"),
     repository: undefined,
     commit: undefined,

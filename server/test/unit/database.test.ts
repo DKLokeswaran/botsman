@@ -23,7 +23,7 @@ it("starts an updated server with the models its bots and chats use selected", (
   bots.setChatSettings(create("chat-model", null).id, { provider: "script", modelId: "chat" }, undefined);
   create("no-model", null);
   bots.markDeleted(create("deleted-bot", "deleted").id);
-  old.exec(`DROP TABLE selected_models; PRAGMA user_version = ${BEFORE_SELECTED_MODELS}`);
+  old.exec(`DROP TABLE selected_models; DROP TABLE model_lists; DROP TABLE provider_model_settings; PRAGMA user_version = ${BEFORE_SELECTED_MODELS}`);
   old.close();
 
   const updated = openDatabase(file);

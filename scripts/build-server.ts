@@ -74,7 +74,7 @@ async function fillProgram(folder: string, branch: string | undefined): Promise<
 
 // Starts the built server on a free port with empty data, so a server with a missing file is never published.
 async function checkStarts(folder: string, dataDir: string): Promise<void> {
-  const env = { PATH: "/usr/bin:/bin", HOME: dataDir, BOTSMAN_PORT: "0", BOTSMAN_DATA_DIR: dataDir, BOTSMAN_PREVIEW: "1" };
+  const env = { PATH: "/usr/bin:/bin", HOME: dataDir, BOTSMAN_PORT: "0", BOTSMAN_DATA_DIR: dataDir, BOTSMAN_PREVIEW: "1", BOTSMAN_SYNC_MODELS: "0" };
   const server = spawn(path.join(folder, "node"), ["out/server.js"], { cwd: folder, env, stdio: ["ignore", "pipe", "inherit"] });
   const exited = new Promise<void>((resolve) => server.once("exit", () => resolve()));
   const timeout = setTimeout(() => server.kill("SIGKILL"), START_TIMEOUT_MS);

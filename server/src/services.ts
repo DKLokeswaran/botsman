@@ -18,9 +18,12 @@ import { ApprovalAlerts, approvalAlert } from "./permissions/approval-alerts.ts"
 import { ApprovalStore } from "./permissions/approval-store.ts";
 import { PermissionPolicy } from "./permissions/permission-policy.ts";
 import { SealedCredentialStore } from "./providers/credential-store.ts";
+import { ModelLists } from "./providers/model-lists.ts";
 import { ModelSelectionStore } from "./providers/model-selection.ts";
+import { ModelSync } from "./providers/model-sync.ts";
 import { ProviderCatalog } from "./providers/provider-catalog.ts";
 import { ProviderLogins } from "./providers/provider-logins.ts";
+import type { FetchModelList } from "./providers/published-models.ts";
 import { RoutineService, type RoutineServiceParts } from "./routines/routine-service.ts";
 import { RoutineStore } from "./routines/routine-store.ts";
 import { runRoutineTool } from "./routines/routine-tool.ts";
@@ -38,6 +41,8 @@ export type ServiceOptions = {
   readonly extraProviders?: readonly { provider: Provider; methods: readonly ("api_key" | "oauth")[] }[];
   readonly cacheLifetimeMs?: number;
   readonly log?: (message: string) => void;
+  // For tests: where model lists come from instead of pi.dev.
+  readonly fetchModelList?: FetchModelList;
   // For tests: when routine timers fire, and how late a timer may be before its time counts as missed.
   readonly routineTiming?: Pick<RoutineServiceParts, "nextTime" | "lateLimitMs">;
 };
@@ -45,17 +50,20 @@ export type ServiceOptions = {
 type RoutineServiceInputs = Pick<RoutineServiceParts, "engine" | "publish" | "alert" | "log"> & {
   db: Database;
   registry: BotRegistry;
+  catalog: ProviderCatalog;
   usage: UsageLog;
   timing: ServiceOptions["routineTiming"];
 };
 
 // Routines run on live bots, publish their changes, and log each run's usage.
-function createRoutineService({ db, engine, registry, publish, alert, usage, log, timing }: RoutineServiceInputs): RoutineService {
+function createRoutineService({ db, engine, registry, catalog, publish, alert, usage, log, timing }: RoutineServiceInputs): RoutineService {
   return new RoutineService({
     store: new RoutineStore(db),
     engine,
     liveBot: (botId) => registry.get(botId),
     liveBotIds: () => registry.list().map((bot) => bot.id),
+    chatModel: (bot) => registry.chatSettings(bot).model,
+    modelProblem: (model) => catalog.modelProblem(model),
     publish,
     alert,
     recordUsage: (botId, at, entry) => usage.record(botId, at, entry),
@@ -73,6 +81,17 @@ function createAlerts(db: Database) {
   };
   const alert = (kind: Alert["kind"], botId: string, refId: string) => publishAlert({ id: randomUUID(), kind, botId, refId, createdAt: Date.now() });
   return { alerts, alertSettings, publishAlert, alert };
+}
+
+type ModelCatalogInputs = { db: Database; credentials: SealedCredentialStore; providersChanged: () => void; log: (message: string) => void; options: ServiceOptions };
+
+// The model providers, and the sync that keeps their model lists up to date.
+function createModelCatalog({ db, credentials, providersChanged, log, options }: ModelCatalogInputs) {
+  const lists = new ModelLists(db);
+  const selection = new ModelSelectionStore(db, providersChanged);
+  const catalog = new ProviderCatalog(credentials, selection, lists, options.extraProviders);
+  const modelSync = new ModelSync({ db, providers: catalog.builtIn, lists, selection, onChange: providersChanged, log, fetchList: options.fetchModelList });
+  return { catalog, modelSync };
 }
 
 // Every server service, wired together. The HTTP layer and the tests both start from here.
@@ -95,7 +114,8 @@ export async function createServices(config: Config, options: ServiceOptions = {
   const sandbox = new SandboxManager({ skillsDir: paths.skillsDir, agentsDir: path.join(config.homeDir, ".agents") });
   const providersChanged = () => publish({ type: "providers_changed" });
   const credentials = new SealedCredentialStore(db, box, providersChanged);
-  const catalog = new ProviderCatalog(credentials, new ModelSelectionStore(db, providersChanged), options.extraProviders);
+  const { catalog, modelSync } = createModelCatalog({ db, credentials, providersChanged, log, options });
+  if (config.syncModels) modelSync.start();
   const auth = new AuthService(db, box.deriveKey("access-tokens"));
 
   const latestRelease = new LatestRelease();
@@ -121,19 +141,20 @@ export async function createServices(config: Config, options: ServiceOptions = {
   // The engine calls into routines, which need the engine, so the engine reaches them through this late binding.
   const routineCalls: RoutineCalls = { service: undefined };
   const engine = createEngine({ paths, catalog, registry, sandbox, policy, notes, memoryFiles, memoryEdits, feed, activity, log, cacheLifetimeMs: options.cacheLifetimeMs, routines: routineCalls });
-  const routines = createRoutineService({ db, engine, registry, publish, alert, usage, log, timing: options.routineTiming });
+  const routines = createRoutineService({ db, engine, registry, catalog, publish, alert, usage, log, timing: options.routineTiming });
   routineCalls.service = routines;
   const bots = createBotService({ config, paths, registry, memoryFiles, sandbox, engine, policy, feed, activity, publish, routines });
 
   async function close(): Promise<void> {
     latestRelease.stop();
+    modelSync.stop();
     policy.shutDown();
     await engine.closeAll();
     sandbox.stopAll();
     db.close();
   }
 
-  return { config, paths, db, hub, alerts, approvalAlerts, auth, registry, bots, memoryFiles, notes, approvalStore, policy, sandbox, catalog, logins, engine, feed, activity, alertSettings, usage, latestRelease, routines, publish, resumeBots: () => resumeBots(engine, registry, sandbox, routines, log), close };
+  return { config, paths, db, hub, alerts, approvalAlerts, auth, registry, bots, memoryFiles, notes, approvalStore, policy, sandbox, catalog, modelSync, logins, engine, feed, activity, alertSettings, usage, latestRelease, routines, publish, resumeBots: () => resumeBots(engine, registry, sandbox, routines, log), close };
 }
 
 // Opens every bot's Harness, so work a crash interrupted resumes without waiting for a message, then gives routines

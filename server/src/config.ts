@@ -14,6 +14,8 @@ export type Config = {
   readonly backupHour: number;
   readonly backupKeep: number;
   readonly scriptModel: boolean;
+  // Whether the model lists are kept in step with pi.dev.
+  readonly syncModels: boolean;
   readonly dashboardDir: string;
   // Where the installed server came from, for /api/health. A server run from a checkout has none of these.
   readonly repository: string | undefined;
@@ -57,6 +59,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     backupHour: integerSetting(env, "BOTSMAN_BACKUP_HOUR", 3, 0, 23),
     backupKeep: integerSetting(env, "BOTSMAN_BACKUP_KEEP", 7, 1, 365),
     scriptModel: env.BOTSMAN_SCRIPT_MODEL === "1",
+    syncModels: env.BOTSMAN_SYNC_MODELS !== "0",
     dashboardDir: path.resolve(env.BOTSMAN_DASHBOARD_DIR ?? BUILT_DASHBOARD),
     repository: PRODUCT?.repository,
     commit: PRODUCT?.commit,
