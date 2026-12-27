@@ -105,10 +105,13 @@ describe("trying a failed sync again", () => {
   const openai = openaiProvider();
   const day = 24 * 3_600_000;
 
-  // A started sync in which Anthropic's download fails the given number of times, and the providers it asked for.
+  // A started sync in which Anthropic's download fails the given number of times, the providers it asked for, and the
+  // minutes after the start at which it asked for Anthropic.
   function start(failures: number) {
     vi.useFakeTimers();
+    const startedAt = Date.now();
     const asked: string[] = [];
+    const minutes: number[] = [];
     const sync = new ModelSync({
       db,
       providers: [provider, openai],
@@ -118,12 +121,13 @@ describe("trying a failed sync again", () => {
       log: () => undefined,
       fetchList: async ({ id }) => {
         asked.push(id);
-        if (id === provider.id && asked.filter((other) => other === id).length <= failures) throw new Error("pi.dev answered 503");
+        if (id === provider.id) minutes.push((Date.now() - startedAt) / 60_000);
+        if (id === provider.id && minutes.length <= failures) throw new Error("pi.dev answered 503");
         return { models: [first], etag: null };
       },
     });
     sync.start();
-    return { sync, asked };
+    return { sync, asked, minutes };
   }
 
   it("asks again only for the provider that failed, until it succeeds", async () => {
@@ -134,9 +138,10 @@ describe("trying a failed sync again", () => {
   });
 
   it("stops after five more tries, until the next daily sync", async () => {
-    const { sync, asked } = start(Infinity);
+    const { sync, asked, minutes } = start(Infinity);
     await vi.advanceTimersByTimeAsync(day - 1);
-    expect(asked.filter((id) => id === provider.id)).toHaveLength(6);
+    // Each wait starts when the try before it failed: 1, 5, 15, 30, and 60 minutes.
+    expect(minutes).toEqual([0, 1, 6, 21, 51, 111]);
     await vi.advanceTimersByTimeAsync(1);
     expect(asked.slice(-2)).toEqual([provider.id, openai.id]);
     sync.stop();

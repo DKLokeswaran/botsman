@@ -3,6 +3,7 @@ import {
   type Alert,
   type Bot,
   isTimeZone,
+  type ModelRef,
   nextRunAt,
   ROUTINE_LATE_LIMIT_MS,
   type Routine,
@@ -28,8 +29,10 @@ export type RoutineServiceParts = {
   // A bot that exists and isn't deleted.
   readonly liveBot: (botId: string) => Bot | undefined;
   readonly liveBotIds: () => string[];
-  // Why the bot's chat model can't run, or undefined when it can.
-  readonly modelProblem: (bot: Bot) => Promise<string | undefined>;
+  // The model the bot's chat uses, which its next run uses too.
+  readonly chatModel: (bot: Bot) => ModelRef | null;
+  // Why nothing can run on a model, or undefined when it can.
+  readonly modelProblem: (model: ModelRef | null) => Promise<string | undefined>;
   readonly publish: (event: StreamEvent) => void;
   readonly alert: (kind: Alert["kind"], botId: string, refId: string) => void;
   readonly recordUsage: (botId: string, at: number, usage: Usage) => void;
@@ -197,22 +200,22 @@ export class RoutineService {
     if (this.#store.getRun(runId) === undefined || this.#store.getRun(runId)!.outcome !== "running") return undefined;
     for (const { at, usage } of result.usages) this.#parts.recordUsage(bot.id, at, usage);
     const usage = this.#store.updateRun(runId, { usage: totalUsage(result.usages.map((part) => part.usage)) }).usage;
-    if (result.status === "failed") return { outcome: "failed", error: await this.#failureReason(bot, result) };
+    if (result.status === "failed") return { outcome: "failed", error: await this.#failureReason(result) };
     if (result.text === "") return { outcome: "no_result" };
     const post = { runId, routineId: routine.id, name: routine.name, text: result.text, tookMs: this.#now() - run.startedAt, usage };
     const messageId = await this.#parts.engine.postRoutineResult(bot, post);
     return { outcome: "succeeded", messageId };
   }
 
-  // Why a run failed. A model removed while the run was interrupted gives the reason its chat gives.
-  async #failureReason(bot: Bot, result: RoutineRunResult & { status: "failed" }): Promise<string> {
-    const problem = result.noModel ? await this.#parts.modelProblem(bot) : undefined;
+  // Why a run failed. When its model was removed after it started, that is the reason a chat on that model gives.
+  async #failureReason(result: RoutineRunResult & { status: "failed" }): Promise<string> {
+    const problem = result.missingModel && (await this.#parts.modelProblem(result.missingModel));
     return problem ?? result.error;
   }
 
   // A run whose model can't run fails here, with the reason its chat gives.
   async #startConversation(bot: Bot, request: RoutineRunRequest): Promise<string> {
-    const problem = await this.#parts.modelProblem(bot);
+    const problem = await this.#parts.modelProblem(this.#parts.chatModel(bot));
     if (problem !== undefined) throw new Error(problem);
     return this.#parts.engine.createRunConversation(bot, request);
   }

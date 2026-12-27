@@ -45,7 +45,7 @@ describe("a model the sync removes", () => {
     await runsRoutine("succeeded", null);
   });
 
-  it("gives the same reason for a routine run that was interrupted before its model was removed", async () => {
+  it("gives the reason for an interrupted routine run's own model, even after the chat moved to another", async () => {
     const { engine, routines, registry, db, modelSync } = server.botsman.services;
     const lostId = (await models())[0]!;
     await server.client.request("PATCH", `/api/bots/${botId}/chat/settings`, { model: { provider: "anthropic", modelId: lostId } });
@@ -54,6 +54,7 @@ describe("a model the sync removes", () => {
     const request = { runId: "interrupted", routineId: routine.id, name: "Brief", prompt: "hi", memory: false };
     const conversationId = await engine.createRunConversation(registry.get(botId)!, request);
     new RoutineStore(db).addRun({ id: request.runId, routineId: routine.id, botId, outcome: "running", scheduledFor: null, startedAt: Date.now(), finishedAt: null, error: null, missedCount: 0, missedUntil: null, conversationId, messageId: null, usage: null });
+    await server.client.request("PATCH", `/api/bots/${botId}/chat/settings`, { model: SCRIPT_MODEL_REF });
     removed.add(lostId);
     await modelSync.sync();
 
