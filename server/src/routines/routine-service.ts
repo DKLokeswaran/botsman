@@ -15,6 +15,7 @@ import {
   type Usage,
 } from "@botsman/protocol";
 import type { Engine } from "../engine/engine.ts";
+import type { RoutineRunRequest } from "../engine/types.ts";
 import { badRequest, conflict, notFound } from "../errors.ts";
 import { publicRun, type RoutineRecord, type RoutineStore, type RunRecord } from "./routine-store.ts";
 
@@ -27,6 +28,8 @@ export type RoutineServiceParts = {
   // A bot that exists and isn't deleted.
   readonly liveBot: (botId: string) => Bot | undefined;
   readonly liveBotIds: () => string[];
+  // Why the bot's chat model can't run, or undefined when it can.
+  readonly modelProblem: (bot: Bot) => Promise<string | undefined>;
   readonly publish: (event: StreamEvent) => void;
   readonly alert: (kind: Alert["kind"], botId: string, refId: string) => void;
   readonly recordUsage: (botId: string, at: number, usage: Usage) => void;
@@ -185,7 +188,7 @@ export class RoutineService {
     const routine = this.#store.get(run.routineId);
     const bot = this.#bot(routine.botId);
     const request = { runId, routineId: routine.id, name: routine.name, prompt: routine.prompt, memory: routine.memory };
-    const conversationId = run.conversationId ?? (await this.#parts.engine.createRunConversation(bot, request));
+    const conversationId = run.conversationId ?? (await this.#startConversation(bot, request));
     // A run ended while its conversation was being made, by its routine's or its bot's deletion, stops before the prompt.
     if (this.#store.getRun(runId)?.outcome !== "running") return undefined;
     if (run.conversationId === null) this.#store.updateRun(runId, { conversationId });
@@ -199,6 +202,13 @@ export class RoutineService {
     const post = { runId, routineId: routine.id, name: routine.name, text: result.text, tookMs: this.#now() - run.startedAt, usage };
     const messageId = await this.#parts.engine.postRoutineResult(bot, post);
     return { outcome: "succeeded", messageId };
+  }
+
+  // A run whose model can't run fails here, with the reason its chat gives.
+  async #startConversation(bot: Bot, request: RoutineRunRequest): Promise<string> {
+    const problem = await this.#parts.modelProblem(bot);
+    if (problem !== undefined) throw new Error(problem);
+    return this.#parts.engine.createRunConversation(bot, request);
   }
 
   #finishRun(runId: string, end: RunEnd): void {

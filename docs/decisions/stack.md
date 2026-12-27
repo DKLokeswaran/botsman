@@ -190,7 +190,7 @@ How the number is used:
 - Each app has its number built in, and `client-core` checks it before connecting.
 - An app below the server's range shows "Update the app" and offers the update. An app above the range shows "Update the server". Neither connects until the versions fit.
 - An app update whose number is above the server's range isn't offered. Settings shows "A newer version is available, but your server needs updating first". After the server is updated, the app offers the update the next time it checks.
-- An exception: the selected models and the route that saves them were added while the number stayed at 1, because the owner is the only user. An app with them connects to an older server, but its pickers are empty and choices can't be saved, so the server is updated first.
+- An exception: the selected models, the switch that selects new ones, and the route that saves both were added while the number stayed at 1, because the owner is the only user. An app with them connects to an older server, but its pickers are empty and choices can't be saved, so the server is updated first.
 - Another exception: the `live_patch` chat event replaced `live` while the number stayed at 1, because the released 0.1.0 apps had no users yet. A 0.1.0 app's chat screen breaks on a newer server.
 
 ### Where the apps get updates
@@ -221,6 +221,17 @@ Preview apps read the same kind of manifests from a second fixed release, `previ
 The Tauri updater key and the Android keystore are GitHub Actions secrets. Losing either key means installed apps can't take another update, so the owner keeps a copy of both outside GitHub.
 
 [Client versioning and updates](../research/client-versioning-and-updates.md) surveys how 18 other projects handle this.
+
+## Model lists
+
+Pi ships each provider's models as files in its package, so they are as old as the installed Pi. `pi.dev` publishes a newer list for each provider and Pi version, and the server syncs with it at startup and then once a day, in `server/src/providers`.
+
+- The request names the version Pi reports for itself, `PI_AI_VERSION`, so a Pi upgrade changes the list without another edit. A list never has models that need a newer Pi. Getting those takes a Pi upgrade.
+- The synced list replaces the built-in one. Pi's own refresh merges the two, which would never remove a model, so the server wraps each provider and serves its saved list. The built-in list serves until the first sync.
+- The lists are saved in `server.db` with their Pi version and ETag. A list saved for another Pi version isn't served. An unchanged list answers 304 and isn't downloaded again.
+- A model is new when it wasn't on the provider's last saved list, whichever Pi version that list was for. Before the first sync, it is compared with Pi's built-in list. So with new models selected automatically, the models a Pi upgrade brings are selected too.
+- A failed request, an empty list, or one malformed entry changes nothing and writes a log line. A request to a model carries the owner's key, so a list is also refused when a model is on a host that Pi's built-in list doesn't use for that provider.
+- Automated tests use made-up lists and never contact `pi.dev`. `BOTSMAN_SYNC_MODELS=0` turns the sync off.
 
 ## GitHub Actions
 

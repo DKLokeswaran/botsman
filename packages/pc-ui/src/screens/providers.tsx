@@ -1,7 +1,7 @@
 import type { Provider } from "@botsman/client-core";
 import { useApiKeyForm, useConnectForm, useLoginPrompt, useLoginSteps, useModelSelection, useProviderList, useProviderSettings, useProviderSignIn } from "@botsman/client-core/react";
 import type { ReactNode } from "react";
-import { ErrorText, Page, Segmented } from "../components/page.tsx";
+import { ErrorText, Page, Segmented, ToggleRow } from "../components/page.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { Field } from "../components/ui/field.tsx";
 import { OutsideLink } from "../open-link.tsx";
@@ -69,7 +69,7 @@ function ProviderContent({ settings }: { settings: Settings }) {
   return (
     <>
       <Connection provider={provider} settings={settings} />
-      <ModelSelection providerId={provider.id} />
+      <ModelSelection provider={provider} />
     </>
   );
 }
@@ -95,13 +95,14 @@ function Connection({ provider, settings }: { provider: Provider; settings: Sett
   );
 }
 
-// The provider's models, with a checkbox for the ones pickers list.
-function ModelSelection({ providerId }: { providerId: string }) {
-  const { query, setQuery, models, count, emptyText, toggle, selectShown, clearShown, error } = useModelSelection(providerId);
+// Whether new models are selected, and the provider's models, with a checkbox for the ones pickers list.
+function ModelSelection({ provider }: { provider: Provider }) {
+  const { query, setQuery, models, count, emptyText, toggle, selectShown, clearShown, selectNew, setSelectNew, error } = useModelSelection(provider);
   return (
     <>
       <h2 className="font-display text-sm font-bold uppercase">Models</h2>
       <p className="text-sm text-muted-foreground">Model pickers show only the models you select.</p>
+      <ToggleRow title="Select new models automatically" detail="Applies to models this provider adds from now on" on={selectNew} onChange={setSelectNew} />
       <Field label="Search" type="search" placeholder="Search by name" value={query} onChange={(event) => setQuery(event.target.value)} />
       <div className="flex items-center gap-2">
         <span className="flex-1 text-sm text-muted-foreground">{count}</span>

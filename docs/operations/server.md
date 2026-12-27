@@ -143,12 +143,19 @@ The systemd unit sets these as `Environment=` lines. The install script fills in
 | `BOTSMAN_BACKUP_KEEP` | `7` | Backups kept, 1 to 365; older ones are removed |
 | `BOTSMAN_DASHBOARD_DIR` | `dashboard` in the program folder, or `apps/web/dist` in a checkout | The built web dashboard's files |
 | `BOTSMAN_SCRIPT_MODEL` | unset | `1` adds the scripted test model. Tests only. |
+| `BOTSMAN_SYNC_MODELS` | `1` | `0` stops the server from [syncing model lists](#model-lists) with `pi.dev`. The last synced lists stay, or Pi's built-in ones if there are none. |
 | `BOTSMAN_PREVIEW` | unset | `1` marks a preview server, which reports `preview: true` and never looks for releases |
 | `BOTSMAN_TRACK` | `stable` | The release track the server follows, `stable` or `nightly`. It decides which release the server reads for newer versions and which update command the apps show. Any other value stops the server at startup. |
 
 A number setting outside its range, or not a whole number, stops the server at startup with the reason.
 
 The server never reads model provider keys from its environment. Keys and sign-ins come only from the apps.
+
+## Model lists
+
+The server downloads each provider's model list from `https://pi.dev` when it starts and once a day after. A preview server does too. The five requests carry the provider's name and the installed Pi version, and no key, bot, or selection. `pi.dev` sees the server's address.
+
+A download that fails, or whose answer is empty or malformed, keeps the last list and writes a log line, such as "the Anthropic model list wasn't updated: pi.dev answered 503". The lists are kept in `server.db`, so a restart works offline.
 
 ## Backups
 

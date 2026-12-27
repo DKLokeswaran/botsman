@@ -105,6 +105,15 @@ describe("model providers", () => {
     expect(selectedModels(await rig.client.models()).map((model) => model.id)).toEqual(["script-1"]);
   });
 
+  it("brings a provider's switch for new models to every app, starting off", async () => {
+    const selectsNew = async () => (await rig.client.providers()).find((provider) => provider.id === "script")?.selectNewModels;
+    expect(await selectsNew()).toBe(false);
+    const version = rig.client.server.get().providersVersion;
+    await rig.client.selectModels("script", { selectNewModels: true });
+    await until(rig.client.server, (state) => state.providersVersion > version);
+    expect(await selectsNew()).toBe(true);
+  });
+
   it("keeps the model list current without a screen asking for it", async () => {
     const selectedIds = (list: { models: ModelInfo[] }) => selectedModels(list.models).map((model) => model.id);
     await until(rig.client.modelList.state, (list) => selectedIds(list).includes("script-1"));

@@ -20,7 +20,7 @@ async function freePort(): Promise<number> {
 // The real server in its own process, so the test can kill it the way a crash would.
 async function startProcess(root: ReturnType<typeof tempRoot>, port: number): Promise<ChildProcess> {
   const child = spawn(process.execPath, [MAIN], {
-    env: { ...process.env, HOME: root.home, BOTSMAN_DATA_DIR: root.dataDir, BOTSMAN_PORT: String(port), BOTSMAN_SCRIPT_MODEL: "1", BOTSMAN_BACKUP_DIR: path.join(root.root, "backups") },
+    env: { ...process.env, HOME: root.home, BOTSMAN_DATA_DIR: root.dataDir, BOTSMAN_PORT: String(port), BOTSMAN_SCRIPT_MODEL: "1", BOTSMAN_SYNC_MODELS: "0", BOTSMAN_BACKUP_DIR: path.join(root.root, "backups") },
     stdio: "ignore",
   });
   const client = new BotsmanClient(`http://127.0.0.1:${port}`);

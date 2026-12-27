@@ -156,6 +156,18 @@ const MIGRATIONS: readonly string[] = [
     SELECT chat_settings.model_provider, chat_settings.model_id FROM chat_settings JOIN bots ON bots.id = chat_settings.bot_id
       WHERE chat_settings.model_provider IS NOT NULL AND bots.deleted_at IS NULL;
   `,
+  // Each provider's model list as pi.dev published it for one Pi version, and whether the owner wants the provider's new
+  // models selected as they arrive.
+  `
+  CREATE TABLE model_lists (
+    provider_id TEXT PRIMARY KEY,
+    pi_version TEXT NOT NULL,
+    models TEXT NOT NULL,
+    etag TEXT,
+    synced_at INTEGER NOT NULL
+  );
+  CREATE TABLE provider_model_settings (provider_id TEXT PRIMARY KEY, select_new_models INTEGER NOT NULL);
+  `,
 ];
 
 // Opens server.db and brings its schema up to date.

@@ -1,4 +1,4 @@
-import type { ModelInfo } from "@botsman/protocol";
+import type { ModelInfo, Provider } from "@botsman/protocol";
 import { useEffect, useState } from "react";
 import { idsToChange, type PendingChoices, providerModels, searchModels, selectionCount, selectionUpdate, unconfirmedChoices, withoutChoices } from "../model-selection.ts";
 import { providerStatus } from "../providers.ts";
@@ -32,9 +32,12 @@ export function useProviderSettings(providerId: string, onRemoved: () => void) {
 }
 
 // The models of one connected provider: searching them, and choosing the ones pickers list. A choice shows at once and
-// goes back if the server refuses it. Selecting or clearing all acts on the models the search shows.
-export function useModelSelection(providerId: string) {
+// goes back if the server refuses it. Selecting or clearing all acts on the models the search shows. `selectNew` is whether
+// models the provider adds later are selected as they arrive.
+export function useModelSelection(provider: Provider) {
+  const providerId = provider.id;
   const client = useBotsmanClient();
+  const selectNew = useSelectNewModels(provider);
   const { models, loading, error } = useModels();
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState<PendingChoices>({});
@@ -62,6 +65,23 @@ export function useModelSelection(providerId: string) {
     toggle: (model: ModelInfo) => void save.run([model.id], !model.selected),
     selectShown: () => setShown(true),
     clearShown: () => setShown(false),
-    error: error ?? save.error,
+    selectNew: selectNew.on,
+    setSelectNew: selectNew.set,
+    error: error ?? save.error ?? selectNew.error,
   };
+}
+
+// The provider's switch for new models. It moves at once, and goes back if the server refuses the change.
+function useSelectNewModels(provider: Provider) {
+  const client = useBotsmanClient();
+  const [pending, setPending] = useState<boolean>();
+  useEffect(() => setPending((current) => (current === provider.selectNewModels ? undefined : current)), [provider]);
+  const save = useAction(async (on: boolean) => {
+    setPending(on);
+    await client.selectModels(provider.id, { selectNewModels: on }).catch((caught: unknown) => {
+      setPending(undefined);
+      throw caught;
+    });
+  });
+  return { on: pending ?? provider.selectNewModels, set: (on: boolean) => void save.run(on), error: save.error };
 }
