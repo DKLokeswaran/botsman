@@ -103,7 +103,8 @@ export class ProviderCatalog {
     }));
   }
 
-  // Saves which of a provider's models the pickers list, and whether its new ones join them. Only a model the provider has can be selected.
+  // Saves which of a provider's models the pickers list, and whether its new ones join them. Only a
+  // model the provider has can be selected.
   selectModels(providerId: string, change: ModelSelectionUpdate): void {
     this.entry(providerId);
     const unknown = change.select?.find((modelId) => !this.hasModel(providerId, modelId));

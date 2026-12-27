@@ -189,8 +189,8 @@ export class BotsmanClient {
     return login;
   }
 
-  // Selects and unselects models of one provider for the pickers, and sets whether its new models are selected. Each save waits for the one before it, so the server
-  // ends with the owner's last choice.
+  // Selects and unselects models of one provider for the pickers, and sets whether its new models are selected. Each
+  // save waits for the one before it, so the server ends with the owner's last choice.
   selectModels(providerId: string, change: ModelSelectionUpdate): Promise<Ok> {
     const save = this.#lastSelection.then(() => this.#saveSelection(providerId, change));
     this.#lastSelection = save.catch(() => undefined);
