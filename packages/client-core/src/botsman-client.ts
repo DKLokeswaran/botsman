@@ -59,8 +59,8 @@ export type BotsmanClientOptions = {
   cache?: LocalCache;
 };
 
-// How long a model choice waits for the one before it to be saved.
-const SELECTION_WAIT_MS = 10_000;
+// How long saving a model choice may take before it is cancelled.
+const SELECTION_LIMIT_MS = 10_000;
 
 // Everything an app needs from one Botsman server: the session, the live connection, and the state screens show.
 export class BotsmanClient {
@@ -190,11 +190,22 @@ export class BotsmanClient {
   }
 
   // Selects and unselects models of one provider for the pickers. Each save waits for the one before it, so the server
-  // ends with the owner's last choice, but not for long, so a save that hangs doesn't hold up the rest.
+  // ends with the owner's last choice.
   selectModels(providerId: string, change: ModelSelectionUpdate): Promise<Ok> {
-    const save = this.#lastSelection.then(() => this.session.request<Ok>("PATCH", apiPath(API.providerModels, { id: providerId }), change));
-    this.#lastSelection = this.#lastSelection.then(() => Promise.race([save.catch(() => undefined), new Promise((resolve) => setTimeout(resolve, SELECTION_WAIT_MS))]));
+    const save = this.#lastSelection.then(() => this.#saveSelection(providerId, change));
+    this.#lastSelection = save.catch(() => undefined);
     return save;
+  }
+
+  // Cancels a save that hangs, so it neither holds up the next one nor reaches the server after it.
+  async #saveSelection(providerId: string, change: ModelSelectionUpdate): Promise<Ok> {
+    const limit = new AbortController();
+    const timer = setTimeout(() => limit.abort(), SELECTION_LIMIT_MS);
+    try {
+      return await this.session.request<Ok>("PATCH", apiPath(API.providerModels, { id: providerId }), change, limit.signal);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   // Models from every connected provider, selected or not.

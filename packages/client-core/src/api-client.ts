@@ -2,7 +2,7 @@ import type { ErrorBody, Health } from "@botsman/protocol";
 import { API } from "@botsman/protocol";
 
 // The part of `fetch` the client uses. Each app passes its own: the browser's, Tauri's HTTP plugin, or React Native's.
-export type Fetch = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<FetchResponse>;
+export type Fetch = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<FetchResponse>;
 export type FetchResponse = { ok: boolean; status: number; text(): Promise<string> };
 
 // A reply the server sent with an error status.
@@ -48,21 +48,22 @@ export class ApiClient {
     return this.request("GET", API.health);
   }
 
-  async request<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const response = await this.#send(method, path, body);
+  // `signal` cancels the request.
+  async request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+    const response = await this.#send(method, path, body, signal);
     const data = parseJson(await response.text());
     if (!response.ok) throw new ApiError(response.status, data as Partial<ErrorBody> | undefined);
     return data as T;
   }
 
-  async #send(method: string, path: string, body: unknown): Promise<FetchResponse> {
+  async #send(method: string, path: string, body: unknown, signal: AbortSignal | undefined): Promise<FetchResponse> {
     const token = this.#accessToken();
     const headers: Record<string, string> = {
       ...(body === undefined ? {} : { "content-type": "application/json" }),
       ...(token === undefined ? {} : { authorization: `Bearer ${token}` }),
     };
     try {
-      return await this.#fetch(`${this.baseUrl}${path}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      return await this.#fetch(`${this.baseUrl}${path}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }), ...(signal === undefined ? {} : { signal }) });
     } catch (error) {
       throw new NetworkError(error);
     }

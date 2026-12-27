@@ -15,7 +15,10 @@ function heldClient() {
   const answers: ((reply: Reply) => void)[] = [];
   const fetch: Fetch = (_url, init) => {
     sent.push(JSON.parse(init!.body!) as ModelSelectionUpdate);
-    return new Promise((resolve) => answers.push(resolve));
+    return new Promise((resolve, reject) => {
+      answers.push(resolve);
+      init!.signal!.addEventListener("abort", () => reject(new Error("aborted")));
+    });
   };
   const client = new BotsmanClient({ baseUrl: "https://bots.example.com", fetch, createSocket: () => ({ send: () => undefined, close: () => undefined }) as never, deviceName: "test" });
   return { client, sent, answers };
@@ -37,13 +40,14 @@ test("sends one model choice at a time, in order, also after one fails", async (
   expect(await second).toEqual({ ok: true });
 });
 
-test("stops waiting for a save that hangs", async () => {
+test("cancels a save that hangs, then sends the next one", async () => {
   vi.useFakeTimers();
   const { client, sent } = heldClient();
-  void client.selectModels("script", { select: ["a"] });
+  const hung = client.selectModels("script", { select: ["a"] }).catch((caught: Error) => caught.message);
   void client.selectModels("script", { unselect: ["a"] });
   await vi.advanceTimersByTimeAsync(9_000);
   expect(sent).toHaveLength(1);
   await vi.advanceTimersByTimeAsync(1_000);
+  expect(await hung).toBe("Can't reach the server");
   expect(sent).toEqual([{ select: ["a"] }, { unselect: ["a"] }]);
 });
