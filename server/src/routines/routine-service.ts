@@ -14,6 +14,7 @@ import {
   type StreamEvent,
   type Usage,
 } from "@botsman/protocol";
+import { alertText, type AlertText, routineFailureText } from "../alerts/alert-text.ts";
 import type { Engine } from "../engine/engine.ts";
 import { badRequest, conflict, notFound } from "../errors.ts";
 import { publicRun, type RoutineRecord, type RoutineStore, type RunRecord } from "./routine-store.ts";
@@ -28,7 +29,7 @@ export type RoutineServiceParts = {
   readonly liveBot: (botId: string) => Bot | undefined;
   readonly liveBotIds: () => string[];
   readonly publish: (event: StreamEvent) => void;
-  readonly alert: (kind: Alert["kind"], botId: string, refId: string) => void;
+  readonly alert: (kind: Alert["kind"], botId: string, refId: string, text: AlertText) => void;
   readonly recordUsage: (botId: string, at: number, usage: Usage) => void;
   readonly log: (message: string) => void;
   readonly now?: () => number;
@@ -57,11 +58,16 @@ export class RoutineService {
     return this.#store.view(this.#record(id));
   }
 
+  // A routine's name, or undefined once it is deleted.
+  nameOf(id: string): string | undefined {
+    return this.#store.find(id)?.name;
+  }
+
   runs(id: string): RoutineRun[] {
     return this.#store.runs(this.#record(id).id).map(publicRun);
   }
 
-  // Creates a routine and sets its first timer. A routine a bot created alerts the owner.
+  // Creates a routine and sets its first timer.
   async create(request: RoutineCreate, createdBy: string | null = null): Promise<Routine> {
     const bot = this.#bot(request.botId);
     checkSchedule(request.schedule, request.timeZone);
@@ -69,7 +75,6 @@ export class RoutineService {
     if (this.#nextTime({ ...draft, timerId: null } as RoutineRecord, this.#now()) === null) throw badRequest("That time has already passed. Pick a time in the future.");
     const created = this.#store.create(draft);
     await this.#arm(created);
-    if (createdBy !== null) this.#parts.alert("routine_created", bot.id, created.id);
     return this.#changed(created.id);
   }
 
@@ -198,18 +203,23 @@ export class RoutineService {
     if (result.text === "") return { outcome: "no_result" };
     const post = { runId, routineId: routine.id, name: routine.name, text: result.text, tookMs: this.#now() - run.startedAt, usage };
     const messageId = await this.#parts.engine.postRoutineResult(bot, post);
-    return { outcome: "succeeded", messageId };
+    return { outcome: "succeeded", messageId, text: result.text };
   }
 
   #finishRun(runId: string, end: RunEnd): void {
     const run = this.#store.updateRun(runId, { outcome: end.outcome, finishedAt: this.#now(), error: end.error ?? null, messageId: end.messageId ?? null });
     const routine = this.#store.find(run.routineId);
-    if (end.outcome === "failed") this.#parts.alert("failure", run.botId, run.routineId);
-    if (end.outcome === "succeeded" && routine?.alert) this.#parts.alert("routine_result", run.botId, end.messageId!);
+    if (routine !== undefined) this.#alertEnd(routine, end);
     this.#runChanged(run);
     if (routine === undefined) return;
     this.#finishIfDone(routine.id);
     this.#changed(routine.id);
+  }
+
+  // A failed run alerts with its error, and a result alerts when the routine's own alert is on.
+  #alertEnd(routine: RoutineRecord, end: RunEnd): void {
+    if (end.outcome === "failed") this.#parts.alert("routine_failure", routine.botId, routine.id, routineFailureText(routine.name, end.error!));
+    if (end.outcome === "succeeded" && routine.alert) this.#parts.alert("routine_result", routine.botId, end.messageId!, alertText(routine.name, end.text!));
   }
 
   #recordMissed(routine: RoutineRecord, runId: string, at: number, firedAt: number): void {
@@ -305,7 +315,7 @@ export class RoutineService {
   }
 }
 
-type RunEnd = { outcome: "succeeded" | "no_result" | "failed"; error?: string; messageId?: string };
+type RunEnd = { outcome: "succeeded" | "no_result" | "failed"; error?: string; messageId?: string; text?: string };
 
 // Every reply's tokens and cost added up, or null when there were none.
 function totalUsage(usages: readonly Usage[]): Usage | null {

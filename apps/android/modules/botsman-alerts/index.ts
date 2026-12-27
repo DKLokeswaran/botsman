@@ -6,9 +6,8 @@ type BotsmanAlertsModule = {
   deviceSummary(): string;
   isEnabled(): boolean;
   setEnabled(enabled: boolean): void;
-  start(server: string, token: string, templates: Record<string, string>): void;
+  start(server: string, token: string): void;
   stop(): void;
-  setBotNames(names: Record<string, string>): void;
   setAppInFront(inFront: boolean): void;
   status(): Status;
   openBatterySettings(): void;

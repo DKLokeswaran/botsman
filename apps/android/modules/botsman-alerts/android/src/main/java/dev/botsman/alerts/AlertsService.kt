@@ -60,7 +60,7 @@ class AlertsService : Service() {
 
   private fun showOngoing() {
     val notification = Notification.Builder(this, CONNECTION_CHANNEL)
-      .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+      .setSmallIcon(R.drawable.botsman_notification)
       .setContentTitle(appName())
       .setContentText("Connected for alerts")
       .setContentIntent(openApp(this, null))
@@ -170,16 +170,18 @@ class AlertsService : Service() {
     stopSelf()
   }
 
-  // The app's own name, so a preview app's notifications say Botsman Preview.
+  // The app's own name for the connection's notification, so a preview app's says Botsman Preview.
   private fun appName(): String = applicationInfo.loadLabel(packageManager).toString()
 
-  // An approval's notification is tagged with the approval, so it can be found again once the approval is settled. The
-  // server sends a waiting approval again after it restarts, which leaves a notification still showing as it is.
+  // Shows the alert's own title and body, and all of the body once expanded. An approval's notification is tagged with
+  // the approval, so it can be found again once the approval is settled. The server sends a waiting approval again after
+  // it restarts, which leaves a notification still showing as it is.
   private fun notifyAlert(alert: Alert) {
     val notification = Notification.Builder(this, ALERTS_CHANNEL)
-      .setSmallIcon(android.R.drawable.stat_notify_chat)
-      .setContentTitle(appName())
-      .setContentText(prefs.alertBody(alert.kind.value, alert.botId))
+      .setSmallIcon(R.drawable.botsman_notification)
+      .setContentTitle(alert.title)
+      .setContentText(alert.body)
+      .setStyle(Notification.BigTextStyle().bigText(alert.body))
       .setContentIntent(openApp(this, alert.botId))
       .setAutoCancel(true)
       .setOnlyAlertOnce(true)

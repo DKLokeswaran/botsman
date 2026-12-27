@@ -1,4 +1,4 @@
-import type { Alert, AlertsServerMessage, Bot } from "@botsman/protocol";
+import type { Alert, AlertsServerMessage } from "@botsman/protocol";
 import { ALERTS_CONNECTION } from "@botsman/protocol";
 import type { SocketLike } from "./stream-connection.ts";
 
@@ -90,25 +90,6 @@ export class AlertsConnection {
     this.#socket = undefined;
     socket?.close();
   }
-}
-
-// How a notification words each alert kind, with {bot} for the bot's name. Background connections get the same text.
-export const ALERT_TEMPLATES: Record<Alert["kind"], string> = {
-  approval: "{bot} needs your approval",
-  question: "{bot} has a question",
-  routine_result: "{bot} has a new routine result",
-  failure: "{bot}'s reply failed",
-  channel_mention: "{bot} mentioned you in a channel",
-  routine_created: "{bot} created a routine",
-  skill_created: "{bot} created a skill",
-};
-
-
-// How a notification words an alert, titled with the app's name.
-export function alertText(appName: string, alert: Alert, bots: readonly Pick<Bot, "id" | "name">[]): { title: string; body: string } {
-  const name = bots.find((bot) => bot.id === alert.botId)?.name ?? ALERTS_CONNECTION.unnamedBot;
-  const template: string | undefined = ALERT_TEMPLATES[alert.kind];
-  return { title: appName, body: (template ?? ALERTS_CONNECTION.unknownKindTemplate).replace("{bot}", name) };
 }
 
 // The bot whose chat a link such as `botsman://chat/<bot id>` opens. Preview apps use another scheme, so any is taken.

@@ -7,8 +7,8 @@ export type NotificationPermission = "granted" | "denied" | "default" | "unsuppo
 export type PageNotifications = {
   permission(): NotificationPermission;
   ask(): Promise<NotificationPermission>;
-  // Returns how to close the notification.
-  show(title: string, body: string, onClick: () => void): () => void;
+  // `icon` is an image address, or undefined until the app's icon is drawn. Returns how to close the notification.
+  show(title: string, body: string, icon: string | undefined, onClick: () => void): () => void;
 };
 
 // Starting the app with the computer. Only the Windows app has it.

@@ -7,12 +7,15 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { buildEdition } from "../packages/client-core/src/app-edition.ts";
-import { APP_ICON_SCALE, appIconSvg } from "../packages/tokens/src/index.ts";
+import { APP_ICON_SCALE, type AppIconVariant, appIconSvg, notificationIconSvg } from "../packages/tokens/src/index.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
 const WINDOWS_APP = path.join(ROOT, "apps/windows");
 const ANDROID_APP = path.join(ROOT, "apps/android");
 const ANDROID_SIZE = "1024";
+// The notification icon's side in pixels at each Android screen density.
+const NOTIFICATION_SIZES = { mdpi: 24, hdpi: 36, xhdpi: 48, xxhdpi: 72, xxxhdpi: 96 } as const;
+const NOTIFICATION_RES = path.join(ANDROID_APP, "modules/botsman-alerts/android/src/main/res");
 
 function readJson(file: string): any {
   return JSON.parse(readFileSync(file, "utf8"));
@@ -32,7 +35,7 @@ function writeWindowsIcon(): void {
   drawFiles(appIconSvg(buildEdition(version)), path.join(WINDOWS_APP, "src-tauri/icons"));
 }
 
-// Android takes the whole icon, and a foreground layer it crops to the phone's icon shape.
+// Android takes the whole icon, a foreground layer it crops to the phone's icon shape, and the notification icon.
 function writeAndroidIcon(): void {
   const edition = buildEdition(readJson(path.join(ANDROID_APP, "app.json")).expo.version);
   const folder = path.join(ANDROID_APP, "assets/generated");
@@ -43,8 +46,19 @@ function writeAndroidIcon(): void {
       drawFiles(appIconSvg(edition, scale), path.join(work, name), "--png", ANDROID_SIZE);
       copyFileSync(path.join(work, name, `${ANDROID_SIZE}x${ANDROID_SIZE}.png`), path.join(folder, `${name}.png`));
     }
+    writeNotificationIcon(edition, path.join(work, "notification"));
   } finally {
     rmSync(work, { recursive: true, force: true });
+  }
+}
+
+// The alerts module's notification icon, one file for each screen density, as the resource `botsman_notification`.
+function writeNotificationIcon(edition: AppIconVariant, work: string): void {
+  drawFiles(notificationIconSvg(edition), work, "--png", Object.values(NOTIFICATION_SIZES).join(","));
+  for (const [density, size] of Object.entries(NOTIFICATION_SIZES)) {
+    const folder = path.join(NOTIFICATION_RES, `drawable-${density}`);
+    mkdirSync(folder, { recursive: true });
+    copyFileSync(path.join(work, `${size}x${size}.png`), path.join(folder, "botsman_notification.png"));
   }
 }
 

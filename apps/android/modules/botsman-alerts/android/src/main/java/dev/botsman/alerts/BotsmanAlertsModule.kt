@@ -8,7 +8,6 @@ import android.os.PowerManager
 import android.provider.Settings
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
-import org.json.JSONObject
 
 // The app's handle on the background alerts connection, and on the phone settings that can stop it.
 class BotsmanAlertsModule : Module() {
@@ -24,9 +23,9 @@ class BotsmanAlertsModule : Module() {
 
     Function("setEnabled") { enabled: Boolean -> prefs.enabled = enabled }
 
-    // Saves the server, the alerts-only token, and the wording, then starts the service.
-    Function("start") { server: String, token: String, templates: Map<String, String> ->
-      prefs.connectTo(server, token, JSONObject(templates).toString())
+    // Saves the server and the alerts-only token, then starts the service.
+    Function("start") { server: String, token: String ->
+      prefs.connectTo(server, token)
       AlertsService.start(context)
     }
 
@@ -35,8 +34,6 @@ class BotsmanAlertsModule : Module() {
       AlertsService.stop(context)
       prefs.forget()
     }
-
-    Function("setBotNames") { names: Map<String, String> -> prefs.saveNames(JSONObject(names).toString()) }
 
     // While the app is in front its own screens show what needs the owner, so the service posts nothing.
     Function("setAppInFront") { inFront: Boolean -> AlertsService.appInFront = inFront }

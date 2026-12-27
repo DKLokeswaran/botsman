@@ -14,13 +14,12 @@ async function askForNotifications(): Promise<void> {
 // The Kotlin foreground service, as the shared logic sees it.
 export const backgroundAlerts: BackgroundAlertsService = {
   isEnabled: async () => BotsmanAlerts.isEnabled(),
-  start: async (server, token, templates) => {
+  start: async (server, token) => {
     await askForNotifications();
-    BotsmanAlerts.start(server, token, templates);
+    BotsmanAlerts.start(server, token);
   },
   stop: async () => BotsmanAlerts.stop(),
   setEnabled: async (enabled) => BotsmanAlerts.setEnabled(enabled),
-  setBotNames: async (names) => BotsmanAlerts.setBotNames(names),
   status: async () => BotsmanAlerts.status(),
 };
 

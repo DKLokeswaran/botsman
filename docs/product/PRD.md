@@ -65,12 +65,12 @@ One owner per server. Anyone else who wants Botsman runs their own server. The p
 - RTN-4. Every result posts into the bot's chat without starting a reply, and the bot sees it in later turns. A result counts as unread in the bot list and shows as the bot's preview line. Each routine also raises an alert for its results, on by default. A run with nothing to report posts nothing.
 - RTN-5. The owner can pause, resume, run now, edit, delete, and see run history. History opens the message that run posted. History and each posted result show how long the run took and what it cost.
 - RTN-6. A time that passes while the server is down, or a run would start more than 5 minutes late, is not run. History shows it as missed, one row per outage. A time that comes while the routine's last run is still going is skipped and shown in history.
-- RTN-7. A routine a bot created is labelled, and creating one alerts the owner.
+- RTN-7. A routine a bot created is labelled. Creating one raises no alert.
 - RTN-8. A routine run's approvals show in Needs you and in the bot's chat, named with the routine. Allow for this routine covers that routine's later runs.
 
 ### Skills and connections
 
-- SKL-1. A bot can create its own skills with a tool. Creating one alerts the owner.
+- SKL-1. A bot can create its own skills with a tool. Creating one raises no alert.
 - SKL-2. A shared skill pool exists. Only the main bot adds to it.
 - SKL-3. Botsman is a gateway to MCP servers. Only the main bot manages connections, and each bot turns them on or off for itself. Local servers run however the owner configures them, outside bot sandboxes.
 - SKL-4. Bots have web search and page fetch tools.
@@ -90,7 +90,7 @@ One owner per server. Anyone else who wants Botsman runs their own server. The p
 
 ### Alerts
 
-- ALR-1. The apps alert the owner while closed, for approvals, questions, memory edits, routine results, failures, channel mentions, and new routines or skills. Bot-to-bot messages do not alert.
+- ALR-1. The apps alert the owner while closed, for approvals, questions, memory edits, routine results, failed replies, failed routine runs, and channel mentions. Bot-to-bot messages and new routines or skills do not alert.
 - ALR-2. The owner can turn each alert type on or off.
 - ALR-3. Clicking an alert opens the relevant chat.
 

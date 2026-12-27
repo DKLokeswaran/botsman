@@ -15,9 +15,8 @@
             "question",
             "routine_result",
             "failure",
-            "channel_mention",
-            "routine_created",
-            "skill_created"
+            "routine_failure",
+            "channel_mention"
           ]
         },
         "botId": {
@@ -25,6 +24,14 @@
         },
         "refId": {
           "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 200
         },
         "createdAt": {
           "type": "integer"
@@ -35,6 +42,8 @@
         "kind",
         "botId",
         "refId",
+        "title",
+        "body",
         "createdAt"
       ],
       "additionalProperties": false
@@ -106,9 +115,8 @@
                     "question",
                     "routine_result",
                     "failure",
-                    "channel_mention",
-                    "routine_created",
-                    "skill_created"
+                    "routine_failure",
+                    "channel_mention"
                   ]
                 },
                 "botId": {
@@ -116,6 +124,14 @@
                 },
                 "refId": {
                   "type": "string"
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "body": {
+                  "type": "string",
+                  "maxLength": 200
                 },
                 "createdAt": {
                   "type": "integer"
@@ -126,6 +142,8 @@
                 "kind",
                 "botId",
                 "refId",
+                "title",
+                "body",
                 "createdAt"
               ],
               "additionalProperties": false
@@ -230,8 +248,6 @@
     "pingEveryMs": 25000,
     "pongWithinMs": 10000,
     "firstRetryMs": 1000,
-    "longestRetryMs": 30000,
-    "unknownKindTemplate": "{bot} needs you",
-    "unnamedBot": "A bot"
+    "longestRetryMs": 30000
   }
 }

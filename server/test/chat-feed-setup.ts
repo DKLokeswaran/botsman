@@ -17,6 +17,6 @@ export function feedWithEvents() {
   const events: StreamEvent[] = [];
   const failures: string[] = [];
   hub.subscribe(chatStream(BOT), (item) => events.push(item.event));
-  const feed = new ChatFeed(hub, () => new Map(), (_bot, reason) => failures.push(reason));
+  const feed = new ChatFeed(hub, () => new Map(), (_bot, failure) => failures.push(failure.reason));
   return { feed, events, failures, patches: () => events.filter((event) => event.type === "live_patch") };
 }

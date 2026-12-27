@@ -12,8 +12,6 @@ object AlertsConnection {
   const val PONG_WITHIN_MS = 10000L
   const val FIRST_RETRY_MS = 1000L
   const val LONGEST_RETRY_MS = 30000L
-  const val UNKNOWN_KIND_TEMPLATE = "{bot} needs you"
-  const val UNNAMED_BOT = "A bot"
 }
 
 // UNKNOWN stands for a value added after this build.
@@ -22,9 +20,8 @@ enum class AlertKind(val value: String) {
   QUESTION("question"),
   ROUTINE_RESULT("routine_result"),
   FAILURE("failure"),
+  ROUTINE_FAILURE("routine_failure"),
   CHANNEL_MENTION("channel_mention"),
-  ROUTINE_CREATED("routine_created"),
-  SKILL_CREATED("skill_created"),
   UNKNOWN("");
 
   companion object {
@@ -37,6 +34,8 @@ data class Alert(
   val kind: AlertKind,
   val botId: String,
   val refId: String,
+  val title: String,
+  val body: String,
   val createdAt: Long,
 ) {
   fun toJson(): JSONObject = JSONObject()
@@ -44,6 +43,8 @@ data class Alert(
     .put("kind", kind.value)
     .put("botId", botId)
     .put("refId", refId)
+    .put("title", title)
+    .put("body", body)
     .put("createdAt", createdAt)
 
   companion object {
@@ -52,6 +53,8 @@ data class Alert(
       AlertKind.from(json.getString("kind")),
       json.getString("botId"),
       json.getString("refId"),
+      json.getString("title"),
+      json.getString("body"),
       json.getLong("createdAt"),
     )
   }

@@ -11,8 +11,6 @@ pub mod connection {
     pub const PONG_WITHIN_MS: u64 = 10000;
     pub const FIRST_RETRY_MS: u64 = 1000;
     pub const LONGEST_RETRY_MS: u64 = 30000;
-    pub const UNKNOWN_KIND_TEMPLATE: &str = "{bot} needs you";
-    pub const UNNAMED_BOT: &str = "A bot";
 }
 
 // Unknown stands for a value added after this build.
@@ -26,12 +24,10 @@ pub enum AlertKind {
     RoutineResult,
     #[serde(rename = "failure")]
     Failure,
+    #[serde(rename = "routine_failure")]
+    RoutineFailure,
     #[serde(rename = "channel_mention")]
     ChannelMention,
-    #[serde(rename = "routine_created")]
-    RoutineCreated,
-    #[serde(rename = "skill_created")]
-    SkillCreated,
     #[serde(other)]
     Unknown,
 }
@@ -43,9 +39,8 @@ impl AlertKind {
             Self::Question => "question",
             Self::RoutineResult => "routine_result",
             Self::Failure => "failure",
+            Self::RoutineFailure => "routine_failure",
             Self::ChannelMention => "channel_mention",
-            Self::RoutineCreated => "routine_created",
-            Self::SkillCreated => "skill_created",
             Self::Unknown => "",
         }
     }
@@ -59,6 +54,8 @@ pub struct Alert {
     pub bot_id: String,
     #[serde(rename = "refId")]
     pub ref_id: String,
+    pub title: String,
+    pub body: String,
     #[serde(rename = "createdAt")]
     pub created_at: i64,
 }

@@ -1,9 +1,10 @@
 import type { Alert, Approval } from "@botsman/protocol";
+import { type ApprovalNames, approvalText } from "../alerts/alert-text.ts";
 import type { ApprovalStore } from "./approval-store.ts";
 
 // The alert for an approval. It carries the approval's own id, so sending it again never counts as a new alert.
-export function approvalAlert(approval: Approval): Alert {
-  return { id: approval.id, kind: "approval", botId: approval.botId, refId: approval.id, createdAt: approval.createdAt };
+export function approvalAlert(approval: Approval, names: ApprovalNames): Alert {
+  return { id: approval.id, kind: "approval", botId: approval.botId, refId: approval.id, ...approvalText(approval, names), createdAt: approval.createdAt };
 }
 
 // Tells the alerts stream which approvals still wait for the owner, so a device that was away catches up with those
@@ -11,11 +12,13 @@ export function approvalAlert(approval: Approval): Alert {
 export class ApprovalAlerts {
   readonly #store: ApprovalStore;
   readonly #wanted: () => boolean;
+  readonly #namesOf: (approval: Approval) => ApprovalNames;
   readonly #now: () => number;
 
-  constructor(store: ApprovalStore, wanted: () => boolean, now: () => number = Date.now) {
+  constructor(store: ApprovalStore, wanted: () => boolean, namesOf: (approval: Approval) => ApprovalNames, now: () => number = Date.now) {
     this.#store = store;
     this.#wanted = wanted;
+    this.#namesOf = namesOf;
     this.#now = now;
   }
 
@@ -29,7 +32,7 @@ export class ApprovalAlerts {
     if (!this.#wanted()) return [];
     const approvals = this.waitingIds().map((id) => this.#store.get(id));
     const due = approvals.filter((approval) => this.#store.alerted(approval.id) && approval.expiresAt > this.#now());
-    return due.sort((a, b) => a.createdAt - b.createdAt).map(approvalAlert);
+    return due.sort((a, b) => a.createdAt - b.createdAt).map((approval) => approvalAlert(approval, this.#namesOf(approval)));
   }
 
   // Whether a missed alert should still reach a device: an approval's only while it waits, and any other kind always.

@@ -6,7 +6,6 @@ use crate::alerts_stream::{connection, Alert, AlertKind, AlertsClientMessage, Al
 use crate::chat_links::chat_link;
 use crate::notification;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -20,8 +19,6 @@ pub struct Saved {
     enabled: Option<bool>,
     server: Option<String>,
     token: Option<String>,
-    templates: HashMap<String, String>,
-    names: HashMap<String, String>,
     epoch: String,
     seq: i64,
 }
@@ -169,8 +166,8 @@ fn receive<R: Runtime>(app: &AppHandle<R>, text: &str) -> Received {
             keep_position(app, epoch, seq);
         }
         AlertsServerMessage::Alert { epoch, seq, alert } => {
-            let saved = keep_position(app, epoch, seq);
-            notify(app, &saved, &alert);
+            keep_position(app, epoch, seq);
+            notify(app, &alert);
         }
         AlertsServerMessage::Waiting { approval_ids } => notification::remove_settled(app, &approval_ids),
         AlertsServerMessage::Pong => return Received::Pong,
@@ -184,25 +181,21 @@ fn receive<R: Runtime>(app: &AppHandle<R>, text: &str) -> Received {
 }
 
 // Saves where the stream is up to, so a reconnect asks only for what came after.
-fn keep_position<R: Runtime>(app: &AppHandle<R>, epoch: String, seq: i64) -> Saved {
+fn keep_position<R: Runtime>(app: &AppHandle<R>, epoch: String, seq: i64) {
     app.state::<Alerts>().connected.store(true, Ordering::Relaxed);
-    update(app, |saved| (saved.epoch, saved.seq) = (epoch, seq))
+    update(app, |saved| (saved.epoch, saved.seq) = (epoch, seq));
 }
 
-// Posts the alert with a link to its bot's chat, unless the window is in front, where the app already shows what
-// needs the owner.
-fn notify<R: Runtime>(app: &AppHandle<R>, saved: &Saved, alert: &Alert) {
+// Posts the alert's own title and body with a link to its bot's chat, unless the window is in front, where the app
+// already shows what needs the owner.
+fn notify<R: Runtime>(app: &AppHandle<R>, alert: &Alert) {
     if window_in_front(app) {
         return;
     }
-    // The templates and names the app sent, with the protocol's wording for an unknown kind or bot.
-    let name = saved.names.get(&alert.bot_id).map(String::as_str).unwrap_or(connection::UNNAMED_BOT);
-    let template = saved.templates.get(alert.kind.as_str()).map(String::as_str).unwrap_or(connection::UNKNOWN_KIND_TEMPLATE);
-    let body = template.replace("{bot}", name);
     let link = chat_link(app, &alert.bot_id);
     match alert.kind {
-        AlertKind::Approval => notification::show_approval(app, &alert.ref_id, &body, link.as_deref()),
-        _ => notification::show(app, &body, link.as_deref()),
+        AlertKind::Approval => notification::show_approval(app, &alert.ref_id, &alert.title, &alert.body, link.as_deref()),
+        _ => notification::show(app, &alert.title, &alert.body, link.as_deref()),
     }
 }
 
@@ -220,10 +213,10 @@ pub fn alerts_set_enabled(app: AppHandle, enabled: bool) {
     update(&app, |saved| saved.enabled = Some(enabled));
 }
 
-// Saves the server, the alerts-only token, and the wording, then starts the connection.
+// Saves the server and the alerts-only token, then starts the connection.
 #[tauri::command]
-pub fn alerts_start(app: AppHandle, server: String, token: String, templates: HashMap<String, String>) {
-    update(&app, |saved| (saved.server, saved.token, saved.templates) = (Some(server), Some(token), templates));
+pub fn alerts_start(app: AppHandle, server: String, token: String) {
+    update(&app, |saved| (saved.server, saved.token) = (Some(server), Some(token)));
     spawn(&app);
 }
 
@@ -236,11 +229,6 @@ pub fn alerts_stop(app: AppHandle) {
         saved.epoch = String::new();
         saved.seq = 0;
     });
-}
-
-#[tauri::command]
-pub fn alerts_set_bot_names(app: AppHandle, names: HashMap<String, String>) {
-    update(&app, |saved| saved.names = names);
 }
 
 #[tauri::command]
