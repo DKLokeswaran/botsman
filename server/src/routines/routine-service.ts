@@ -15,7 +15,7 @@ import {
   type Usage,
 } from "@botsman/protocol";
 import type { Engine } from "../engine/engine.ts";
-import type { RoutineRunRequest } from "../engine/types.ts";
+import type { RoutineRunRequest, RoutineRunResult } from "../engine/types.ts";
 import { badRequest, conflict, notFound } from "../errors.ts";
 import { publicRun, type RoutineRecord, type RoutineStore, type RunRecord } from "./routine-store.ts";
 
@@ -197,11 +197,17 @@ export class RoutineService {
     if (this.#store.getRun(runId) === undefined || this.#store.getRun(runId)!.outcome !== "running") return undefined;
     for (const { at, usage } of result.usages) this.#parts.recordUsage(bot.id, at, usage);
     const usage = this.#store.updateRun(runId, { usage: totalUsage(result.usages.map((part) => part.usage)) }).usage;
-    if (result.status === "failed") return { outcome: "failed", error: result.error };
+    if (result.status === "failed") return { outcome: "failed", error: await this.#failureReason(bot, result) };
     if (result.text === "") return { outcome: "no_result" };
     const post = { runId, routineId: routine.id, name: routine.name, text: result.text, tookMs: this.#now() - run.startedAt, usage };
     const messageId = await this.#parts.engine.postRoutineResult(bot, post);
     return { outcome: "succeeded", messageId };
+  }
+
+  // Why a run failed. A model removed while the run was interrupted gives the reason its chat gives.
+  async #failureReason(bot: Bot, result: RoutineRunResult & { status: "failed" }): Promise<string> {
+    const problem = result.noModel ? await this.#parts.modelProblem(bot) : undefined;
+    return problem ?? result.error;
   }
 
   // A run whose model can't run fails here, with the reason its chat gives.

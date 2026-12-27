@@ -153,9 +153,9 @@ The server never reads model provider keys from its environment. Keys and sign-i
 
 ## Model lists
 
-The server downloads each provider's model list from `https://pi.dev` when it starts and once a day after. A preview server does too. The five requests carry the provider's name and the installed Pi version, and no key, bot, or selection. `pi.dev` sees the server's address.
+The server downloads each provider's model list from `https://pi.dev` when it starts and once a day after. A preview server does too. The five requests carry the provider's id and the installed Pi version, and no key, bot, or selection. `pi.dev` sees the server's address.
 
-A download that fails, or whose answer is empty or malformed, keeps the last list and writes a log line, such as "the Anthropic model list wasn't updated: pi.dev answered 503". The lists are kept in `server.db`, so a restart works offline.
+A download that fails, or whose answer is empty or malformed, keeps the last list, is tried again up to five times over about two hours, and then waits for the next daily one. Each failure writes a log line, such as "the Anthropic model list wasn't updated: pi.dev answered 503". The lists are kept in `server.db`, so a restart works offline.
 
 ## Backups
 

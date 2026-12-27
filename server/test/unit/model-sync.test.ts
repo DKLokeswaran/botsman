@@ -1,6 +1,7 @@
 import path from "node:path";
 import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { openaiProvider } from "@earendil-works/pi-ai/providers/openai";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type ChatModel, ModelLists, type PublishedList } from "../../src/providers/model-lists.ts";
 import { ModelSelectionStore } from "../../src/providers/model-selection.ts";
 import { ModelSync } from "../../src/providers/model-sync.ts";
@@ -20,6 +21,7 @@ beforeEach(() => {
   db = openDatabase(path.join(root.root, "server.db"));
 });
 afterEach(() => {
+  vi.useRealTimers();
   db.close();
   root.cleanup();
 });
@@ -96,6 +98,56 @@ describe("syncing the model lists", () => {
     });
     expect(ids()).toBeUndefined();
     expect(seen).toMatchObject({ changes: 0, logs: [] });
+  });
+});
+
+describe("trying a failed sync again", () => {
+  const openai = openaiProvider();
+  const day = 24 * 3_600_000;
+
+  // A started sync in which Anthropic's download fails the given number of times, and the providers it asked for.
+  function start(failures: number) {
+    vi.useFakeTimers();
+    const asked: string[] = [];
+    const sync = new ModelSync({
+      db,
+      providers: [provider, openai],
+      lists: new ModelLists(db),
+      selection: new ModelSelectionStore(db, () => undefined),
+      onChange: () => undefined,
+      log: () => undefined,
+      fetchList: async ({ id }) => {
+        asked.push(id);
+        if (id === provider.id && asked.filter((other) => other === id).length <= failures) throw new Error("pi.dev answered 503");
+        return { models: [first], etag: null };
+      },
+    });
+    sync.start();
+    return { sync, asked };
+  }
+
+  it("asks again only for the provider that failed, until it succeeds", async () => {
+    const { sync, asked } = start(2);
+    await vi.advanceTimersByTimeAsync(day / 2);
+    expect(asked).toEqual([provider.id, openai.id, provider.id, provider.id]);
+    sync.stop();
+  });
+
+  it("stops after five more tries, until the next daily sync", async () => {
+    const { sync, asked } = start(Infinity);
+    await vi.advanceTimersByTimeAsync(day - 1);
+    expect(asked.filter((id) => id === provider.id)).toHaveLength(6);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(asked.slice(-2)).toEqual([provider.id, openai.id]);
+    sync.stop();
+  });
+
+  it("doesn't try again once the server has stopped", async () => {
+    const { sync, asked } = start(Infinity);
+    await vi.advanceTimersByTimeAsync(0);
+    sync.stop();
+    await vi.advanceTimersByTimeAsync(day / 2);
+    expect(asked).toHaveLength(2);
   });
 });
 

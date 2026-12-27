@@ -228,9 +228,9 @@ Pi ships each provider's models as files in its package, so they are as old as t
 
 - The request names the version Pi reports for itself, `PI_AI_VERSION`, so a Pi upgrade changes the list without another edit. A list never has models that need a newer Pi. Getting those takes a Pi upgrade.
 - The synced list replaces the built-in one. Pi's own refresh merges the two, which would never remove a model, so the server wraps each provider and serves its saved list. The built-in list serves until the first sync.
-- The lists are saved in `server.db` with their Pi version and ETag. A list saved for another Pi version isn't served. An unchanged list answers 304 and isn't downloaded again.
-- A model is new when it wasn't on the provider's last saved list, whichever Pi version that list was for. Before the first sync, it is compared with Pi's built-in list. So with new models selected automatically, the models a Pi upgrade brings are selected too.
-- A failed request, an empty list, or one malformed entry changes nothing and writes a log line. A request to a model carries the owner's key, so a list is also refused when a model is on a host that Pi's built-in list doesn't use for that provider.
+- The lists are saved in `server.db` with their Pi version and ETag. A list saved for another Pi version isn't served: after a Pi upgrade the built-in list serves until the first sync succeeds, usually within seconds, and a model that isn't on it can't run until then. An unchanged list answers 304 and isn't downloaded again.
+- A model is new when it wasn't on the provider's last saved list, whichever Pi version that list was for. Before the first sync, it is compared with Pi's built-in list. So with new models selected automatically, the models a Pi upgrade brings are selected too, and so is a model that left the list and came back, even if the owner had left it unselected.
+- A failed request, an empty list, or one malformed entry changes nothing and writes a log line. The server tries the providers that failed again after 1, 5, 15, 30, and 60 minutes, and then waits for the next daily sync. A request to a model carries the owner's key, so a list is also refused when a model is on a host that Pi's built-in list doesn't use for that provider.
 - Automated tests use made-up lists and never contact `pi.dev`. `BOTSMAN_SYNC_MODELS=0` turns the sync off.
 
 ## GitHub Actions

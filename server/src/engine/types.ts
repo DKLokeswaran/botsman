@@ -28,7 +28,8 @@ export type RoutineResultPost = { runId: string; routineId: string; name: string
 
 export type RoutineRunResult =
   | { readonly status: "answered"; readonly text: string; readonly usages: { at: number; usage: Usage }[] }
-  | { readonly status: "failed"; readonly error: string; readonly usages: { at: number; usage: Usage }[] };
+  // `noModel` is true when the conversation's model isn't in its provider's list.
+  | { readonly status: "failed"; readonly error: string; readonly noModel: boolean; readonly usages: { at: number; usage: Usage }[] };
 
 // Everything the engine needs from the rest of the server, as plain interfaces.
 export type EngineServices = {
