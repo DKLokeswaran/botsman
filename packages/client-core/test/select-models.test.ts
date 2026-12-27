@@ -1,4 +1,4 @@
-import type { ModelSelectionUpdate } from "@botsman/protocol";
+import type { ModelSelectionUpdate, Tokens } from "@botsman/protocol";
 import { afterEach, expect, test, vi } from "vitest";
 import { BotsmanClient, type Fetch } from "../src/index.ts";
 
@@ -50,4 +50,29 @@ test("cancels a save that hangs, then sends the next one", async () => {
   await vi.advanceTimersByTimeAsync(1_000);
   expect(await hung).toBe("Can't reach the server");
   expect(sent).toEqual([{ select: ["a"] }, { unselect: ["a"] }]);
+});
+
+test("gives up on a save that waits for a hanging token renewal, and never sends it", async () => {
+  vi.useFakeTimers();
+  const requests: string[] = [];
+  let answerRenewal: (reply: Reply) => void = () => undefined;
+  const expiring: Tokens = { sessionId: "s", accessToken: "old", accessExpiresAt: Date.now(), refreshToken: "r", refreshExpiresAt: Date.now() + 1_000_000 };
+  const fetch: Fetch = (url, init) => {
+    requests.push(`${init!.method} ${new URL(url).pathname}`);
+    if (init!.signal?.aborted) return Promise.reject(new Error("aborted"));
+    return new Promise((resolve) => (answerRenewal = resolve));
+  };
+  const tokenStore = { load: async () => expiring, save: async () => undefined, clear: async () => undefined };
+  const client = new BotsmanClient({ baseUrl: "https://bots.example.com", fetch, createSocket: () => ({}) as never, deviceName: "test", tokenStore });
+  await client.session.restore();
+
+  const hung = client.selectModels("script", { select: ["a"] }).catch((caught: Error) => caught.message);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(await hung).toBe("Can't reach the server");
+  expect(requests).toEqual(["POST /api/auth/refresh"]);
+  const next = client.selectModels("script", { unselect: ["a"] });
+  answerRenewal({ ok: true, status: 200, text: async () => JSON.stringify({ ...expiring, accessToken: "new", accessExpiresAt: Date.now() + 1_000_000 }) });
+  await vi.advanceTimersByTimeAsync(0);
+  answerRenewal(reply(200));
+  expect(await next).toEqual({ ok: true });
 });

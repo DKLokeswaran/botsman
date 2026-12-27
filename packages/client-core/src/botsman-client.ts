@@ -38,7 +38,7 @@ import {
   type ServerSnapshot,
   type UsageReport,
 } from "@botsman/protocol";
-import { ApiClient, type Fetch } from "./api-client.ts";
+import { ApiClient, type Fetch, NetworkError } from "./api-client.ts";
 import { ChatController } from "./chat-controller.ts";
 import { AlertsConnection, type AlertsConnectionOptions } from "./alerts-connection.ts";
 import { CacheWriter, chatFromCache, chatToCache, type LocalCache, serverFromCache, serverToCache } from "./local-cache.ts";
@@ -197,12 +197,15 @@ export class BotsmanClient {
     return save;
   }
 
-  // Cancels a save that hangs, so it neither holds up the next one nor reaches the server after it.
+  // Gives up on a save that hangs, also while the session renews first, so it doesn't hold up the next one.
   async #saveSelection(providerId: string, change: ModelSelectionUpdate): Promise<Ok> {
     const limit = new AbortController();
-    const timer = setTimeout(() => limit.abort(), SELECTION_LIMIT_MS);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tooLong = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => (reject(new NetworkError("The save took too long")), limit.abort()), SELECTION_LIMIT_MS);
+    });
     try {
-      return await this.session.request<Ok>("PATCH", apiPath(API.providerModels, { id: providerId }), change, limit.signal);
+      return await Promise.race([this.session.request<Ok>("PATCH", apiPath(API.providerModels, { id: providerId }), change, limit.signal), tooLong]);
     } finally {
       clearTimeout(timer);
     }
