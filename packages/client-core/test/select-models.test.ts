@@ -54,12 +54,12 @@ test("cancels a save that hangs, then sends the next one", async () => {
 
 test("gives up on a save that waits for a hanging token renewal, and never sends it", async () => {
   vi.useFakeTimers();
-  const requests: string[] = [];
+  const sent: [string, unknown][] = [];
   let answerRenewal: (reply: Reply) => void = () => undefined;
   const expiring: Tokens = { sessionId: "s", accessToken: "old", accessExpiresAt: Date.now(), refreshToken: "r", refreshExpiresAt: Date.now() + 1_000_000 };
   const fetch: Fetch = (url, init) => {
-    requests.push(`${init!.method} ${new URL(url).pathname}`);
     if (init!.signal?.aborted) return Promise.reject(new Error("aborted"));
+    sent.push([new URL(url).pathname, JSON.parse(init!.body!)]);
     return new Promise((resolve) => (answerRenewal = resolve));
   };
   const tokenStore = { load: async () => expiring, save: async () => undefined, clear: async () => undefined };
@@ -69,10 +69,13 @@ test("gives up on a save that waits for a hanging token renewal, and never sends
   const hung = client.selectModels("script", { select: ["a"] }).catch((caught: Error) => caught.message);
   await vi.advanceTimersByTimeAsync(10_000);
   expect(await hung).toBe("Can't reach the server");
-  expect(requests).toEqual(["POST /api/auth/refresh"]);
   const next = client.selectModels("script", { unselect: ["a"] });
   answerRenewal({ ok: true, status: 200, text: async () => JSON.stringify({ ...expiring, accessToken: "new", accessExpiresAt: Date.now() + 1_000_000 }) });
   await vi.advanceTimersByTimeAsync(0);
   answerRenewal(reply(200));
   expect(await next).toEqual({ ok: true });
+  expect(sent).toEqual([
+    ["/api/auth/refresh", { refreshToken: "r" }],
+    ["/api/providers/script/models", { unselect: ["a"] }],
+  ]);
 });

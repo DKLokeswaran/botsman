@@ -202,7 +202,10 @@ export class BotsmanClient {
     const limit = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tooLong = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => (reject(new NetworkError("The save took too long")), limit.abort()), SELECTION_LIMIT_MS);
+      timer = setTimeout(() => {
+        reject(new NetworkError(new Error("The save took too long")));
+        limit.abort();
+      }, SELECTION_LIMIT_MS);
     });
     try {
       return await Promise.race([this.session.request<Ok>("PATCH", apiPath(API.providerModels, { id: providerId }), change, limit.signal), tooLong]);
