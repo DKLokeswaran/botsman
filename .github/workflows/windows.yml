@@ -43,7 +43,7 @@ jobs:
       - id: diff
         uses: ./.github/actions/changed-files
         with:
-          paths: '^(apps/windows/|packages/(pc-ui|client-core|protocol|tokens)/|pnpm-lock\.yaml$|\.github/workflows/windows\.yml$|\.github/actions/setup/)'
+          paths: '^(apps/windows/|packages/(pc-ui|client-core|protocol|tokens)/|scripts/write-app-icon\.ts$|pnpm-lock\.yaml$|\.github/workflows/windows\.yml$|\.github/actions/setup/)'
 
   installer:
     name: Build the installer

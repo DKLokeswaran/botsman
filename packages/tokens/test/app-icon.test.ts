@@ -1,0 +1,22 @@
+import { expect, test } from "vitest";
+import { APP_ICON_SCALE, type AppIconVariant, appIconSvg, palettes } from "../src/index.ts";
+
+const { primary, blue } = palettes.dark;
+
+test.each<[AppIconVariant, string, string]>([
+  ["stable", primary, blue],
+  ["nightly", primary, blue],
+  ["preview", blue, primary],
+])("the %s icon has its own colour", (variant, colour, otherColour) => {
+  expect(appIconSvg(variant)).toContain(colour);
+  expect(appIconSvg(variant)).not.toContain(otherColour);
+});
+
+test("a nightly's icon differs from the stable one", () => {
+  expect(appIconSvg("nightly")).not.toBe(appIconSvg("stable"));
+});
+
+test("Android's foreground layer keeps the drawing in the middle two thirds", () => {
+  expect(appIconSvg("stable")).toContain('transform="translate(0 0) scale(1)"');
+  expect(appIconSvg("stable", APP_ICON_SCALE.androidForeground)).toMatch(/translate\(16\.6\d* 16\.6\d*\) scale\(0\.6\d*\)/);
+});

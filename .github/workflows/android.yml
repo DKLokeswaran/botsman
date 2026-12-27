@@ -43,7 +43,7 @@ jobs:
       - id: diff
         uses: ./.github/actions/changed-files
         with:
-          paths: '^(apps/android/|packages/(client-core|protocol|tokens)/|pnpm-lock\.yaml$|\.github/workflows/android\.yml$|\.github/actions/setup/)'
+          paths: '^(apps/android/|packages/(client-core|protocol|tokens)/|scripts/write-app-icon\.ts$|pnpm-lock\.yaml$|\.github/workflows/android\.yml$|\.github/actions/setup/)'
 
   apk:
     name: Build the APK

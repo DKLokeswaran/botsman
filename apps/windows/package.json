@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "tauri": "tauri",
+    "tauri": "node ../../scripts/write-app-icon.ts windows && tauri",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

@@ -64,6 +64,7 @@ flowchart TD
 | Android version code | The stable release's, such as 300 for 0.3.0. Android refuses a lower code and accepts an equal one |
 | Tag and release | `nightly-<part>-v<version without the commit>`, such as `nightly-android-v0.3.1-nightly.20261222.57`, marked as a pre-release |
 | Update feed | The `nightly` release |
+| Icon | The stable icon with a moon |
 
 `scripts/release.ts nightly` writes the version into the config file on the build machine only. Nothing is committed. Every part in a run has the same date, run number, and commit. A part that isn't ticked keeps its newest nightly. Every nightly release is kept.
 
@@ -87,6 +88,7 @@ To publish one, open the `Preview apps` workflow in GitHub Actions, press Run wo
 | | Real app | Preview app |
 | --- | --- | --- |
 | Name | Botsman | Botsman Preview |
+| Icon | Amber bot | Blue bot |
 | App id | `dev.botsman.app` | `dev.botsman.app.preview` |
 | Windows link scheme | `botsman` | `botsman-preview` |
 | Version | The config file's version, such as `0.2.0` | `0.0.<run number>-preview+<config version>.<commit>`, such as `0.0.42-preview+0.2.0.abc1234` |
