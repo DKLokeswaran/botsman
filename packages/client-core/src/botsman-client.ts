@@ -59,6 +59,9 @@ export type BotsmanClientOptions = {
   cache?: LocalCache;
 };
 
+// How long a model choice waits for the one before it to be saved.
+const SELECTION_WAIT_MS = 10_000;
+
 // Everything an app needs from one Botsman server: the session, the live connection, and the state screens show.
 export class BotsmanClient {
   readonly session: Session;
@@ -187,10 +190,10 @@ export class BotsmanClient {
   }
 
   // Selects and unselects models of one provider for the pickers. Each save waits for the one before it, so the server
-  // ends with the owner's last choice.
+  // ends with the owner's last choice, but not for long, so a save that hangs doesn't hold up the rest.
   selectModels(providerId: string, change: ModelSelectionUpdate): Promise<Ok> {
     const save = this.#lastSelection.then(() => this.session.request<Ok>("PATCH", apiPath(API.providerModels, { id: providerId }), change));
-    this.#lastSelection = save.catch(() => undefined);
+    this.#lastSelection = this.#lastSelection.then(() => Promise.race([save.catch(() => undefined), new Promise((resolve) => setTimeout(resolve, SELECTION_WAIT_MS))]));
     return save;
   }
 
