@@ -14,6 +14,9 @@ type ChatState = {
   entries: readonly ViewEntry[];
 };
 
+// Why a reply stopped, as the chat shows it.
+type ReplyFailure = NonNullable<LiveState["failure"]>;
+
 const SNAPSHOT_MESSAGES = 50;
 const IDLE: LiveState = toLiveState({}, new Map());
 
@@ -21,14 +24,14 @@ const IDLE: LiveState = toLiveState({}, new Map());
 export class ChatFeed {
   readonly #hub: StreamHub<StreamEvent>;
   readonly #approvalsByCall: (botId: string) => ReadonlyMap<string, string>;
-  readonly #onFailure: (botId: string, reason: string) => void;
+  readonly #onFailure: (botId: string, failure: ReplyFailure) => void;
   readonly #onMessage: (botId: string, message: ChatMessage) => void;
   readonly #chats = new Map<string, ChatState>();
 
   constructor(
     hub: StreamHub<StreamEvent>,
     approvalsByCall: (botId: string) => ReadonlyMap<string, string>,
-    onFailure: (botId: string, reason: string) => void = () => {},
+    onFailure: (botId: string, failure: ReplyFailure) => void = () => {},
     onMessage: (botId: string, message: ChatMessage) => void = () => {},
   ) {
     this.#hub = hub;
@@ -112,7 +115,7 @@ export class ChatFeed {
     // A failure alerts once, when it appears. Stop records one as aborted, which never alerts.
     const newFailure = chat.firstViewSeen && chat.published.failure === null && live.failure !== null && live.failure.reason !== "aborted";
     chat.published = live;
-    if (newFailure) this.#onFailure(botId, live.failure!.reason);
+    if (newFailure) this.#onFailure(botId, live.failure!);
     this.#publish(botId, { type: "live_patch", patch });
   }
 

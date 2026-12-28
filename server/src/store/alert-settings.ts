@@ -15,7 +15,7 @@ export class AlertSettingsStore {
 
   get(): AlertSettings {
     const stored = readSetting(this.#db, KEY);
-    return stored === undefined ? ALL_ON : { ...ALL_ON, ...(JSON.parse(stored) as Partial<AlertSettings>) };
+    return stored === undefined ? ALL_ON : withKnownKinds(JSON.parse(stored) as Record<string, boolean>);
   }
 
   update(change: AlertSettingsUpdate): AlertSettings {
@@ -27,6 +27,17 @@ export class AlertSettingsStore {
   wants(kind: AlertKind): boolean {
     return this.get()[kind];
   }
+}
+
+// The stored choices over the defaults. Settings saved before failed routine runs had their own switch start that switch
+// with the choice saved for failed replies, and the next save keeps it as its own.
+function withKnownKinds(stored: Record<string, boolean>): AlertSettings {
+  return { ...ALL_ON, routine_failure: stored.failure ?? true, ...knownKinds(stored) };
+}
+
+// The stored choices for kinds that still exist, so a choice for a removed kind is left out.
+function knownKinds(stored: Record<string, boolean>): Partial<AlertSettings> {
+  return Object.fromEntries(Object.entries(stored).filter(([kind]) => (AlertKinds as readonly string[]).includes(kind)));
 }
 
 function definedOnly(change: AlertSettingsUpdate): Partial<AlertSettings> {

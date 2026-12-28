@@ -191,6 +191,7 @@ How the number is used:
 - An app below the server's range shows "Update the app" and offers the update. An app above the range shows "Update the server". Neither connects until the versions fit.
 - An app update whose number is above the server's range isn't offered. Settings shows "A newer version is available, but your server needs updating first". After the server is updated, the app offers the update the next time it checks.
 - An exception: the selected models, the switch that selects new ones, and the route that saves both were added while the number stayed at 1, because the owner is the only user. An app with them connects to an older server, but its pickers are empty and choices can't be saved, so the server is updated first.
+- An exception: alerts gained the text they show, the routine failures type replaced the routine and skill creation types, and the number stayed at 1, because the owner is the only user. An app with them connects to an older server, but its background connection drops every alert as unreadable and the dashboard's notifications have no text. An older app's switches for the removed types no longer save. So the server is updated first.
 - Another exception: the `live_patch` chat event replaced `live` while the number stayed at 1, because the released 0.1.0 apps had no users yet. A 0.1.0 app's chat screen breaks on a newer server.
 
 ### Where the apps get updates

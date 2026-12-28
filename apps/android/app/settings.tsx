@@ -1,31 +1,22 @@
-import { ALERT_CHOICES, THEME_MODES, deviceDetail, type DeviceSession } from "@botsman/client-core";
-import { useAlertSettings, useDevices, useServerAccount } from "@botsman/client-core/react";
+import { THEME_MODES, deviceDetail, type DeviceSession } from "@botsman/client-core";
+import { useDevices, useServerAccount } from "@botsman/client-core/react";
 import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { useAppController } from "../src/app-context";
 import { space, useTheme, useThemeMode } from "../src/theme";
 import { Button } from "../src/ui/button";
-import { ErrorText, LinkRow, Note, Page, pageStyles, SectionTitle, Segmented, ToggleRow } from "../src/ui/page";
-import { BackgroundSection } from "../src/ui/background-section";
+import { ErrorText, LinkRow, Note, Page, pageStyles, SectionTitle, Segmented } from "../src/ui/page";
 import { AppVersion } from "../src/ui/app-version";
 import { ServerVersion } from "../src/ui/server-version";
 
-// Alerts, signed-in devices, providers, the theme, the server's and the app's versions, and the server this app uses.
+// Alerts, providers, signed-in devices, the theme, the server's and the app's versions, and the server this app uses.
 export default function SettingsScreen() {
   const app = useAppController();
   const account = useServerAccount(app);
-  const { alertSettings, save } = useAlertSettings();
   const themeMode = useThemeMode();
   return (
     <Page title="Settings" subtitle={account.host}>
-      <SectionTitle>Alerts</SectionTitle>
-      <Note>These apply to every device signed in to this server.</Note>
-      {alertSettings === undefined ? <Note>This server doesn't keep alert settings yet.</Note> : null}
-      {alertSettings === undefined
-        ? null
-        : ALERT_CHOICES.map((choice) => <ToggleRow key={choice.kind} title={choice.label} detail={choice.detail} on={alertSettings[choice.kind]} onChange={(on) => void save.run(choice.kind, on)} />)}
-      <ErrorText>{save.error}</ErrorText>
-      {app.background === undefined ? null : <BackgroundSection background={app.background} />}
+      <LinkRow title="Alerts" detail="Which alerts reach you, and how this device shows them" onPress={() => router.push("/alerts")} />
       <LinkRow title="Model providers" detail="Keys and sign-ins for the models your bots use" onPress={() => router.push("/providers")} />
       <Devices />
       <SectionTitle>Mode</SectionTitle>

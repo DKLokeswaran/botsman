@@ -1,10 +1,9 @@
 package dev.botsman.alerts
 
 import android.content.Context
-import org.json.JSONObject
 
 // What the background connection keeps between starts: whether the owner wants it, the server and its alerts-only
-// token, where the stream left off, and the names and wording its notifications use.
+// token, and where the stream left off.
 class AlertsPrefs(context: Context) {
   private val prefs = context.getSharedPreferences("botsman_alerts", Context.MODE_PRIVATE)
 
@@ -18,8 +17,8 @@ class AlertsPrefs(context: Context) {
   // Saved as an Int before it became a Long; such a value is read once and saved as a Long from then on.
   val seq: Long get() = runCatching { prefs.getLong("seq", 0L) }.getOrElse { prefs.getInt("seq", 0).toLong() }
 
-  fun connectTo(server: String, token: String, templates: String) {
-    prefs.edit().putString("server", server).putString("token", token).putString("templates", templates).apply()
+  fun connectTo(server: String, token: String) {
+    prefs.edit().putString("server", server).putString("token", token).apply()
   }
 
   fun forget() {
@@ -28,17 +27,5 @@ class AlertsPrefs(context: Context) {
 
   fun savePosition(epoch: String, seq: Long) {
     prefs.edit().putString("epoch", epoch).putLong("seq", seq).apply()
-  }
-
-  fun saveNames(json: String) {
-    prefs.edit().putString("names", json).apply()
-  }
-
-  // The notification text for an alert, from the templates and names the app sent, with the protocol's wording for an
-  // unknown kind or bot.
-  fun alertBody(kind: String, botId: String): String {
-    val name = JSONObject(prefs.getString("names", "{}") ?: "{}").optString(botId, AlertsConnection.UNNAMED_BOT)
-    val template = JSONObject(prefs.getString("templates", "{}") ?: "{}").optString(kind, AlertsConnection.UNKNOWN_KIND_TEMPLATE)
-    return template.replace("{bot}", name)
   }
 }

@@ -3,15 +3,15 @@
 use tauri::{AppHandle, Runtime};
 
 #[cfg(windows)]
-pub fn show<R: Runtime>(app: &AppHandle<R>, body: &str, link: Option<&str>) {
-    let _ = toast::show(app_id(app), title(app), body, link);
+pub fn show<R: Runtime>(app: &AppHandle<R>, title: &str, body: &str, link: Option<&str>) {
+    let _ = toast::show(app_id(app), title, body, link);
 }
 
 // Shows an approval's notification. The server sends a waiting approval again after it restarts, so one that is still
 // in the notification center is left as it is.
 #[cfg(windows)]
-pub fn show_approval<R: Runtime>(app: &AppHandle<R>, approval_id: &str, body: &str, link: Option<&str>) {
-    let _ = toast::show_approval(app_id(app), approval_id, title(app), body, link);
+pub fn show_approval<R: Runtime>(app: &AppHandle<R>, approval_id: &str, title: &str, body: &str, link: Option<&str>) {
+    let _ = toast::show_approval(app_id(app), approval_id, title, body, link);
 }
 
 // Takes down the notification of every approval that no longer waits for the owner.
@@ -22,19 +22,13 @@ pub fn remove_settled<R: Runtime>(app: &AppHandle<R>, waiting_ids: &[String]) {
 
 // The app ships only for Windows. Elsewhere it only has to compile.
 #[cfg(not(windows))]
-pub fn show<R: Runtime>(_app: &AppHandle<R>, _body: &str, _link: Option<&str>) {}
+pub fn show<R: Runtime>(_app: &AppHandle<R>, _title: &str, _body: &str, _link: Option<&str>) {}
 
 #[cfg(not(windows))]
-pub fn show_approval<R: Runtime>(_app: &AppHandle<R>, _approval_id: &str, _body: &str, _link: Option<&str>) {}
+pub fn show_approval<R: Runtime>(_app: &AppHandle<R>, _approval_id: &str, _title: &str, _body: &str, _link: Option<&str>) {}
 
 #[cfg(not(windows))]
 pub fn remove_settled<R: Runtime>(_app: &AppHandle<R>, _waiting_ids: &[String]) {}
-
-// The product name, so a preview app's notifications say Botsman Preview.
-#[cfg(windows)]
-fn title<R: Runtime>(app: &AppHandle<R>) -> &str {
-    &app.package_info().name
-}
 
 // Windows shows notifications only for an installed app, so a development run borrows PowerShell's id.
 #[cfg(windows)]

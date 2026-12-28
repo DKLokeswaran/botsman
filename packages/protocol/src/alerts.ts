@@ -1,17 +1,9 @@
 import { arr, bool, int, lit, obj, oneOf, opt, type Static, str, union } from "@earendil-works/pi-schema";
 import { API } from "./api-paths.ts";
 
-// Alert kinds from the PRD. The alert names the bot and the event; apps fetch any content from the server.
-// Memory edits are approvals, so they alert as `approval`.
-export const AlertKinds = [
-  "approval",
-  "question",
-  "routine_result",
-  "failure",
-  "channel_mention",
-  "routine_created",
-  "skill_created",
-] as const;
+// Alert kinds from the PRD. Memory edits are approvals, so they alert as `approval`. A failed chat reply alerts as
+// `failure` and a failed routine run as `routine_failure`.
+export const AlertKinds = ["approval", "question", "routine_result", "failure", "routine_failure", "channel_mention"] as const;
 
 export type AlertKind = (typeof AlertKinds)[number];
 
@@ -21,9 +13,8 @@ export const AlertSettings = obj({
   question: bool(),
   routine_result: bool(),
   failure: bool(),
+  routine_failure: bool(),
   channel_mention: bool(),
-  routine_created: bool(),
-  skill_created: bool(),
 });
 export type AlertSettings = Static<typeof AlertSettings>;
 
@@ -32,17 +23,22 @@ export const AlertSettingsUpdate = obj({
   question: opt(bool()),
   routine_result: opt(bool()),
   failure: opt(bool()),
+  routine_failure: opt(bool()),
   channel_mention: opt(bool()),
-  routine_created: opt(bool()),
-  skill_created: opt(bool()),
 });
 export type AlertSettingsUpdate = Static<typeof AlertSettingsUpdate>;
 
+// The longest title and body an alert carries. The server shortens longer text, so a notification stays a line or two.
+export const ALERT_TEXT_LIMITS = { title: 120, body: 200 } as const;
+
+// An alert carries its notification's text, worded by the server, so every app shows the same words.
 export const Alert = obj({
   id: str(),
   kind: oneOf(AlertKinds),
   botId: str(),
   refId: str(),
+  title: str({ maxLength: ALERT_TEXT_LIMITS.title }),
+  body: str({ maxLength: ALERT_TEXT_LIMITS.body }),
   createdAt: int(),
 });
 export type Alert = Static<typeof Alert>;
@@ -67,15 +63,12 @@ export const AlertsServerMessage = union([
 export type AlertsServerMessage = Static<typeof AlertsServerMessage>;
 
 // How every app holds the alerts stream: a JSON ping on a timer, the socket counted as lost when no pong comes back in
-// time, and a retry delay that doubles from the first to the longest. It also holds the notification text for an alert
-// kind added after the build, and the name for a bot the app hasn't named yet. The Windows and Android connections get
-// these generated, so a background connection words those two without anything the app saved.
+// time, and a retry delay that doubles from the first to the longest. The Windows and Android connections get these
+// generated.
 export const ALERTS_CONNECTION = {
   path: API.alertsSocket,
   pingEveryMs: 25_000,
   pongWithinMs: 10_000,
   firstRetryMs: 1_000,
   longestRetryMs: 30_000,
-  unknownKindTemplate: "{bot} needs you",
-  unnamedBot: "A bot",
 } as const;

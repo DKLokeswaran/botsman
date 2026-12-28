@@ -2,7 +2,7 @@ import { type Alert, ALERTS_CONNECTION, type AlertsServerMessage } from "@botsma
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AlertNotifications, AlertsConnection, type SocketLike } from "../src/index.ts";
 
-const alert = (refId: string, kind: Alert["kind"] = "approval"): Alert => ({ id: refId, kind, botId: "b1", refId, createdAt: 1 });
+const alert = (refId: string, kind: Alert["kind"] = "approval"): Alert => ({ id: refId, kind, botId: "b1", refId, title: "Scout needs your approval", body: "Read a file", createdAt: 1 });
 
 describe("alerts connection", () => {
   beforeEach(() => void vi.useFakeTimers());

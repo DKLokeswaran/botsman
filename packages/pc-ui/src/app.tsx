@@ -3,7 +3,7 @@ import { AppNameProvider, BotsmanProvider, useApp, useAppName } from "@botsman/c
 import { useEffect } from "react";
 import { OpenLinkContext } from "./open-link.tsx";
 import type { Platform } from "./platform.ts";
-import { useTabIcon } from "./use-tab-icon.ts";
+import { useNotificationIcon, useTabIcon } from "./use-tab-icon.ts";
 import { useThemeMode } from "./use-theme-mode.ts";
 import { AddProviderScreen } from "./screens/add-provider.tsx";
 import { ChooseServerScreen } from "./screens/choose-server.tsx";
@@ -29,6 +29,7 @@ export function App({ platform }: { platform: Platform }) {
 function CurrentStep({ app, state, platform }: { app: AppController; state: AppState; platform: Platform }) {
   const theme = useThemeMode();
   const appName = useAppName();
+  const notificationIcon = useNotificationIcon(app, platform.kind);
   // The page title names the app, so a preview's window or browser tab says Botsman Preview.
   useEffect(() => void (document.title = appName), [appName]);
   if (state.step === "starting") return <p className="p-6 text-muted-foreground">Connecting…</p>;
@@ -44,7 +45,7 @@ function CurrentStep({ app, state, platform }: { app: AppController; state: AppS
     );
   return (
     <BotsmanProvider client={state.client}>
-      <Shell app={app} client={state.client} notifications={platform.notifications} autostart={platform.autostart} theme={theme} />
+      <Shell app={app} client={state.client} notifications={platform.notifications} notificationIcon={notificationIcon} autostart={platform.autostart} theme={theme} />
     </BotsmanProvider>
   );
 }

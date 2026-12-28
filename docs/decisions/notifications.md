@@ -4,7 +4,7 @@ While an app is open, its screens use their own WebSocket. Alerts need something
 
 ## The connection
 
-Every app holds the alerts stream the same way, with the settings in `ALERTS_CONNECTION` in `protocol`: the `/api/alerts` path, a JSON ping every 25 seconds, the socket counted as lost when no pong comes back within 10 seconds, and a retry delay that starts at 1 second and doubles up to 30 seconds. The Windows and Android connections get these as constants generated from the alerts schema. The stream's place is a 64-bit number on every app. `client-core` sends the background connections a template for each alert kind. The text for a kind added after the build, "{bot} needs you", and the name for a bot the app hasn't named yet, "A bot", are in `ALERTS_CONNECTION` too, so a background connection that starts before the app sends its wording, such as after an update or a restart, still words both.
+Every app holds the alerts stream the same way, with the settings in `ALERTS_CONNECTION` in `protocol`: the `/api/alerts` path, a JSON ping every 25 seconds, the socket counted as lost when no pong comes back within 10 seconds, and a retry delay that starts at 1 second and doubles up to 30 seconds. The Windows and Android connections get these as constants generated from the alerts schema. The stream's place is a 64-bit number on every app. Each alert carries its notification's title and body, worded by the server, so every app shows the alert as it comes and none keeps wording or bot names of its own. See [what an alert says](#what-an-alert-says).
 
 ### Approvals that still wait
 
@@ -40,8 +40,8 @@ FCM isn't used. A self-hosted server can't push to a published app without the a
 - After any reconnect, it catches up on missed alerts, so a killed service delays alerts rather than losing them, unless the server restarted in between. Then only [approvals that still wait](#approvals-that-still-wait) arrive. The server then sends `ready`, so the connection's state shows connected even when nothing was missed.
 - It answers when the server closes the connection. OkHttp leaves that to the app, and without an answer it notices a stopped server only when a ping fails.
 - It signs in with an alerts token, which opens only the alerts stream and works while the phone's device session stays signed in. Signing the phone out from another device ends it within a minute. The service never holds the refresh token, so it can't race the app's own renewals.
-- It is on by default and starts when the owner signs in. Settings has a Keep connected switch, the connection's state, and a checklist: notifications allowed, battery unrestricted, and a link to dontkillmyapp.com for makers known to stop background apps.
-- Its notifications use the templates and bot names the app hands it, and the protocol's wording for an unknown kind or bot, so the text matches the other apps. It posts nothing while the app is in front, and a tap opens that bot's chat. An approval's notification is tagged with the approval's id, which is how the service finds it again to take it down, even after the service itself restarts.
+- It is on by default and starts when the owner signs in. The Alerts page has a Keep connected switch, the connection's state, and a checklist: notifications allowed, battery unrestricted, and a link to dontkillmyapp.com for makers known to stop background apps.
+- Its notifications show the alert's title and body, and the whole body once expanded. Their icon is the [notification icon](#notification-icons). It posts nothing while the app is in front, and a tap opens that bot's chat. An approval's notification is tagged with the approval's id, which is how the service finds it again to take it down, even after the service itself restarts.
 - It keeps the server address, the alerts token, and its place in the stream in the app's private storage, so it can start again after a reboot without the app.
 - The ntfy author measured 0 to 1% battery over 17 hours for a similar connection, on one phone.
 
@@ -63,7 +63,7 @@ If Play rejects it, the Play build ships with UnifiedPush only, and other builds
 
 The alerts socket runs in Tauri's Rust side, and the tray shows notifications. Tauri's `backgroundThrottling` setting doesn't work on Windows, and reports disagree on whether a hidden WebView2 window gets throttled. Rust avoids the question.
 
-It works like the Android service: the same alerts-only token, the templates and bot names the app hands it with the protocol's wording for an unknown kind or bot, and its place in the stream, kept in `alerts.json` in the app's config folder, which the window and the connection change one at a time, and which is replaced whole on each change so a read never sees half of one. It notifies only while the window is hidden or not focused. Closing the window hides it to the tray, and the tray's Quit ends the app. Only one copy runs: starting Botsman again, for example from the Start menu, shows the running window. Settings has Keep connected and Start with Windows, which opens the app hidden in the tray. A click on a notification opens that bot's chat.
+It works like the Android service: the same alerts-only token, the alert's own title and body, and its place in the stream, kept in `alerts.json` in the app's config folder, which the window and the connection change one at a time, and which is replaced whole on each change so a read never sees half of one. It notifies only while the window is hidden or not focused. Closing the window hides it to the tray, and the tray's Quit ends the app. Only one copy runs: starting Botsman again, for example from the Start menu, shows the running window. The Alerts page has Keep connected and Start with Windows, which opens the app hidden in the tray. A click on a notification opens that bot's chat.
 
 Each notification carries a link, `botsman://chat/<bot id>`, and Windows opens the link itself on a click. So a click works while the notification is on screen, later from the notification center, and after the app has quit, which starts it. Tauri's notification plugin reports a click only while the notification is on screen, and can't remove a notification on Windows, so the app posts its notifications through the Windows API instead. A chat link only opens a chat, and any other `botsman://` link just brings the window forward, so a link on a web page can't do more than that.
 
@@ -75,19 +75,42 @@ An approval's notification is in the `approvals` group with the approval's id as
 
 The open page's WebSocket carries alerts, and the browser shows them as notifications after the owner allows them once. Notifications arrive only while the site is open in a tab. Nothing arrives after the tab closes.
 
-The page follows the alerts stream through `client-core` and shows a notification only while it isn't in front, since the page itself already shows what needs the owner. A click brings the page forward on that bot's chat. The page closes its approval notifications when it is closed or reloaded, because a later page can't reach them. A page that has just opened shows no notification for alerts it catches up on, since its own screens already show what waits. After a later drop or a server restart, it notifies what it missed, once per approval. Settings asks for the browser's permission with a Turn on button, and says when the browser has blocked it.
+The page follows the alerts stream through `client-core` and shows a notification only while it isn't in front, since the page itself already shows what needs the owner. A click brings the page forward on that bot's chat. The page closes its approval notifications when it is closed or reloaded, because a later page can't reach them. A page that has just opened shows no notification for alerts it catches up on, since its own screens already show what waits. After a later drop or a server restart, it notifies what it missed, once per approval. The Alerts page asks for the browser's permission with a Turn on button, and says when the browser has blocked it.
 
 ## Alert settings
 
 The owner turns each alert type on or off in the apps. The server stores these settings, so one choice applies to every device. The server leaves a type that is off out of the alerts stream. This follows the rule that state lives on the server.
 
-Every type starts on. The settings live in `server.db`, are read and changed at `/api/settings/alerts`, and reach every open app through the `server` stream. An alert that was off when it happened is not sent later when the type is turned back on. The server records on each approval, when it is created, whether it raises an alert, so a device that catches up on waiting approvals gets none that came while approval alerts were off.
+Every type starts on. On a server whose saved settings have a choice for reply failures and none for routine failures, routine failures start with the reply failures choice, and from then on each switch is set on its own. The settings live in `server.db`, are read and changed at `/api/settings/alerts`, and reach every open app through the `server` stream. An alert that was off when it happened is not sent later when the type is turned back on. The server records on each approval, when it is created, whether it raises an alert, so a device that catches up on waiting approvals gets none that came while approval alerts were off.
 
-Settings lists the types that can happen so far: approvals, failures (a reply or a routine run), routine results, and new routines a bot created. A routine result alerts only when both its routine's own alert and the routine results type are on.
+The Alerts page, opened from Settings on every app, holds everything about alerts: a switch for each type that can happen so far, the browser's permission on the dashboard, and the background connection with its phone settings or Start with Windows. The types are approvals, reply failures, routine failures, and routine results. A routine result alerts only when both its routine's own alert and the routine results type are on. A failed chat reply alerts as `failure` and a failed routine run as `routine_failure`, so the owner can keep one without the other.
 
-## Alert content
+A bot creating a routine or a skill raises no alert. Nothing waits on the owner, and a routine a bot created is labelled with the bot in the apps. A switch saved for a type that no longer exists is dropped when the settings are read.
 
-The alerts stream carries the bot and the event. The app fetches message content from the server. When UnifiedPush arrives, a push will carry only an ID, so no chat text passes through a third-party server.
+## What an alert says
+
+An alert says what happened, so the owner can tell at a glance whether it matters or can wait. The server words it, because it has the details when it raises the alert, and every app shows the title and body as they come:
+
+| Alert | Title | Body |
+| --- | --- | --- |
+| Approval in a chat | "Scout needs your approval" | The approval's short description |
+| Approval in a routine run | "Morning briefing (Scout) needs your approval" | The approval's short description |
+| Memory edit in a chat | "Scout wants to change its memory" | The approval's short description, such as "Edit MEMORY.md" |
+| Memory edit in a routine run | "Morning briefing (Scout) wants to change its memory" | The approval's short description |
+| Failed chat reply | "Scout couldn't reply" | The error the chat shows |
+| Failed routine run | "Morning briefing failed" | The run's error |
+| Routine result | "Morning briefing" | The start of the result |
+
+- **The full command stays in the app.** A notification shows on a locked phone and stays in the Windows notification center, and a command can hold paths or other private text.
+- **The text is short.** `ALERT_TEXT_LIMITS` in `protocol` caps the title at 120 characters and the body at 200. The server puts the body on one line, drops the markdown marks that start a line, and cuts longer text with "…". Each system then shows as much as fits, and Android shows the whole body once a notification is expanded.
+- **The app's name isn't in the text.** Android and Windows show the app's name and icon on every notification, and the dashboard's notifications carry the app's icon.
+- **UnifiedPush.** The alerts stream runs from the owner's server straight to their devices, so the text passes no one else. If UnifiedPush arrives, its pushes go through a third-party server, so they will carry only an id, and the app will fetch the text from the server before it shows the notification.
+
+## Notification icons
+
+- **Android** draws a notification's small icon in the status bar and, on many phones, in the notification shade, using only its shape. `notificationIconSvg` in `tokens` draws the app icon's bot in white on nothing, with its eyes cut out, and the nightly's moon. `scripts/write-app-icon.ts` turns it into the alerts module's `botsman_notification` image at each screen density before `prebuild`. Both the alerts and the connection's ongoing notification use it.
+- **Windows** shows the icon the installer registers for the app's notifications.
+- **The dashboard** gives each notification the app icon of the server that served it, drawn as a PNG in the page, since not every browser shows an SVG notification icon.
 
 ## Sources
 

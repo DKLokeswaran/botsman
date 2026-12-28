@@ -15,14 +15,15 @@ import { NoteScreen, NotesScreen } from "./notes.tsx";
 import { ProviderScreen, ProvidersScreen } from "./providers.tsx";
 import { EditRoutineScreen, NewRoutineScreen } from "./routine-form.tsx";
 import { RoutineRunsScreen, RoutinesScreen } from "./routines.tsx";
-import { type NotificationChoice, SettingsScreen, type ThemeChoice } from "./settings.tsx";
+import { AlertsScreen, type NotificationChoice } from "./alerts.tsx";
+import { SettingsScreen, type ThemeChoice } from "./settings.tsx";
 import { UsageScreen } from "./usage.tsx";
 
 // The main window: the bot list beside the open chat. Home is the main bot's chat.
-export function Shell({ app, client, notifications, autostart, theme }: { app: AppController; client: BotsmanClient; notifications: PageNotifications | undefined; autostart: Autostart | undefined; theme: ThemeChoice }) {
+export function Shell({ app, client, notifications, notificationIcon, autostart, theme }: { app: AppController; client: BotsmanClient; notifications: PageNotifications | undefined; notificationIcon: string | undefined; autostart: Autostart | undefined; theme: ThemeChoice }) {
   const route = useRoute();
   const [permission, setPermission] = useState(() => notifications?.permission() ?? "unsupported");
-  useAlertNotifications(client, notifications, permission === "granted");
+  useAlertNotifications(client, notifications, permission === "granted", notificationIcon);
   const askForNotifications = notifications === undefined ? undefined : async () => setPermission(await notifications.ask());
   const { status, bots } = useServerState();
   const openBotId = "botId" in route ? route.botId : route.name === "home" ? bots[0]?.id : undefined;
@@ -35,18 +36,26 @@ export function Shell({ app, client, notifications, autostart, theme }: { app: A
   );
 }
 
+type AppPageProps = { app: AppController; notifications: NotificationChoice; autostart: Autostart | undefined; theme: ThemeChoice };
+
 // The page beside the bot list. Home is the main bot's chat.
-function MainPane({ app, route, loading, botId, notifications, autostart, theme }: { app: AppController; route: Route; loading: boolean; botId: string | undefined; notifications: NotificationChoice; autostart: Autostart | undefined; theme: ThemeChoice }) {
-  if (route.name === "new-bot") return <NewBotScreen />;
-  if (route.name === "usage") return <UsageScreen />;
-  if (route.name === "settings") return <SettingsScreen app={app} notifications={notifications} autostart={autostart} theme={theme} />;
-  const providerPage = providerScreen(route);
-  if (providerPage !== null) return providerPage;
+function MainPane({ route, loading, botId, ...props }: AppPageProps & { route: Route; loading: boolean; botId: string | undefined }) {
+  const appPage = appScreen(route, props);
+  if (appPage !== null) return appPage;
   if (loading) return <p className="p-6 text-muted-foreground">Loading…</p>;
   const routinePage = routineScreen(route);
   if (routinePage !== null) return routinePage;
   if (botId === undefined) return <p className="p-6 text-muted-foreground">Loading…</p>;
   return <BotPage route={route} botId={botId} />;
+}
+
+// The pages that belong to no bot: a new bot, usage, settings, alerts, and the provider pages.
+function appScreen(route: Route, { app, notifications, autostart, theme }: AppPageProps) {
+  if (route.name === "new-bot") return <NewBotScreen />;
+  if (route.name === "usage") return <UsageScreen />;
+  if (route.name === "settings") return <SettingsScreen app={app} theme={theme} />;
+  if (route.name === "alerts") return <AlertsScreen app={app} notifications={notifications} autostart={autostart} />;
+  return providerScreen(route);
 }
 
 // The provider list, and one provider's page.

@@ -1,8 +1,9 @@
 import { mkdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { type Alert, type Approval, type Bot, type ChatMessage, SERVER_STREAM, type StreamEvent } from "@botsman/protocol";
+import { type Alert, type Approval, type Bot, type ChatMessage, routineIdOfConversation, SERVER_STREAM, type StreamEvent } from "@botsman/protocol";
 import type { Provider } from "@earendil-works/pi-ai";
+import { type AlertText, type ApprovalNames, replyFailureText } from "./alerts/alert-text.ts";
 import { AuthService } from "./auth/auth-service.ts";
 import { BotActivityTracker } from "./bots/bot-activity.ts";
 import { BotRegistry } from "./bots/bot-registry.ts";
@@ -79,7 +80,7 @@ function createAlerts(db: Database) {
   const publishAlert = (alert: Alert) => {
     if (alertSettings.wants(alert.kind)) alerts.publish(ALERTS_STREAM, alert);
   };
-  const alert = (kind: Alert["kind"], botId: string, refId: string) => publishAlert({ id: randomUUID(), kind, botId, refId, createdAt: Date.now() });
+  const alert = (kind: Alert["kind"], botId: string, refId: string, text: AlertText) => publishAlert({ id: randomUUID(), kind, botId, refId, ...text, createdAt: Date.now() });
   return { alerts, alertSettings, publishAlert, alert };
 }
 
@@ -92,6 +93,27 @@ function createModelCatalog({ db, credentials, providersChanged, log, options }:
   const catalog = new ProviderCatalog(credentials, selection, lists, options.extraProviders);
   const modelSync = new ModelSync({ db, providers: catalog.builtIn, lists, selection, onChange: providersChanged, log, fetchList: options.fetchModelList });
   return { catalog, modelSync };
+}
+
+// The names alerts are worded with: a bot's, and for an approval its bot's and the routine's that asked. Routines are
+// created after the services that alert, so they are reached when an alert is raised.
+function alertNames(registry: BotRegistry, routines: () => RoutineService) {
+  const bot = (botId: string) => registry.get(botId)?.name ?? botId;
+  const approval = (request: Approval): ApprovalNames => {
+    const routineId = routineIdOfConversation(request.conversation);
+    return { bot: bot(request.botId), routine: routineId === undefined ? undefined : routines().nameOf(routineId) };
+  };
+  return { bot, approval };
+}
+
+// The usage log, and how a new reply's usage is logged: once, when it first appears, so replies already there at startup
+// are not counted again.
+function createUsageLog(db: Database) {
+  const usage = new UsageLog(db);
+  const logUsage = (botId: string, message: ChatMessage) => {
+    if (message.type === "assistant" && message.usage !== null) usage.record(botId, message.at ?? Date.now(), message.usage);
+  };
+  return { usage, logUsage };
 }
 
 // Every server service, wired together. The HTTP layer and the tests both start from here.
@@ -121,21 +143,18 @@ export async function createServices(config: Config, options: ServiceOptions = {
   const latestRelease = new LatestRelease();
   if (config.repository !== undefined && !config.preview) latestRelease.start(config.repository, config.track);
 
-  const usage = new UsageLog(db);
-  // Each new reply's usage is logged once, when it first appears; replies already there at startup are not counted again.
-  const logUsage = (botId: string, message: ChatMessage) => {
-    if (message.type === "assistant" && message.usage !== null) usage.record(botId, message.at ?? Date.now(), message.usage);
-  };
-  const feed = new ChatFeed(hub, (botId) => approvalStore.pendingByCall(botId), (botId) => alert("failure", botId, botId), logUsage);
+  const { usage, logUsage } = createUsageLog(db);
+  const names = alertNames(registry, () => routines);
+  const feed = new ChatFeed(hub, (botId) => approvalStore.pendingByCall(botId), (botId, failure) => alert("failure", botId, botId, replyFailureText(names.bot(botId), failure)), logUsage);
   const activity = new BotActivityTracker(db, (botId) => feed.messages(botId), (botId) => feed.working(botId), (line) => publish({ type: "activity", activity: line }));
 
   const memoryEdits = new MemoryEdits(memoryFiles);
   const policy = new PermissionPolicy(approvalStore, (bot, toolName, args) => memoryEdits.describe(bot, toolName, args), (approval: Approval) => {
     publish({ type: "approval", approval });
-    if (approval.status === "pending") publishAlert(approvalAlert(approval));
+    if (approval.status === "pending") publishAlert(approvalAlert(approval, names.approval(approval)));
     feed.refreshLive(approval.botId);
   });
-  const approvalAlerts = new ApprovalAlerts(approvalStore, () => alertSettings.wants("approval"));
+  const approvalAlerts = new ApprovalAlerts(approvalStore, () => alertSettings.wants("approval"), names.approval);
   const logins = new ProviderLogins(catalog, () => deviceId(db), (login) => publish({ type: "login", login }));
 
   // The engine calls into routines, which need the engine, so the engine reaches them through this late binding.

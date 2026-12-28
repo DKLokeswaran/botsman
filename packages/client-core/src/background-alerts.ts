@@ -1,6 +1,5 @@
 import type { AlertsToken } from "@botsman/protocol";
 import { API } from "@botsman/protocol";
-import { ALERT_TEMPLATES } from "./alerts-connection.ts";
 import type { BotsmanClient } from "./botsman-client.ts";
 import { Store } from "./store.ts";
 
@@ -14,25 +13,22 @@ export type BackgroundStatus = {
   maker: string | null;
 };
 
-// A connection that keeps alerts coming while the app is closed: the Android foreground service, later the Windows
-// tray. It remembers whether the owner wants it, so it can start again after a reboot.
+// A connection that keeps alerts coming while the app is closed: the Android foreground service and the Windows
+// tray. It remembers whether the owner wants it, so it can start again after a reboot. Each alert carries its own
+// notification text.
 export type BackgroundAlertsService = {
   isEnabled(): Promise<boolean>;
-  // `templates` holds a template per alert kind. The wording for an unknown kind or bot comes from ALERTS_CONNECTION.
-  start(server: string, token: string, templates: Record<string, string>): Promise<void>;
+  start(server: string, token: string): Promise<void>;
   stop(): Promise<void>;
   setEnabled(enabled: boolean): Promise<void>;
-  setBotNames(names: Record<string, string>): Promise<void>;
   status(): Promise<BackgroundStatus>;
 };
 
-// Runs the background connection while the owner is signed in and wants it, with an alerts-only token, and keeps
-// the bot names its notifications use up to date.
+// Runs the background connection while the owner is signed in and wants it, with an alerts-only token.
 export class BackgroundAlerts {
   readonly enabled = new Store<boolean | undefined>(undefined);
   readonly #service: BackgroundAlertsService;
   #client: BotsmanClient | undefined;
-  #unfollowBots: (() => void) | undefined;
 
   constructor(service: BackgroundAlertsService) {
     this.#service = service;
@@ -52,8 +48,6 @@ export class BackgroundAlerts {
   // Called when the owner signs out, whose session the connection's token belonged to.
   async disconnect(): Promise<void> {
     this.#client = undefined;
-    this.#unfollowBots?.();
-    this.#unfollowBots = undefined;
     await this.#service.stop();
   }
 
@@ -66,17 +60,6 @@ export class BackgroundAlerts {
 
   async #start(client: BotsmanClient): Promise<void> {
     const { token } = await client.session.request<AlertsToken>("POST", API.alertsToken);
-    await this.#service.start(client.baseUrl, token, ALERT_TEMPLATES);
-    this.#unfollowBots?.();
-    let last = "";
-    const sendNames = () => {
-      const names = Object.fromEntries(client.server.get().bots.map((bot) => [bot.id, bot.name]));
-      const json = JSON.stringify(names);
-      if (json === last) return;
-      last = json;
-      void this.#service.setBotNames(names);
-    };
-    this.#unfollowBots = client.server.subscribe(sendNames);
-    sendNames();
+    await this.#service.start(client.baseUrl, token);
   }
 }

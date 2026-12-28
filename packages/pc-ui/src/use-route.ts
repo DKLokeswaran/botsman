@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 // The screen the address bar names, read from the part after `#`. Hash routes work the same in a browser tab
 // and in the Windows app's window.
 export type Route =
-  | { name: "home" | "new-bot" | "providers" | "usage" | "settings" | "all-routines" }
+  | { name: "home" | "new-bot" | "providers" | "usage" | "settings" | "alerts" | "all-routines" }
   | { name: "provider"; providerId: string }
   | { name: "bot" | "bot-settings" | "memory" | "notes" | "routines"; botId: string }
   // `messageId` scrolls the chat to a message, such as a routine's result.
@@ -39,7 +39,7 @@ export const editRoutineHref = (routineId: string) => at("routine", "edit", rout
 export const routineRunsHref = (routineId: string) => at("routine", "runs", routineId);
 
 const BOT_ROUTES = ["bot", "bot-settings", "memory", "notes", "routines"] as const;
-const PLAIN_ROUTES = ["new-bot", "providers", "usage", "settings"] as const;
+const PLAIN_ROUTES = ["new-bot", "providers", "usage", "settings", "alerts"] as const;
 
 function parseRoute(hash: string): Route {
   const [name, id, extra] = hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);

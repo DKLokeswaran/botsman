@@ -39,7 +39,6 @@ pub fn run() {
             alerts::alerts_set_enabled,
             alerts::alerts_start,
             alerts::alerts_stop,
-            alerts::alerts_set_bot_names,
             alerts::alerts_status,
             autostart::autostart_is_enabled,
             autostart::autostart_set,

@@ -4,3 +4,4 @@
 dist/
 expo-env.d.ts
 /assets/generated/
+/modules/botsman-alerts/android/src/main/res/

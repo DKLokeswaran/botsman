@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { alertText, BackgroundAlerts, BotsmanClient, type LocalCache, type SocketLike, type BackgroundAlertsService, type ChatState, modelProblem, newNoteName, noteNameProblem, offeredSendModes, selectedModels, suggestedModel } from "@botsman/client-core";
+import { BackgroundAlerts, BotsmanClient, type LocalCache, type SocketLike, type BackgroundAlertsService, type ChatState, modelProblem, newNoteName, noteNameProblem, offeredSendModes, selectedModels, suggestedModel } from "@botsman/client-core";
 import { type Alert, type ModelInfo, PROTOCOL_VERSION, protocolFit, type Tokens } from "@botsman/protocol";
 import { scriptSwitches } from "@botsman/server/src/testing/script-model.ts";
 import { memoryTokenStore, PASSWORD, proxiedFetch, type Rig, startRig, until } from "../real-server.ts";
@@ -366,7 +366,7 @@ describe("chat", () => {
 });
 
 describe("alerts", () => {
-  it("hears an approval on the alerts stream, worded with the bot's name, and when it is settled", async () => {
+  it("hears an approval on the alerts stream, worded by the server, and when it is settled", async () => {
     const bot = await rig.client.createBot({ name: "Herald", defaultModel: { provider: "script", modelId: "script-1" } });
     const heard: Alert[] = [];
     let waitingIds: readonly string[] = [];
@@ -378,7 +378,7 @@ describe("alerts", () => {
     while (!heard.some((alert) => alert.botId === bot.id) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20));
     const alert = heard.find((item) => item.botId === bot.id)!;
     expect(alert.kind).toBe("approval");
-    expect(alertText("Botsman Preview", alert, rig.client.server.get().bots)).toEqual({ title: "Botsman Preview", body: "Herald needs your approval" });
+    expect(alert).toMatchObject({ title: "Herald needs your approval", body: expect.stringContaining("/etc/hostname") });
     const approvalId = waiting.approvals.find((approval) => approval.botId === bot.id)!.id;
     waitingIds = [approvalId];
     await rig.client.answerApproval(approvalId, "deny");
@@ -389,24 +389,21 @@ describe("alerts", () => {
 });
 
 describe("background alerts", () => {
-  it("starts with an alerts-only token, sends bot names, and stops when turned off or signed out", async () => {
+  it("starts with an alerts-only token, and stops when turned off or signed out", async () => {
     const calls: string[] = [];
     let enabled = true;
     let token = "";
-    let names: Record<string, string> = {};
     const service: BackgroundAlertsService = {
       isEnabled: async () => enabled,
       start: async (_server, value) => void ((token = value), calls.push("start")),
       stop: async () => void calls.push("stop"),
       setEnabled: async (value) => void (enabled = value),
-      setBotNames: async (value) => void (names = value),
       status: async () => ({ running: false, connected: false, notificationsAllowed: null, batteryUnrestricted: null, maker: null }),
     };
     const background = new BackgroundAlerts(service);
     await background.connect(rig.client);
     expect(calls).toEqual(["start"]);
     expect(token.startsWith("alerts.")).toBe(true);
-    expect(names[mainId]).toBe("Main");
 
     await background.setKeepConnected(false);
     expect(calls).toEqual(["start", "stop"]);

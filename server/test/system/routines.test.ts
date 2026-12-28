@@ -1,6 +1,7 @@
-import type { ChatMessage, RoutineCreate, RoutineRun } from "@botsman/protocol";
+import type { Alert, ChatMessage, RoutineCreate, RoutineRun } from "@botsman/protocol";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { RoutineStore } from "../../src/routines/routine-store.ts";
+import { ALERTS_STREAM } from "../../src/services.ts";
 import type { RoutineRecord } from "../../src/routines/routine-store.ts";
 import { scriptSwitches } from "../../src/testing/script-model.ts";
 import { PASSWORD, setUpServer, startTestServer, tempRoot, type TestServer, waitForApproval } from "../helpers.ts";
@@ -22,13 +23,17 @@ describe("routines", () => {
   const root = tempRoot();
   let server: TestServer;
   let botId: string;
+  const alerts: Alert[] = [];
 
   beforeAll(async () => {
     const { nextRunAt } = await import("@botsman/protocol");
     realNext = (routine, after) => nextRunAt(routine.schedule, routine.timeZone, after);
     server = await startTestServer(root, { routineTiming });
     botId = await setUpServer(server);
+    server.botsman.services.alerts.subscribe(ALERTS_STREAM, (item) => alerts.push(item.event));
   });
+
+  const alertAbout = (refId: string) => vi.waitFor(() => alerts.find((alert) => alert.refId === refId) ?? Promise.reject(new Error("no alert yet")), WAIT);
 
   afterAll(async () => {
     await server?.botsman.stop();
@@ -75,6 +80,8 @@ describe("routines", () => {
     expect(run.usage?.totalTokens).toBeGreaterThan(0);
     expect(posted.type === "routine_result" && posted.usage).toEqual(run.usage);
     expect(posted.type === "routine_result" && posted.tookMs).toBeGreaterThanOrEqual(0);
+    // The alert is titled with the routine and opens with the result.
+    expect(await alertAbout(run.messageId!)).toMatchObject({ kind: "routine_result", title: "Context check", body: "echo: say ROUTINEWORD" });
     // Posting starts no reply.
     await new Promise((resolve) => setTimeout(resolve, 500));
     expect((await chatMessages()).at(-1)).toMatchObject({ type: "routine_result" });
@@ -115,6 +122,7 @@ describe("routines", () => {
       const run = await finishedRun(created.id);
       expect(run).toMatchObject({ outcome: "failed", messageId: null });
       expect(run.error).toBeTruthy();
+      expect(await alertAbout(created.id)).toMatchObject({ kind: "routine_failure", title: "Brief failed", body: run.error });
       await server.client.deleteRoutine(created.id);
     } finally {
       scriptSwitches.failing = false;
@@ -180,6 +188,7 @@ describe("routines", () => {
     await server.client.runRoutine(created.id);
     const approval = await waitForApproval(server.client, botId);
     expect(approval).toMatchObject({ conversation: `routine:${created.id}`, toolName: "read" });
+    expect((await alertAbout(approval.id)).title).toMatch(/^Brief \(.+\) needs your approval$/);
     await server.client.answerApproval(approval.id, "allow_chat");
     expect(await finishedRun(created.id)).toMatchObject({ outcome: "succeeded" });
     await server.client.runRoutine(created.id);
@@ -196,6 +205,8 @@ describe("routines", () => {
       return found;
     }, WAIT);
     expect(made).toMatchObject({ createdBy: botId, schedule: { kind: "weekly", time: "08:15", days: [1, 3] }, timeZone: "Europe/London" });
+    // Creating a routine raises no alert.
+    expect(alerts.some((alert) => alert.refId === made.id)).toBe(false);
     await server.client.deleteRoutine(made.id);
   });
 
