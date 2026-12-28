@@ -148,3 +148,6 @@ Accepted low-severity issues. Each row is a real issue that has not been fixed y
 | A notification body keeps the marks of a numbered list, such as "1." | `server/src/alerts/alert-text.ts` | The text stays readable |
 | The wording table has no row for a memory edit a routine run asks for, which reads "Morning briefing (Scout) wants to change its memory" | `docs/decisions/notifications.md` | Docs only |
 | The Android service notes still put Keep connected, the connection's state and the checklist in Settings, which are on the Alerts page | `docs/decisions/notifications.md` | Docs only |
+| The protocol exception for alert text says a newer dashboard's notifications have no text on an older server, but the dashboard always comes from the server it talks to | `docs/decisions/stack.md` | Docs only |
+| Shortening can leave the first half of a flag or another emoji made of several characters before the "…" | `server/src/alerts/alert-text.ts` | Display only; the text stays readable and valid |
+| Alert text is cut by UTF-16 units while the protocol's limits count characters, so text with many emoji is cut earlier than it needs to be | `server/src/alerts/alert-text.ts` | The notification still shows, only shorter |

@@ -29,8 +29,8 @@ export class AlertSettingsStore {
   }
 }
 
-// The stored choices over the defaults. Failed routine runs once shared the failures switch, so until they have their
-// own choice they follow it.
+// The stored choices over the defaults. Settings saved before failed routine runs had their own switch start that switch
+// with the choice saved for failed replies, and the next save keeps it as its own.
 function withKnownKinds(stored: Record<string, boolean>): AlertSettings {
   return { ...ALL_ON, routine_failure: stored.failure ?? true, ...knownKinds(stored) };
 }
