@@ -121,7 +121,7 @@ function routinesTool(bot: () => Bot, services: EngineServices) {
   return defineTool({
     name: "routines",
     description:
-      "Your routines: prompts that run on a schedule, each run in a fresh conversation, with the result posted into your chat with the owner. Creating one alerts the owner. Use the owner's time zone for times.",
+      "Your routines: prompts that run on a schedule, each run in a fresh conversation, with the result posted into your chat with the owner. Use the owner's time zone for times.",
     parameters: RoutinesArgs,
     execute: async (args) => ({ output: [{ type: "text", text: await services.routineTool(bot(), args as Record<string, unknown>) }] }),
   });

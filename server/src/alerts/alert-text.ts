@@ -33,6 +33,8 @@ function plainLine(text: string): string {
   return text.replace(/^[ \t]*(#{1,6}|>|[-*+])[ \t]+/gm, "").replace(/\s+/g, " ").trim();
 }
 
+// Cuts text that is over the limit, without leaving half of a character such as an emoji before the "…".
 function shorten(text: string, limit: number): string {
-  return text.length <= limit ? text : `${text.slice(0, limit - 1).trimEnd()}…`;
+  if (text.length <= limit) return text;
+  return `${text.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/, "").trimEnd()}…`;
 }

@@ -31,4 +31,10 @@ describe("alert text", () => {
     expect(text.body.length).toBeLessThanOrEqual(ALERT_TEXT_LIMITS.body);
     expect(text.body.endsWith("…")).toBe(true);
   });
+
+  it("does not cut a character such as an emoji in half", () => {
+    const body = alertText("Morning briefing", `${"a".repeat(ALERT_TEXT_LIMITS.body - 2)}😀 and more`).body;
+    expect(body).toBe(`${"a".repeat(ALERT_TEXT_LIMITS.body - 2)}…`);
+    expect(body.isWellFormed()).toBe(true);
+  });
 });

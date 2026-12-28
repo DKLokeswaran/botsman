@@ -15,7 +15,7 @@ export class AlertSettingsStore {
 
   get(): AlertSettings {
     const stored = readSetting(this.#db, KEY);
-    return stored === undefined ? ALL_ON : { ...ALL_ON, ...knownKinds(JSON.parse(stored) as Record<string, boolean>) };
+    return stored === undefined ? ALL_ON : withKnownKinds(JSON.parse(stored) as Record<string, boolean>);
   }
 
   update(change: AlertSettingsUpdate): AlertSettings {
@@ -27,6 +27,12 @@ export class AlertSettingsStore {
   wants(kind: AlertKind): boolean {
     return this.get()[kind];
   }
+}
+
+// The stored choices over the defaults. Failed routine runs once shared the failures switch, so until they have their
+// own choice they follow it.
+function withKnownKinds(stored: Record<string, boolean>): AlertSettings {
+  return { ...ALL_ON, routine_failure: stored.failure ?? true, ...knownKinds(stored) };
 }
 
 // The stored choices for kinds that still exist, so a choice for a removed kind is left out.

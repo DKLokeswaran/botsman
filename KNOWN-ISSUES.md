@@ -144,3 +144,7 @@ Accepted low-severity issues. Each row is a real issue that has not been fixed y
 | The logic that shows the switch's new position before it is saved sits in the hook and has no test | `packages/client-core/src/react/use-provider-settings.ts` | A few lines; the save itself is tested |
 | The time of each model list sync is saved and never read | `server/src/providers/model-lists.ts` | One number per provider |
 | `ModelLists.current` gives a new `no-one-line-wrapper` lint warning | `server/src/providers/model-lists.ts` | A warning only; the method hides the map from callers |
+| An approval's title is cut from its end, so a long routine and bot name can push out "needs your approval" | `server/src/alerts/alert-text.ts` | Needs names near their limits; the body and the app still show what waits |
+| A notification body keeps the marks of a numbered list, such as "1." | `server/src/alerts/alert-text.ts` | The text stays readable |
+| The wording table has no row for a memory edit a routine run asks for, which reads "Morning briefing (Scout) wants to change its memory" | `docs/decisions/notifications.md` | Docs only |
+| The Android service notes still put Keep connected, the connection's state and the checklist in Settings, which are on the Alerts page | `docs/decisions/notifications.md` | Docs only |
