@@ -22,6 +22,7 @@ import {
   type NoteSearchResult,
   type ModelInfo,
   type ModelList,
+  type ModelSelectionUpdate,
   type Ok,
   type Provider,
   type ProviderList,
@@ -37,10 +38,11 @@ import {
   type ServerSnapshot,
   type UsageReport,
 } from "@botsman/protocol";
-import { ApiClient, type Fetch } from "./api-client.ts";
+import { ApiClient, type Fetch, NetworkError } from "./api-client.ts";
 import { ChatController } from "./chat-controller.ts";
 import { AlertsConnection, type AlertsConnectionOptions } from "./alerts-connection.ts";
 import { CacheWriter, chatFromCache, chatToCache, type LocalCache, serverFromCache, serverToCache } from "./local-cache.ts";
+import { ModelListCache } from "./model-list.ts";
 import { applyServerEvent, applyServerSnapshot, emptyServerState, type ServerState, withLogin } from "./server-state.ts";
 import { Session, type TokenStore } from "./session.ts";
 import { Store } from "./store.ts";
@@ -57,16 +59,21 @@ export type BotsmanClientOptions = {
   cache?: LocalCache;
 };
 
+// How long saving a model choice may take before it is cancelled.
+const SELECTION_LIMIT_MS = 10_000;
+
 // Everything an app needs from one Botsman server: the session, the live connection, and the state screens show.
 export class BotsmanClient {
   readonly session: Session;
   readonly connection: StreamConnection;
   readonly server = new Store<ServerState>(emptyServerState);
+  readonly modelList = new ModelListCache(() => this.models());
   readonly #api: ApiClient;
   readonly #createSocket: (url: string) => SocketLike;
   readonly #chats = new Map<string, ChatController>();
   readonly #newRequestId: () => string;
   #stopServerStream: (() => void) | undefined;
+  #lastSelection: Promise<unknown> = Promise.resolve();
   readonly #cache: { store: LocalCache; writer: CacheWriter; prefix: string } | undefined;
 
   constructor(options: BotsmanClientOptions) {
@@ -182,7 +189,32 @@ export class BotsmanClient {
     return login;
   }
 
-  // Models from every connected provider.
+  // Selects and unselects models of one provider for the pickers, and sets whether its new models are selected. Each
+  // save waits for the one before it, so the server ends with the owner's last choice.
+  selectModels(providerId: string, change: ModelSelectionUpdate): Promise<Ok> {
+    const save = this.#lastSelection.then(() => this.#saveSelection(providerId, change));
+    this.#lastSelection = save.catch(() => undefined);
+    return save;
+  }
+
+  // Gives up on a save that hangs, also while the session renews first, so it doesn't hold up the next one.
+  async #saveSelection(providerId: string, change: ModelSelectionUpdate): Promise<Ok> {
+    const limit = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tooLong = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        reject(new NetworkError(new Error("The save took too long")));
+        limit.abort();
+      }, SELECTION_LIMIT_MS);
+    });
+    try {
+      return await Promise.race([this.session.request<Ok>("PATCH", apiPath(API.providerModels, { id: providerId }), change, limit.signal), tooLong]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Models from every connected provider, selected or not.
   async models(): Promise<ModelInfo[]> {
     return (await this.session.request<ModelList>("GET", API.models)).models;
   }
@@ -267,6 +299,7 @@ export class BotsmanClient {
     this.#stopServerStream = undefined;
     this.connection.stop();
     this.server.set(emptyServerState);
+    this.modelList.clear();
     this.#cache?.writer.cancelAll();
     void this.#cache?.store.clear().catch(() => undefined);
   }
@@ -287,10 +320,17 @@ export class BotsmanClient {
   }
 
   #receive(message: StreamMessage): void {
+    if (changesModelList(message)) void this.modelList.refresh();
     if (message.type === "snapshot") return this.server.update((state) => applyServerSnapshot(state, message.snapshot as ServerSnapshot));
     const events = message.type === "catchup" ? message.events.map((item) => item.event) : [message.event];
     this.server.update((state) => events.reduce((next, event) => applyServerEvent(next, event as ServerEvent), state));
   }
+}
+
+// A snapshot or catch-up means the app has just connected, so what it holds can be old. While connected, the server says
+// when a provider or its selected models change.
+function changesModelList(message: StreamMessage): boolean {
+  return message.type !== "event" || (message.event as ServerEvent).type === "providers_changed";
 }
 
 // A request id only has to differ from the app's other recent sends, so a runtime without `crypto.randomUUID`,

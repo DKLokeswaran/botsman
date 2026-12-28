@@ -11,6 +11,8 @@ export const Provider = obj({
   oauthLabel: nullable(str()),
   connected: bool(),
   connectedWith: nullable(oneOf(ProviderMethods)),
+  // Whether models the provider adds later are selected as they arrive.
+  selectNewModels: bool(),
 });
 export type Provider = Static<typeof Provider>;
 
@@ -28,11 +30,20 @@ export const ModelInfo = obj({
   reasoning: bool(),
   // The reasoning levels this model supports, lowest first. Missing from servers older than this field.
   thinkingLevels: opt(arr(ThinkingLevel)),
+  // Whether the owner chose this model, so the pickers list it.
+  selected: bool(),
 });
 export type ModelInfo = Static<typeof ModelInfo>;
 
 export const ModelList = obj({ models: arr(ModelInfo) });
 export type ModelList = Static<typeof ModelList>;
+
+const ModelIds = arr(str({ minLength: 1, maxLength: 300 }), { maxItems: 5000 });
+
+// The models of one provider to select and to unselect, and whether to select its new models as they arrive. Models in
+// neither list keep the choice they have, and so does anything left out.
+export const ModelSelectionUpdate = obj({ select: opt(ModelIds), unselect: opt(ModelIds), selectNewModels: opt(bool()) });
+export type ModelSelectionUpdate = Static<typeof ModelSelectionUpdate>;
 
 // One step of a sign-in the server runs, shown by the app.
 export const LoginStep = union([

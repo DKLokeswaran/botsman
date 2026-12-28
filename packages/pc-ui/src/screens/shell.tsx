@@ -12,7 +12,7 @@ import { ChatScreen } from "./chat.tsx";
 import { MemoryScreen } from "./memory.tsx";
 import { NewBotScreen } from "./new-bot.tsx";
 import { NoteScreen, NotesScreen } from "./notes.tsx";
-import { ProvidersScreen } from "./providers.tsx";
+import { ProviderScreen, ProvidersScreen } from "./providers.tsx";
 import { EditRoutineScreen, NewRoutineScreen } from "./routine-form.tsx";
 import { RoutineRunsScreen, RoutinesScreen } from "./routines.tsx";
 import { AlertsScreen, type NotificationChoice } from "./alerts.tsx";
@@ -49,13 +49,19 @@ function MainPane({ route, loading, botId, ...props }: AppPageProps & { route: R
   return <BotPage route={route} botId={botId} />;
 }
 
-// The pages that belong to no bot: a new bot, providers, usage, settings, and alerts.
+// The pages that belong to no bot: a new bot, usage, settings, alerts, and the provider pages.
 function appScreen(route: Route, { app, notifications, autostart, theme }: AppPageProps) {
   if (route.name === "new-bot") return <NewBotScreen />;
-  if (route.name === "providers") return <ProvidersScreen />;
   if (route.name === "usage") return <UsageScreen />;
   if (route.name === "settings") return <SettingsScreen app={app} theme={theme} />;
   if (route.name === "alerts") return <AlertsScreen app={app} notifications={notifications} autostart={autostart} />;
+  return providerScreen(route);
+}
+
+// The provider list, and one provider's page.
+function providerScreen(route: Route) {
+  if (route.name === "providers") return <ProvidersScreen />;
+  if (route.name === "provider") return <ProviderScreen key={route.providerId} providerId={route.providerId} />;
   return null;
 }
 

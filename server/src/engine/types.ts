@@ -28,7 +28,8 @@ export type RoutineResultPost = { runId: string; routineId: string; name: string
 
 export type RoutineRunResult =
   | { readonly status: "answered"; readonly text: string; readonly usages: { at: number; usage: Usage }[] }
-  | { readonly status: "failed"; readonly error: string; readonly usages: { at: number; usage: Usage }[] };
+  // `missingModel` is the run's own model when it was no longer available.
+  | { readonly status: "failed"; readonly error: string; readonly missingModel?: ModelRef; readonly usages: { at: number; usage: Usage }[] };
 
 // Everything the engine needs from the rest of the server, as plain interfaces.
 export type EngineServices = {

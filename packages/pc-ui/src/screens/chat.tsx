@@ -35,10 +35,12 @@ export function ChatScreen({ botId, messageId }: { botId: string; messageId?: st
       <div className="mx-auto flex w-full max-w-[var(--reading-width)] flex-col gap-2 px-4 pb-4">
         {problem === undefined ? null : (
           <p role="status" className="flex items-center justify-between gap-3 rounded-md border border-primary px-3 py-2 text-sm">
-            <span>{problem}</span>
-            <a href="#/providers" className="shrink-0 font-semibold text-primary underline">
-              Model providers
-            </a>
+            <span>{problem.text}</span>
+            {problem.opensProviders ? (
+              <a href="#/providers" className="shrink-0 font-semibold text-primary underline">
+                Model providers
+              </a>
+            ) : null}
           </p>
         )}
         <Composer chat={chat} bot={bot} settings={state.settings} sendModes={sendModes} busy={busy} />

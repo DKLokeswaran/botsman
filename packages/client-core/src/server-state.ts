@@ -14,7 +14,7 @@ export type ServerState = {
   logins: Record<string, ProviderLogin>;
   // Undefined until the server sends them, and on servers older than alert settings.
   alertSettings: AlertSettings | undefined;
-  // Goes up whenever a provider is connected or removed, so screens showing providers or models load them again.
+  // Goes up whenever a provider is connected or removed, so screens showing providers load them again.
   providersVersion: number;
 };
 
