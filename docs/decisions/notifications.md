@@ -40,7 +40,7 @@ FCM isn't used. A self-hosted server can't push to a published app without the a
 - After any reconnect, it catches up on missed alerts, so a killed service delays alerts rather than losing them, unless the server restarted in between. Then only [approvals that still wait](#approvals-that-still-wait) arrive. The server then sends `ready`, so the connection's state shows connected even when nothing was missed.
 - It answers when the server closes the connection. OkHttp leaves that to the app, and without an answer it notices a stopped server only when a ping fails.
 - It signs in with an alerts token, which opens only the alerts stream and works while the phone's device session stays signed in. Signing the phone out from another device ends it within a minute. The service never holds the refresh token, so it can't race the app's own renewals.
-- It is on by default and starts when the owner signs in. Settings has a Keep connected switch, the connection's state, and a checklist: notifications allowed, battery unrestricted, and a link to dontkillmyapp.com for makers known to stop background apps.
+- It is on by default and starts when the owner signs in. The Alerts page has a Keep connected switch, the connection's state, and a checklist: notifications allowed, battery unrestricted, and a link to dontkillmyapp.com for makers known to stop background apps.
 - Its notifications show the alert's title and body, and the whole body once expanded. Their icon is the [notification icon](#notification-icons). It posts nothing while the app is in front, and a tap opens that bot's chat. An approval's notification is tagged with the approval's id, which is how the service finds it again to take it down, even after the service itself restarts.
 - It keeps the server address, the alerts token, and its place in the stream in the app's private storage, so it can start again after a reboot without the app.
 - The ntfy author measured 0 to 1% battery over 17 hours for a similar connection, on one phone.
@@ -95,7 +95,8 @@ An alert says what happened, so the owner can tell at a glance whether it matter
 | --- | --- | --- |
 | Approval in a chat | "Scout needs your approval" | The approval's short description |
 | Approval in a routine run | "Morning briefing (Scout) needs your approval" | The approval's short description |
-| Memory edit | "Scout wants to change its memory" | The approval's short description, such as "Edit MEMORY.md" |
+| Memory edit in a chat | "Scout wants to change its memory" | The approval's short description, such as "Edit MEMORY.md" |
+| Memory edit in a routine run | "Morning briefing (Scout) wants to change its memory" | The approval's short description |
 | Failed chat reply | "Scout couldn't reply" | The error the chat shows |
 | Failed routine run | "Morning briefing failed" | The run's error |
 | Routine result | "Morning briefing" | The start of the result |
