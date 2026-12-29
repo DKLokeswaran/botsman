@@ -10,6 +10,7 @@ import { BotRegistry } from "./bots/bot-registry.ts";
 import { BotService } from "./bots/bot-service.ts";
 import { type Config, dataPaths } from "./config.ts";
 import { Engine } from "./engine/engine.ts";
+import { ApiError } from "./errors.ts";
 import { ChatFeed } from "./events/chat-feed.ts";
 import { StreamHub } from "./events/stream-hub.ts";
 import { HostShell } from "./host/host-shell.ts";
@@ -136,7 +137,7 @@ export async function createServices(config: Config, options: ServiceOptions = {
   const notes = new NotesStore(db, paths.botDir);
   const approvalStore = new ApprovalStore(db, Date.now, () => alertSettings.wants("approval"));
   const sandbox = new SandboxManager({ skillsDir: paths.skillsDir, agentsDir: path.join(config.homeDir, ".agents") });
-  const { hostShell, hostShellSetting } = createHostShell(config, db);
+  const { hostShell, hostShellSetting } = createHostShell(config, db, log);
   const providersChanged = () => publish({ type: "providers_changed" });
   const credentials = new SealedCredentialStore(db, box, providersChanged);
   const { catalog, modelSync } = createModelCatalog({ db, credentials, providersChanged, log, options });
@@ -226,7 +227,7 @@ function createEngine(parts: EngineParts): Engine {
       sandbox.stop(botId);
       if (registry.mainBot()?.id === botId) hostShell.stop();
     },
-    hostShell: { isOn: () => hostShellSetting.get().on, env: () => hostShell.env() },
+    hostShell: { isOn: () => hostShellSetting.get().on, env: (signal) => hostShell.env(signal) },
     beforeTool: (check) => policy.beforeTool(check),
     memoryTool: {
       listNotes: (botId) => notes.list(botId),
@@ -250,20 +251,22 @@ function createEngine(parts: EngineParts): Engine {
 }
 
 // The main bot's shell on the server, and whether the owner has it turned on.
-function createHostShell(config: Config, db: Database) {
-  return { hostShell: new HostShell(config), hostShellSetting: new HostShellSettingStore(db) };
+function createHostShell(config: Config, db: Database, log: (message: string) => void) {
+  return { hostShell: new HostShell(config, log), hostShellSetting: new HostShellSettingStore(db) };
 }
 
 type HostShellParts = Pick<EngineParts, "registry" | "sandbox" | "hostShell" | "hostShellSetting"> & { engine: Engine; publish: (event: StreamEvent) => void };
 
-// Turns the main bot's host shell on or off. Turning it off also ends the commands it is running.
+// Turns the main bot's host shell on or off. Turning it off also ends the commands it is running, and the owner hears if
+// that couldn't be confirmed.
 function hostShellSwitch({ registry, sandbox, hostShell, hostShellSetting, engine, publish }: HostShellParts) {
   return async (setting: HostShellSetting): Promise<void> => {
     hostShellSetting.set(setting);
-    if (!setting.on) hostShell.stop();
+    const ended = setting.on || hostShell.stop();
     publish({ type: "host_shell", setting });
     const mainBot = registry.mainBot();
     if (mainBot !== undefined && sandbox.status.ok) await engine.configure(mainBot);
+    if (!ended) throw new ApiError(500, "internal", "The host shell is off, but commands it started may still be running on the server.");
   };
 }
 

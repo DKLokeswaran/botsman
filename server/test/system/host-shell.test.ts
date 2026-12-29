@@ -1,10 +1,12 @@
-import { writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { ChatMessage } from "@botsman/protocol";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { hostShellWorks, isRunning, SCRIPT_MODEL_REF, setUpServer, startTestServer, type TestServer, waitForApproval } from "../helpers.ts";
 
 const WAIT = { timeout: 15_000, interval: 50 };
+// A profile that talks and reads must not get between the server and the shell.
+const PROFILE = 'echo "welcome"\nread -r answer\nexport FROM_PROFILE=yes\n';
 const hostBash = (command: string) => `tool host_bash ${JSON.stringify({ command })}`;
 
 type ToolResult = Extract<ChatMessage, { type: "tool_result" }>;
@@ -16,8 +18,7 @@ describe.skipIf(!hostShellWorks())("host shell", () => {
   beforeAll(async () => {
     vi.stubEnv("BOTSMAN_LEAK", "leaked");
     server = await startTestServer();
-    // A profile that talks and reads must not get between the server and the shell.
-    writeFileSync(path.join(server.root.home, ".profile"), 'echo "welcome"\nread -r answer\nexport FROM_PROFILE=yes\n');
+    writeFileSync(path.join(server.root.home, ".profile"), PROFILE);
     mainBot = await setUpServer(server);
   });
 
@@ -121,6 +122,33 @@ describe.skipIf(!hostShellWorks())("host shell", () => {
     await server.client.stop(mainBot);
     await vi.waitFor(() => expect(isRunning("^sleep 307[78]")).toBe(false), WAIT);
     expect(await resultOf(hostBash("echo again"))).toMatchObject({ isError: false, output: expect.stringContaining("again") });
+  });
+
+  it("never runs a command stopped while the shell was still starting, and doesn't wait for the start", async () => {
+    const profile = path.join(server.root.home, ".profile");
+    const marker = path.join(server.root.home, "ran");
+    writeFileSync(profile, `${PROFILE}sleep 6.079\n`);
+    await server.client.send(mainBot, hostBash(`touch ${marker}`));
+    await vi.waitFor(() => expect(isRunning("^sleep 6.079")).toBe(true), WAIT);
+    const stopping = Date.now();
+    await server.client.stop(mainBot);
+    expect(Date.now() - stopping).toBeLessThan(4_000);
+    expect(isRunning("^sleep 6.079")).toBe(false);
+    writeFileSync(profile, PROFILE);
+    expect(await resultOf(hostBash("echo again"))).toMatchObject({ isError: false });
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  it("tells the owner when systemd doesn't confirm that commands ended, and still turns off", async () => {
+    const programs = path.join(server.root.root, "failing");
+    mkdirSync(programs);
+    writeFileSync(path.join(programs, "systemctl"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    const systemPath = process.env.PATH!;
+    vi.stubEnv("PATH", `${programs}:${systemPath}`);
+    await expect(server.client.setHostShell(false)).rejects.toThrow("may still be running");
+    vi.stubEnv("PATH", systemPath);
+    expect(server.botsman.services.hostShellSetting.get()).toEqual({ on: false });
+    expect(await resultOf(hostBash("echo reached"))).toMatchObject({ isError: true, output: expect.not.stringContaining("reached") });
   });
 
   it("gives routine runs the tool while it is on", async () => {

@@ -46,6 +46,13 @@ describe("folder boundary for file tools", () => {
   });
 });
 
+describe("the command an approval shows", () => {
+  it("writes characters the owner couldn't see as their codes", () => {
+    const check = checkBoundary("host_bash", { command: "echo \u202Ehi\u2069 a\u200Bb\u00A0c \u3164 é 日本" }, "/bot");
+    expect(check).toMatchObject({ command: String.raw`{"command":"echo \u{202e}hi\u{2069} a\u{200b}b\u{a0}c \u{3164} é 日本"}` });
+  });
+});
+
 describe("approval list", () => {
   it("finds an old pending approval behind more than 500 newer ones", () => {
     const root = tempRoot();

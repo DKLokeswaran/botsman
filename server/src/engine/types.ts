@@ -32,7 +32,7 @@ export type RoutineRunResult =
   | { readonly status: "failed"; readonly error: string; readonly missingModel?: ModelRef; readonly usages: { at: number; usage: Usage }[] };
 
 // Where the main bot's `host_bash` tool runs its commands, and whether the owner has it turned on.
-export type HostShellBackend = { isOn(): boolean; env(): ExecutionEnv };
+export type HostShellBackend = { isOn(): boolean; env(signal: AbortSignal | undefined): Promise<ExecutionEnv> };
 
 // Everything the engine needs from the rest of the server, as plain interfaces.
 export type EngineServices = {

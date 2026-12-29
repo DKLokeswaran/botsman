@@ -17,7 +17,7 @@ const FILE_TOOLS = new Set(["read", "write", "edit"]);
 // File tools leave when their path resolves outside the folder. Unknown tools count as leaving, so they ask.
 export function checkBoundary(toolName: string, args: Record<string, unknown>, folder: string): BoundaryCheck {
   if (CONTAINED_TOOLS.has(toolName)) return { leaves: false };
-  const command = JSON.stringify(args);
+  const command = visibleText(JSON.stringify(args));
   if (!FILE_TOOLS.has(toolName)) {
     return { leaves: true, reason: `The ${toolName} tool acts outside the bot's folder`, description: `Run ${toolName}`, command };
   }
@@ -31,6 +31,14 @@ export function checkBoundary(toolName: string, args: Record<string, unknown>, f
     description: `${capitalize(toolName)} ${target}`,
     command,
   };
+}
+
+// Characters other than a plain space that show as nothing, as a gap, or change the order text is drawn in.
+const HIDDEN_CHARACTERS = /(?! )[\p{C}\p{Z}\p{Default_Ignorable_Code_Point}]/gu;
+
+// Writes hidden characters as their codes, so a command can't look different to the owner from what will run.
+function visibleText(text: string): string {
+  return text.replace(HIDDEN_CHARACTERS, (character) => `\\u{${character.codePointAt(0)!.toString(16)}}`);
 }
 
 // Spaces Pi turns into plain spaces before using a path.

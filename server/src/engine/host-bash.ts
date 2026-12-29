@@ -20,7 +20,8 @@ export function hostBashExtension(hostShell: HostShellBackend) {
       // The owner can turn the shell off while a call waits for approval, or while its command runs.
       assertOn(hostShell);
       try {
-        return await bash.execute(args, Object.create(api, { env: { value: hostShell.env() } }), context);
+        const env = await hostShell.env(context.abortSignal);
+        return await bash.execute(args, Object.create(api, { env: { value: env } }), context);
       } catch (error) {
         assertOn(hostShell);
         throw error;
