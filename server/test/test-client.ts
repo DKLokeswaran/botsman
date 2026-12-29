@@ -7,6 +7,7 @@ import type {
   ChatMessage,
   ChatSnapshot,
   MemoryFiles,
+  HostShellSetting,
   NoteSearchResult,
   Routine,
   RoutineCreate,
@@ -82,6 +83,10 @@ export class BotsmanClient {
 
   chat(botId: string): Promise<ChatSnapshot> {
     return this.request("GET", `/api/bots/${botId}/chat`);
+  }
+
+  setHostShell(on: boolean): Promise<HostShellSetting> {
+    return this.request("PUT", "/api/settings/host-shell", { on });
   }
 
   approvals(status = "pending"): Promise<{ approvals: Approval[] }> {

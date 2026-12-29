@@ -78,11 +78,12 @@ Botsman doesn't load skills from repos cloned into a bot's folder. The bot's ski
 | `events` | Turns Pi's conversation state changes into our own app events. |
 | `permissions` | The `beforeTool` hook, approvals, the classifier, and approval waits. |
 | `sandbox` | Builds each bot's `bwrap` allow list, starts its `pi-env` daemon, and checks at startup that sandboxes work. |
+| `host` | Runs the main bot's `host_bash` commands on the server, through a `pi-env` daemon outside any sandbox, and ends them. |
 | `memory` | The four files, the checks on memory edits, sending changes to bots, and the pre-compaction save. |
 | `notes` | Keyword index over each bot's notes. |
 | `routines` | Routine settings and run history in `server.db`, scheduling, and the bot's `routines` tool. Each routine's timer is a Pi task that the engine creates and cancels. |
 | `conversations` | Bot-to-bot exchanges, channels, and the loop limit. |
-| `tools` | The `memory` tool, web, messaging, and main bot tools, including `host_bash`. Skills and MCP adapters. |
+| `tools` | The `memory` tool, web, messaging, and main bot tools. Skills and MCP adapters. |
 | `alerts` | Decides which events alert, and streams them to apps. |
 | `auth` | The owner's password, device sessions, and access and refresh tokens. |
 | `bots` | The bot registry, folder rules, and creating, editing, and deleting bots. |

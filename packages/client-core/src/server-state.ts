@@ -1,4 +1,4 @@
-import type { AlertSettings, Approval, Bot, BotActivity, ProviderLogin, Routine, ServerEvent, ServerSnapshot } from "@botsman/protocol";
+import type { AlertSettings, Approval, Bot, BotActivity, HostShellSetting, ProviderLogin, Routine, ServerEvent, ServerSnapshot } from "@botsman/protocol";
 
 // What the `server` stream keeps current: the bots, and what is waiting for the owner.
 export type ServerState = {
@@ -14,16 +14,18 @@ export type ServerState = {
   logins: Record<string, ProviderLogin>;
   // Undefined until the server sends them, and on servers older than alert settings.
   alertSettings: AlertSettings | undefined;
+  // Whether the main bot can run commands on the server.
+  hostShell: HostShellSetting;
   // Goes up whenever a provider is connected or removed, so screens showing providers load them again.
   providersVersion: number;
 };
 
-export const emptyServerState: ServerState = { status: "loading", bots: [], approvals: [], routines: [], activity: {}, logins: {}, alertSettings: undefined, providersVersion: 0 };
+export const emptyServerState: ServerState = { status: "loading", bots: [], approvals: [], routines: [], activity: {}, logins: {}, alertSettings: undefined, hostShell: { on: false }, providersVersion: 0 };
 
 export function applyServerSnapshot(state: ServerState, snapshot: ServerSnapshot): ServerState {
   const activity = Object.fromEntries((snapshot.activity ?? []).map((line) => [line.botId, line]));
   const routines = sortRoutines(snapshot.routines ?? []);
-  return { ...state, status: "ready", bots: sortBots(snapshot.bots), approvals: snapshot.approvals, routines, activity, alertSettings: snapshot.alertSettings };
+  return { ...state, status: "ready", bots: sortBots(snapshot.bots), approvals: snapshot.approvals, routines, activity, alertSettings: snapshot.alertSettings, hostShell: snapshot.hostShell };
 }
 
 export function applyServerEvent(state: ServerState, event: ServerEvent): ServerState {
@@ -33,6 +35,7 @@ export function applyServerEvent(state: ServerState, event: ServerEvent): Server
   if (event.type === "activity") return { ...state, activity: { ...state.activity, [event.activity.botId]: event.activity } };
   if (event.type === "login") return withLogin(state, event.login);
   if (event.type === "alert_settings") return { ...state, alertSettings: event.settings };
+  if (event.type === "host_shell") return { ...state, hostShell: event.setting };
   if (event.type === "providers_changed") return { ...state, providersVersion: state.providersVersion + 1 };
   return applyRoutineEvent(state, event);
 }

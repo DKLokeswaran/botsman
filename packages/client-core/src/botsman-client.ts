@@ -12,6 +12,7 @@ import {
   type DeviceSessionList,
   type FreeSpace,
   type Health,
+  type HostShellSetting,
   type MemoryFile,
   type MemoryFileName,
   type MemoryFiles,
@@ -290,6 +291,11 @@ export class BotsmanClient {
   // Turns alert kinds on or off for every device. The server stream brings the result to every open app.
   updateAlertSettings(change: AlertSettingsUpdate): Promise<AlertSettings> {
     return this.session.request("PATCH", API.alertSettings, change);
+  }
+
+  // Gives the main bot a shell on the server, or takes it away. The server stream brings the result to every open app.
+  setHostShell(on: boolean): Promise<HostShellSetting> {
+    return this.session.request("PUT", API.hostShell, { on } satisfies HostShellSetting);
   }
 
   // The connection runs while the owner is signed in, and stops when they sign out.

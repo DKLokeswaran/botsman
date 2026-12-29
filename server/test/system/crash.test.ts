@@ -1,10 +1,10 @@
-import { type ChildProcess, execSync, spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { createServer } from "node:net";
 import path from "node:path";
 import type { ChatHistoryPage } from "@botsman/protocol";
 import { afterEach, describe, expect, it } from "vitest";
 import { BotsmanClient } from "../test-client.ts";
-import { PASSWORD, SCRIPT_MODEL_REF, tempRoot } from "../helpers.ts";
+import { hostShellWorks, isRunning, PASSWORD, SCRIPT_MODEL_REF, tempRoot } from "../helpers.ts";
 
 const MAIN = path.join(import.meta.dirname, "../../src/main.ts");
 
@@ -42,8 +42,6 @@ async function waitUntil(check: () => Promise<boolean> | boolean, timeoutMs = 15
   }
   throw new Error("condition not met in time");
 }
-
-const running = (pattern: string) => execSync(`pgrep -f '${pattern}' || true`, { encoding: "utf8" }).trim() !== "";
 
 describe("crash recovery", () => {
   const children: ChildProcess[] = [];
@@ -98,15 +96,25 @@ describe("crash recovery", () => {
   it("ends every sandboxed process when the server is killed, and the chat carries on after restart", async () => {
     const { root, port, client, botId } = await boot();
     await client.send(botId, 'tool bash {"command":"sleep 3073"}');
-    await waitUntil(() => running("^sleep 3073"));
+    await waitUntil(() => isRunning("^sleep 3073"));
     await restart(root, port);
-    expect(running("^sleep 3073")).toBe(false);
+    expect(isRunning("^sleep 3073")).toBe(false);
     await client.login(PASSWORD);
     await waitUntil(async () => (await history(client, botId)).messages.some((message) => message.type === "tool_result"));
     const interrupted = (await history(client, botId)).messages.find((message) => message.type === "tool_result");
     expect(interrupted).toMatchObject({ isError: true });
-    expect(running("^sleep 3073")).toBe(false);
+    expect(isRunning("^sleep 3073")).toBe(false);
     await client.send(botId, "still there?");
     await waitUntil(async () => (await history(client, botId)).messages.some((message) => message.type === "assistant" && message.text === "echo: still there?"));
+  });
+
+  it.skipIf(!hostShellWorks())("ends a detached host command a crash left behind when the server starts again", async () => {
+    const { root, port, client, botId } = await boot();
+    await client.updateBot(botId, { permissionMode: "off" });
+    await client.setHostShell(true);
+    await client.send(botId, 'tool host_bash {"command":"setsid sleep 3074 > /dev/null 2>&1 < /dev/null &"}');
+    await waitUntil(() => isRunning("^sleep 3074"));
+    await restart(root, port);
+    expect(isRunning("^sleep 3074")).toBe(false);
   });
 });

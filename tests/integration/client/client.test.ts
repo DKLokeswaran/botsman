@@ -206,6 +206,16 @@ describe("alert settings", () => {
   });
 });
 
+describe("host shell setting", () => {
+  it("starts off, and shares a change with every open app", async () => {
+    expect((await until(rig.client.server, (state) => state.status === "ready")).hostShell).toEqual({ on: false });
+    await rig.client.setHostShell(true);
+    await until(rig.client.server, (state) => state.hostShell.on);
+    await rig.client.setHostShell(false);
+    await until(rig.client.server, (state) => !state.hostShell.on);
+  });
+});
+
 describe("bot list working state", () => {
   it("shows a bot as working while it replies, and idle after", async () => {
     const bot = await rig.client.createBot({ name: "Busy", defaultModel: { provider: "script", modelId: "script-1" } });

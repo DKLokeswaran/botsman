@@ -93,7 +93,7 @@ export class Engine {
   async close(botId: string): Promise<void> {
     const session = this.#sessions.get(botId);
     this.#sessions.delete(botId);
-    this.#services.stopSandbox(botId);
+    this.#services.stopProcesses(botId);
     await (await session?.catch(() => undefined))?.close();
   }
 
