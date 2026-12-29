@@ -12,8 +12,8 @@ export type LocalCache = {
 const SAVE_DELAY_MS = 1_000;
 const CACHED_MESSAGES = 50;
 
-// Caches saved before routines have none, and keep the empty list the state starts with.
-type CachedServer = Pick<ServerState, "bots" | "approvals" | "activity" | "alertSettings"> & Partial<Pick<ServerState, "routines">>;
+// Caches saved before routines or the host shell setting lack them, and keep what the state starts with.
+type CachedServer = Pick<ServerState, "bots" | "approvals" | "activity" | "alertSettings"> & Partial<Pick<ServerState, "routines" | "hostShell">>;
 type CachedChat = Pick<ChatState, "messages" | "hasEarlier" | "settings" | "totals">;
 
 // Writes a value shortly after its last change, so a burst of stream events costs one write.
@@ -37,7 +37,7 @@ export class CacheWriter {
 }
 
 export function serverToCache(state: ServerState): string {
-  const cached: CachedServer = { bots: state.bots, approvals: state.approvals, routines: state.routines, activity: state.activity, alertSettings: state.alertSettings };
+  const cached: CachedServer = { bots: state.bots, approvals: state.approvals, routines: state.routines, activity: state.activity, alertSettings: state.alertSettings, hostShell: state.hostShell };
   return JSON.stringify(cached);
 }
 

@@ -2,9 +2,9 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { Connection, localDaemon, RemoteExecutionEnv } from "@earendil-works/pi-env";
-import { programPath } from "../release/product.ts";
+import { Connection, RemoteExecutionEnv } from "@earendil-works/pi-env";
 import { SANDBOX_DAEMON, sandboxArgs, type SandboxSpec } from "./bwrap-args.ts";
+import { daemonProgram } from "./daemon.ts";
 
 export type SandboxStatus = { readonly ok: boolean; readonly reason: string | null };
 
@@ -18,7 +18,7 @@ type Live = { readonly key: string; readonly connection: Connection };
 export class SandboxManager {
   readonly status: SandboxStatus;
   readonly #bwrap: string;
-  readonly #daemon = programPath("sandbox", "pi-env") ?? localDaemon();
+  readonly #daemon = daemonProgram();
   readonly #skillsDir: string;
   readonly #agentsDir: string;
   readonly #live = new Map<string, Live>();

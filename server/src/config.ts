@@ -17,6 +17,8 @@ export type Config = {
   // Whether the model lists are kept in step with pi.dev.
   readonly syncModels: boolean;
   readonly dashboardDir: string;
+  // The only variables of the server that the main bot's host commands see.
+  readonly hostShellEnv: Readonly<Record<string, string>>;
   // Where the installed server came from, for /api/health. A server run from a checkout has none of these.
   readonly repository: string | undefined;
   readonly commit: string | undefined;
@@ -61,12 +63,20 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     scriptModel: env.BOTSMAN_SCRIPT_MODEL === "1",
     syncModels: env.BOTSMAN_SYNC_MODELS !== "0",
     dashboardDir: path.resolve(env.BOTSMAN_DASHBOARD_DIR ?? BUILT_DASHBOARD),
+    hostShellEnv: hostShellEnv(env),
     repository: PRODUCT?.repository,
     commit: PRODUCT?.commit,
     branch: PRODUCT?.branch,
     preview: env.BOTSMAN_PREVIEW === "1",
     track: trackFromEnv(env),
   };
+}
+
+const HOST_SHELL_VARIABLES = ["USER", "LOGNAME", "LANG", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"];
+
+// What host commands take from the server's environment: who the account is, its language, and how to reach systemd.
+export function hostShellEnv(env: NodeJS.ProcessEnv): Record<string, string> {
+  return Object.fromEntries(HOST_SHELL_VARIABLES.flatMap((name) => (env[name] === undefined ? [] : [[name, env[name]]])));
 }
 
 // A whole-number setting within its range; anything else stops startup with the reason.

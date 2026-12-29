@@ -2,12 +2,13 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import type { Bot } from "@botsman/protocol";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
-import { type Conversation, ConversationBusy, type ConversationView, type ConversationWatch, type EntryId, Harness, LiveDoc } from "@earendil-works/pi-durable";
+import { type Conversation, ConversationBusy, type ConversationView, type ConversationWatch, type EntryId, Harness, LiveDoc, type Registry } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { OWNER_MESSAGE_KIND, type ViewEntry } from "../events/chat-view.ts";
 import { memoryChangeText, renderMemorySection } from "../memory/prompt.ts";
 import { CompactionGuard } from "./compaction-guard.ts";
 import { botRegistry } from "./extensions.ts";
+import { hostBashExtension } from "./host-bash.ts";
 import { MemoryDoc } from "./memory-doc.ts";
 import { RoutineRunner } from "./routine-runner.ts";
 import { routineTimerTask } from "./routine-tasks.ts";
@@ -22,6 +23,7 @@ export class BotSession {
   readonly botId: string;
   readonly #services: EngineServices;
   readonly #harness: Harness;
+  readonly #registry: Registry;
   readonly #root: Conversation;
   readonly #guard: CompactionGuard;
   // The bot's routine timers and run conversations.
@@ -29,10 +31,11 @@ export class BotSession {
   #watch: ConversationWatch | undefined;
   #lastRunEndedAt = 0;
 
-  private constructor(botId: string, services: EngineServices, harness: Harness, root: Conversation, timer: ReturnType<typeof routineTimerTask>) {
+  private constructor(botId: string, services: EngineServices, harness: Harness, registry: Registry, root: Conversation, timer: ReturnType<typeof routineTimerTask>) {
     this.botId = botId;
     this.#services = services;
     this.#harness = harness;
+    this.#registry = registry;
     this.#root = root;
     this.#guard = new CompactionGuard(root, harness, services, botId);
     this.routines = new RoutineRunner(harness, root, timer, services, botId);
@@ -42,11 +45,12 @@ export class BotSession {
     const file = services.sessionFile(bot.id);
     mkdirSync(path.dirname(file), { recursive: true });
     const timer = routineTimerTask((routineId, at, firedAt) => services.routineTimerFired(bot.id, routineId, at, firedAt));
+    const registry = botRegistry(bot.id, services, timer);
     const harness = await Harness.open(
       await openNodeSqliteStorage(file),
       {
         models: services.models,
-        registry: botRegistry(bot.id, services, timer),
+        registry,
         identity: { attribution: null },
         settings: { restartLimit: RESTART_LIMIT, compaction: { enabled: true, backgroundTokens: 0 } },
         env: () => {
@@ -58,17 +62,25 @@ export class BotSession {
       context,
     );
     const root = await harness.root(context, { agent: { cwd: bot.folder } });
-    const session = new BotSession(bot.id, services, harness, root, timer);
+    const session = new BotSession(bot.id, services, harness, registry, root, timer);
     await session.configure(bot);
     await session.#startWatch();
     harness.resume();
     return session;
   }
 
-  // Applies the chat's model and reasoning effort, and the bot's folder.
+  // Applies the chat's model and reasoning effort, the bot's folder, and whether the main bot has its host shell.
   async configure(bot: Bot): Promise<void> {
+    if (bot.isMain) this.#offerHostBash();
     const settings = this.#services.chatSettings(bot);
     await this.#root.configure({ model: settings.model, thinkingLevel: settings.thinkingLevel, cwd: bot.folder }, context);
+  }
+
+  // Every conversation of the bot, routine runs included, gains or loses the tool from its next request.
+  #offerHostBash(): void {
+    const extension = hostBashExtension(this.#services.hostShell);
+    if (this.#services.hostShell.isOn()) this.#registry.install(extension);
+    else this.#registry.uninstall(extension);
   }
 
   // Hands the owner's message to the bot, with any memory changes it hasn't seen yet.
@@ -100,7 +112,7 @@ export class BotSession {
   // Stops the reply and every process the bot started.
   async stop(): Promise<void> {
     await this.#root.abort(context);
-    this.#services.stopSandbox(this.botId);
+    this.#services.stopProcesses(this.botId);
   }
 
   // Starts compaction the owner asked for, after the bot's save turn. Returns false when one is already under way.

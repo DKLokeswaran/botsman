@@ -1,10 +1,11 @@
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
 import type { Approval } from "@botsman/protocol";
 import { vi } from "vitest";
-import type { Config } from "../src/config.ts";
+import { type Config, hostShellEnv } from "../src/config.ts";
 import { type Botsman, startBotsman } from "../src/server.ts";
 import type { ServiceOptions } from "../src/services.ts";
 import { SCRIPT_MODEL, SCRIPT_PROVIDER } from "../src/testing/script-model.ts";
@@ -34,6 +35,7 @@ export function testConfig(home: string, dataDir: string, root: string): Config 
     scriptModel: true,
     syncModels: false,
     dashboardDir: path.join(root, "dashboard"),
+    hostShellEnv: hostShellEnv(process.env),
     repository: undefined,
     commit: undefined,
     branch: undefined,
@@ -57,6 +59,16 @@ export async function setUpServer(server: TestServer): Promise<string> {
   await server.client.saveKey(SCRIPT_PROVIDER, "test-key");
   const { bots } = await server.client.bots();
   return bots[0]!.id;
+}
+
+// Whether this machine can run host commands, which need systemd's user manager.
+export function hostShellWorks(): boolean {
+  return spawnSync("systemd-run", ["--user", "--scope", "--quiet", "--collect", "true"], { stdio: "ignore" }).status === 0;
+}
+
+// Whether a process whose command line matches the pattern is running.
+export function isRunning(pattern: string): boolean {
+  return spawnSync("pgrep", ["-f", pattern]).status === 0;
 }
 
 // Waits for the bot's pending approval and returns it.

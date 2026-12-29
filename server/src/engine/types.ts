@@ -31,6 +31,9 @@ export type RoutineRunResult =
   // `missingModel` is the run's own model when it was no longer available.
   | { readonly status: "failed"; readonly error: string; readonly missingModel?: ModelRef; readonly usages: { at: number; usage: Usage }[] };
 
+// Where the main bot's `host_bash` tool runs its commands, and whether the owner has it turned on.
+export type HostShellBackend = { isOn(): boolean; env(): ExecutionEnv };
+
 // Everything the engine needs from the rest of the server, as plain interfaces.
 export type EngineServices = {
   readonly models: Models;
@@ -38,7 +41,9 @@ export type EngineServices = {
   readonly currentBot: (botId: string) => Bot | undefined;
   readonly chatSettings: (bot: Bot) => { model: ModelRef | null; thinkingLevel: ThinkingLevel };
   readonly envFor: (bot: Bot) => ExecutionEnv;
-  readonly stopSandbox: (botId: string) => void;
+  // Ends every process the bot started.
+  readonly stopProcesses: (botId: string) => void;
+  readonly hostShell: HostShellBackend;
   readonly beforeTool: (check: ToolCheck) => Promise<ToolVerdict>;
   readonly memoryTool: MemoryToolBackend;
   readonly memorySnapshot: (botId: string) => MemorySnapshot;
