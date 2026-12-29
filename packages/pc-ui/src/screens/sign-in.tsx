@@ -1,17 +1,16 @@
 import type { AppController, BotsmanClient } from "@botsman/client-core";
 import { useSignInForm } from "@botsman/client-core/react";
 import { EntryCard } from "../components/entry-card.tsx";
+import { PasswordField } from "../components/password-field.tsx";
 import { Button } from "../components/ui/button.tsx";
-import { Field } from "../components/ui/field.tsx";
 
 // Asks for the owner's password, on a new device or after a session ends.
 export function SignInScreen({ app, client }: { app: AppController; client: BotsmanClient }) {
   const form = useSignInForm(client);
   return (
     <EntryCard title="Sign in" lede={`Enter the owner password for ${client.baseUrl}.`} error={form.error} onSubmit={form.submit}>
-      <Field
+      <PasswordField
         label="Owner password"
-        type="password"
         value={form.password}
         onChange={(event) => form.setPassword(event.target.value)}
         autoComplete="current-password"

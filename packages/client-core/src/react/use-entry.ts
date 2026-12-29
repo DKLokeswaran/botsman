@@ -16,6 +16,12 @@ export function useServerForm(app: AppController, lastAddress: string, lastError
   return { address, setAddress, ready, error: connect.error ?? lastError, submit: () => void (ready && connect.run()) };
 }
 
+// Whether a password box shows what is typed, starting hidden, and what its button does next.
+export function usePasswordReveal() {
+  const [shown, setShown] = useState(false);
+  return { shown, label: shown ? "Hide password" : "Show password", toggle: () => setShown(!shown) };
+}
+
 // Asks for the owner's password.
 export function useSignInForm(client: BotsmanClient) {
   const [password, setPassword] = useState("");
