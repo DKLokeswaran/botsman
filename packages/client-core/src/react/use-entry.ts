@@ -1,4 +1,4 @@
-import { SHORTEST_PASSWORD } from "@botsman/protocol";
+import { passwordLength, SHORTEST_PASSWORD } from "@botsman/protocol";
 import { useState } from "react";
 import type { AppController } from "../app-controller.ts";
 import type { BotsmanClient } from "../botsman-client.ts";
@@ -36,7 +36,7 @@ export function useSetUpForm(client: BotsmanClient) {
   const [mainBot, setMainBot] = useState("");
   const name = mainBot.trim();
   const setUp = useAction(() => client.session.setUp(password, { name }));
-  const ready = password.length >= SHORTEST_PASSWORD && name !== "" && !setUp.busy;
+  const ready = passwordLength(password) >= SHORTEST_PASSWORD && name !== "" && !setUp.busy;
   return { password, setPassword, passwordHint: `At least ${SHORTEST_PASSWORD} characters.`, mainBot, setMainBot, ready, error: setUp.error, submit: () => void (ready && setUp.run()) };
 }
 

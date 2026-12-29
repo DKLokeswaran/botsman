@@ -18,6 +18,15 @@ describe("protocol schemas", () => {
     expect(message.check({ text: "hi", extra: 1 })).toBe(false);
   });
 
+  it("limit a password by the length passwordLength counts", () => {
+    const setUp = compile(protocol.SetupRequest);
+    for (const count of [protocol.SHORTEST_PASSWORD - 1, protocol.SHORTEST_PASSWORD, protocol.LONGEST_PASSWORD, protocol.LONGEST_PASSWORD + 1]) {
+      const password = "\u{1f511}".repeat(count);
+      expect(protocol.passwordLength(password)).toBe(count);
+      expect(setUp.check({ password, deviceName: "Phone", mainBot: { name: "Main" } })).toBe(count >= protocol.SHORTEST_PASSWORD && count <= protocol.LONGEST_PASSWORD);
+    }
+  });
+
   it("keep the committed alerts schema in sync", () => {
     const committed = JSON.parse(readFileSync(new URL("../schema/alerts.schema.json", import.meta.url), "utf8"));
     expect(committed).toEqual(JSON.parse(JSON.stringify(alertsJsonSchema())));

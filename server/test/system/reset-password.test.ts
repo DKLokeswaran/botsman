@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PASSWORD, setUpServer, startTestServer, type TestServer } from "../helpers.ts";
@@ -7,6 +7,7 @@ import { PASSWORD, setUpServer, startTestServer, type TestServer } from "../help
 const COMMAND = path.join(import.meta.dirname, "..", "..", "src", "reset-password-cli.ts");
 const NEW_PASSWORD = "a brand new password";
 const CTRL_C = "\u0003";
+const CTRL_Z = "\u001a";
 
 type Run = { code: number | null; output: string };
 
@@ -64,6 +65,32 @@ describe("the reset password command", () => {
     expect(output).toContain("Nothing was changed");
     await server.client.bots();
     await server.client.login(PASSWORD);
+  });
+
+  it("takes both passwords pasted at once, and keeps going after Ctrl-Z", async () => {
+    await setUpServer(server);
+    const { code, output } = await inTerminal([`${CTRL_Z}${NEW_PASSWORD}\r${NEW_PASSWORD}\r`]);
+    expect(code).toBe(0);
+    expect(output).not.toContain(NEW_PASSWORD);
+    await server.client.login(NEW_PASSWORD);
+  });
+
+  it("counts characters the way setup does", async () => {
+    await setUpServer(server);
+    const longest = "\u{1f511}".repeat(600);
+    const { code, output } = await inTerminal([`${"\u{1f511}".repeat(6)}\r`, `${longest}\r`, `${longest}\r`]);
+    expect(output).toContain("shorter than 12 characters");
+    expect(code).toBe(0);
+    await server.client.login(longest);
+  });
+
+  it("explains a damaged database instead of crashing", async () => {
+    const damaged = path.join(server.root.root, "damaged");
+    mkdirSync(damaged);
+    writeFileSync(path.join(damaged, "server.db"), "not a database".repeat(200));
+    const { code, output } = await inTerminal([], damaged);
+    expect(code).toBe(1);
+    expect(output).toContain("The password couldn't be reset: file is not a database.\r\nNothing was changed.");
   });
 
   it("refuses a data folder without an owner, and creates nothing there", async () => {

@@ -32,7 +32,7 @@ The program folder holds the built server and no source code. Keep nothing of yo
 | In the program folder | What it is |
 | --- | --- |
 | `node` | The server's own copy of Node |
-| `out/` | The server and the backup command, each built into one JavaScript file |
+| `out/` | The server, the backup command, and the reset password command, each built into one JavaScript file |
 | `dashboard/` | The built web dashboard |
 | `sandbox/pi-env` | The helper that runs inside each bot's sandbox |
 | `setup/` | The systemd unit and AppArmor profile the install script uses |
@@ -180,9 +180,9 @@ The owner password can't be read back, because the server keeps only a hash of i
 ~/.local/lib/botsman/node ~/.local/lib/botsman/out/reset-password.js
 ```
 
-It asks for the new password twice without showing it, with the same length limits as first-run setup. Then it replaces the password and signs out every device, so each one signs in again with the new password. Open connections close within a minute. Bots, chats, and provider keys stay as they are, and the server can keep running.
+It asks for the new password twice without showing it, with the same length limits as first-run setup. Nothing typed is shown until the command ends. Ctrl-C stops it, and Ctrl-Z does nothing, because suspending the command would send the rest of the password to the shell. Then it replaces the password and signs out every device, so each one signs in again with the new password. Open connections close within a minute. Bots, chats, and provider keys stay as they are, and the server can keep running.
 
-For a preview server: `BOTSMAN_DATA_DIR=~/.botsman-preview ~/.local/lib/botsman-preview/node ~/.local/lib/botsman-preview/out/reset-password.js`. A server with its data folder set in a systemd override needs `BOTSMAN_DATA_DIR` set to that folder in the same way. If the folder has no owner password, the command says so and changes nothing.
+For a preview server: `BOTSMAN_DATA_DIR=~/.botsman-preview ~/.local/lib/botsman-preview/node ~/.local/lib/botsman-preview/out/reset-password.js`. A server with its data folder set in a systemd override needs `BOTSMAN_DATA_DIR` set to that folder in the same way. If the folder has no owner password, the command says so and changes nothing. It also changes nothing when it can't read or write the database, and prints the reason.
 
 After too many wrong passwords the server refuses every sign-in for up to 15 minutes, the new password included. Wait, or restart the server with `systemctl --user restart botsman`.
 

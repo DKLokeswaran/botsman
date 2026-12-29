@@ -1,4 +1,5 @@
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AuthService } from "../../src/auth/auth-service.ts";
 import { resetOwnerPassword } from "../../src/auth/owner-password.ts";
@@ -52,5 +53,17 @@ describe("resetting the owner password", () => {
     db.exec("UPDATE owner SET password_hash = 'scrypt$new$hash'");
     await expect(late).rejects.toMatchObject({ status: 401 });
     expect(auth.listSessions()).toEqual([]);
+  });
+
+  it("lets no reset land between a sign-in's last password check and its new session", async () => {
+    const other = new DatabaseSync(path.join(root.root, "server.db"), { timeout: 0 });
+    const startSession = auth.startSession.bind(auth);
+    auth.startSession = (deviceName) => {
+      expect(() => other.exec("UPDATE owner SET password_hash = 'scrypt$new$hash'")).toThrow("locked");
+      return startSession(deviceName);
+    };
+    await auth.login(PASSWORD, "Phone");
+    other.close();
+    expect(auth.listSessions()).toHaveLength(1);
   });
 });

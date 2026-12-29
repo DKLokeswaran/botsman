@@ -10,6 +10,11 @@ export const SHORTEST_PASSWORD = 12;
 // The most characters an owner password may have.
 export const LONGEST_PASSWORD = 1024;
 
+// How many characters a password has, counted as the limits count them: an emoji is one, not two.
+export function passwordLength(password: string): number {
+  return [...password].length;
+}
+
 // First-run setup: the owner's password and the main bot. `cookie` asks for the session in cookies, as the web
 // dashboard does, and the reply is then a SessionInfo.
 export const SetupRequest = obj({
