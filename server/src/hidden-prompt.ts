@@ -15,8 +15,9 @@ export function openHiddenPrompt(onStop: () => never): HiddenPrompt {
   terminal.once("close", onStop);
   // Ctrl-Z does nothing, because suspending would hand the terminal, and the rest of the password, to the shell.
   terminal.on("SIGTSTP", () => {});
-  // A signal from another process, or a closed terminal, stops the way Ctrl-C does and gives the terminal back.
-  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.once(signal, () => terminal.close());
+  // A signal from another process, or a closed terminal, stops the way Ctrl-C does and gives the terminal back. The short
+  // wait first takes in a password that was just pasted, which would otherwise show and go to the shell.
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT"]) process.once(signal, () => setTimeout(() => terminal.close(), 50));
   return {
     ask: async (question) => {
       process.stdout.write(question);
