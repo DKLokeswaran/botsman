@@ -47,9 +47,9 @@ describe("folder boundary for file tools", () => {
 });
 
 describe("the command an approval shows", () => {
-  it("writes characters the owner couldn't see as their codes", () => {
-    const check = checkBoundary("host_bash", { command: "echo \u202Ehi\u2069 a\u200Bb\u00A0c \u3164 é 日本" }, "/bot");
-    expect(check).toMatchObject({ command: String.raw`{"command":"echo \u{202e}hi\u{2069} a\u{200b}b\u{a0}c \u{3164} é 日本"}` });
+  it("writes blank and right-to-left characters as their codes", () => {
+    const check = checkBoundary("host_bash", { command: "echo \u202Ehi\u2069 a\u200Bb\u00A0c \u3164 é 日本 ok\u2800# \u05D0\u0628" }, "/bot");
+    expect(check).toMatchObject({ command: String.raw`{"command":"echo \u{202e}hi\u{2069} a\u{200b}b\u{a0}c \u{3164} é 日本 ok\u{2800}# \u{5d0}\u{628}"}` });
   });
 });
 

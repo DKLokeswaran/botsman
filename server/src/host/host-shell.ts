@@ -6,6 +6,8 @@ import { daemonProgram } from "../sandbox/daemon.ts";
 
 const SYSTEM_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 const STOP_TIMEOUT_MS = 5_000;
+// What `systemctl` answers when a scope was already gone by the time it got to it.
+const NOT_LOADED = 5;
 
 // Starts the daemon from a login shell, so commands get the account's own PATH. The account's profile runs without the
 // daemon's input and output, since anything it read or printed there would break the connection.
@@ -34,6 +36,7 @@ export class HostShell {
   // The environment host commands run in, once the daemon is ready. The first command starts the daemon. A call
   // cancelled before then fails here, because the daemon's connection would still send its command.
   async env(signal: AbortSignal | undefined): Promise<RemoteExecutionEnv> {
+    signal?.throwIfAborted();
     const connection = (this.#connection ??= new Connection({ command: async () => this.#command() }));
     await unlessAborted(connection.info(), signal);
     return new RemoteExecutionEnv({ connection, id: "host", cwd: this.#homeDir });
@@ -44,8 +47,9 @@ export class HostShell {
     this.#connection?.close();
     this.#connection = undefined;
     const { status, stderr, error } = spawnSync("systemctl", ["--user", "stop", `${this.#scopes}-*.scope`], { encoding: "utf8", timeout: STOP_TIMEOUT_MS });
-    if (status !== 0) this.#log(`host shell: commands may still be running: ${error?.message ?? stderr.trim()}`);
-    return status === 0;
+    const ended = status === 0 || status === NOT_LOADED;
+    if (!ended) this.#log(`host shell: commands may still be running: ${error?.message ?? stderr.trim()}`);
+    return ended;
   }
 
   #command(): string[] {
@@ -62,7 +66,8 @@ export class HostShell {
 // Waits for the work, or fails as soon as the call is cancelled.
 async function unlessAborted<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
   if (signal === undefined) return work;
-  signal.throwIfAborted();
-  const aborted = new Promise<never>((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
-  return Promise.race([work, aborted]);
+  const { promise: aborted, reject } = Promise.withResolvers<never>();
+  const onAbort = () => reject(signal.reason);
+  signal.addEventListener("abort", onAbort, { once: true });
+  return Promise.race([work, aborted]).finally(() => signal.removeEventListener("abort", onAbort));
 }
