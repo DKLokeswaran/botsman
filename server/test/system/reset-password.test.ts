@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PASSWORD, setUpServer, startTestServer, type TestServer } from "../helpers.ts";
 
@@ -40,8 +41,8 @@ describe("the reset password command", () => {
   const env = (dataDir: string) => ({ PATH: process.env.PATH, HOME: server.root.home, BOTSMAN_DATA_DIR: dataDir });
 
   // Runs the command in a terminal, which `script` provides.
-  const inTerminal = (answers: readonly string[], dataDir = server.root.dataDir) =>
-    converse(spawn("script", ["-qec", `"${process.execPath}" "${COMMAND}"`, "/dev/null"], { env: env(dataDir) }), answers);
+  const startInTerminal = (dataDir: string) => spawn("script", ["-qec", `"${process.execPath}" "${COMMAND}"`, "/dev/null"], { env: env(dataDir) });
+  const inTerminal = (answers: readonly string[], dataDir = server.root.dataDir) => converse(startInTerminal(dataDir), answers);
 
   it("resets the password while the server runs, asking again until it is allowed and typed twice", async () => {
     await setUpServer(server);
@@ -64,6 +65,21 @@ describe("the reset password command", () => {
     expect(code).toBe(1);
     expect(output).toContain("Nothing was changed");
     await server.client.bots();
+    await server.client.login(PASSWORD);
+  });
+
+  it("changes nothing when it is stopped after the second password, while it waits for the database", async () => {
+    await setUpServer(server);
+    const writer = new DatabaseSync(path.join(server.root.dataDir, "server.db"));
+    writer.exec("BEGIN IMMEDIATE");
+    const child = startInTerminal(server.root.dataDir);
+    child.stdout.on("data", (chunk) => {
+      if (String(chunk).includes("again: ")) setTimeout(() => child.stdin.write(CTRL_C), 1000);
+    });
+    const { code, output } = await converse(child, [`${NEW_PASSWORD}\r`, `${NEW_PASSWORD}\r`]);
+    writer.close();
+    expect(code).toBe(1);
+    expect(output).toContain("Stopped.\r\nNothing was changed.");
     await server.client.login(PASSWORD);
   });
 

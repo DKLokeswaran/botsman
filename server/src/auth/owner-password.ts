@@ -1,5 +1,5 @@
 import type { Database, Row } from "../store/database.ts";
-import { transaction } from "../store/database.ts";
+import { transactionWhenFree } from "../store/database.ts";
 import { hashPassword } from "./passwords.ts";
 
 // The stored hash of the owner's password, or undefined before first-run setup.
@@ -11,7 +11,7 @@ export function ownerPasswordHash(db: Database): string | undefined {
 // Replaces the owner's password and signs out every device, together or not at all.
 export async function resetOwnerPassword(db: Database, password: string, now = Date.now()): Promise<void> {
   const hash = await hashPassword(password);
-  transaction(db, () => {
+  await transactionWhenFree(db, () => {
     db.prepare("UPDATE owner SET password_hash = ? WHERE id = 1").run(hash);
     db.prepare("UPDATE sessions SET revoked_at = ? WHERE revoked_at IS NULL").run(now);
   });
