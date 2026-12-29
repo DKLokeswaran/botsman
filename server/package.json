@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node src/main.ts",
     "backup": "node src/backup-cli.ts",
+    "reset-password": "node src/reset-password-cli.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json"
   },

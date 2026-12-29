@@ -172,6 +172,20 @@ A backup is written to `<name>.partial` and renamed only once complete. Each bac
 
 Leaving `secret.key` out means a stolen backup can't decrypt provider keys. It also means a restore onto a new server needs the keys entered again, unless the owner keeps their own copy of `secret.key`.
 
+## Forgotten password
+
+The owner password can't be read back, because the server keeps only a hash of it. Set a new one on the server, as the user the server runs as, in a terminal:
+
+```bash
+~/.local/lib/botsman/node ~/.local/lib/botsman/out/reset-password.js
+```
+
+It asks for the new password twice without showing it, with the same length limits as first-run setup. Then it replaces the password and signs out every device, so each one signs in again with the new password. Open connections close within a minute. Bots, chats, and provider keys stay as they are, and the server can keep running.
+
+For a preview server: `BOTSMAN_DATA_DIR=~/.botsman-preview ~/.local/lib/botsman-preview/node ~/.local/lib/botsman-preview/out/reset-password.js`. A server with its data folder set in a systemd override needs `BOTSMAN_DATA_DIR` set to that folder in the same way. If the folder has no owner password, the command says so and changes nothing.
+
+After too many wrong passwords the server refuses every sign-in for up to 15 minutes, the new password included. Wait, or restart the server with `systemctl --user restart botsman`.
+
 ## Restore
 
 1. Stop the server: `systemctl --user stop botsman`.

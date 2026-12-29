@@ -9,7 +9,15 @@ export function SignInScreen({ app, client }: { app: AppController; client: Bots
   const form = useSignInForm(client);
   return (
     <EntryCard title="Sign in" lede={`Enter the owner password for ${client.baseUrl}.`} error={form.error} onSubmit={form.submit}>
-      <Field label="Owner password" type="password" value={form.password} onChange={(event) => form.setPassword(event.target.value)} autoComplete="current-password" autoFocus />
+      <Field
+        label="Owner password"
+        type="password"
+        value={form.password}
+        onChange={(event) => form.setPassword(event.target.value)}
+        autoComplete="current-password"
+        autoFocus
+        hint="Forgot your password? Reset it on the server. The steps are in the server guide, docs/operations/server.md."
+      />
       <div className="flex gap-2">
         <Button type="submit" variant="primary" className="flex-1" disabled={!form.ready}>
           Sign in

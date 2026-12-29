@@ -7,10 +7,13 @@ export type SetupStatus = Static<typeof SetupStatus>;
 // The fewest characters an owner password may have.
 export const SHORTEST_PASSWORD = 12;
 
+// The most characters an owner password may have.
+export const LONGEST_PASSWORD = 1024;
+
 // First-run setup: the owner's password and the main bot. `cookie` asks for the session in cookies, as the web
 // dashboard does, and the reply is then a SessionInfo.
 export const SetupRequest = obj({
-  password: str({ minLength: SHORTEST_PASSWORD, maxLength: 1024 }),
+  password: str({ minLength: SHORTEST_PASSWORD, maxLength: LONGEST_PASSWORD }),
   deviceName: str({ minLength: 1, maxLength: 100 }),
   mainBot: BotCreate,
   cookie: opt(bool()),
@@ -18,7 +21,7 @@ export const SetupRequest = obj({
 export type SetupRequest = Static<typeof SetupRequest>;
 
 export const LoginRequest = obj({
-  password: str({ minLength: 1, maxLength: 1024 }),
+  password: str({ minLength: 1, maxLength: LONGEST_PASSWORD }),
   deviceName: str({ minLength: 1, maxLength: 100 }),
   cookie: opt(bool()),
 });

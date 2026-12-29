@@ -11,7 +11,14 @@ export function SignInScreen({ app, client }: { app: AppController; client: Bots
   const form = useSignInForm(client);
   return (
     <EntryCard title="Sign in" lede={`Enter the owner password for ${client.baseUrl}.`} error={form.error}>
-      <Field label="Owner password" value={form.password} onChangeText={form.setPassword} secureTextEntry onSubmitEditing={form.submit} />
+      <Field
+        label="Owner password"
+        value={form.password}
+        onChangeText={form.setPassword}
+        secureTextEntry
+        onSubmitEditing={form.submit}
+        hint="Forgot your password? Reset it on the server. The steps are in the server guide, docs/operations/server.md."
+      />
       <View style={styles.row}>
         <Button label="Sign in" variant="primary" grow disabled={!form.ready} onPress={form.submit} />
         {app.canChangeServer ? <Button label="Change server" onPress={() => void app.changeServer()} /> : null}

@@ -84,7 +84,7 @@ Botsman doesn't load skills from repos cloned into a bot's folder. The bot's ski
 | `conversations` | Bot-to-bot exchanges, channels, and the loop limit. |
 | `tools` | The `memory` tool, web, messaging, and main bot tools, including `host_bash`. Skills and MCP adapters. |
 | `alerts` | Decides which events alert, and streams them to apps. |
-| `auth` | The owner's password, device sessions, and access and refresh tokens. |
+| `auth` | The owner's password and its reset, device sessions, and access and refresh tokens. |
 | `bots` | The bot registry, folder rules, and creating, editing, and deleting bots. |
 | `providers` | pi-ai's credential store over `server.db`, the provider list, sign-ins, the sync of each provider's models from `pi.dev`, and the models the owner selected. |
 | `backup` | Nightly backups and the backup command. |
@@ -253,6 +253,12 @@ The apps have no permanent erase in v1. That is done on the server by hand.
 ## Exposure
 
 The server does not care whether its address is on a tailnet or the public internet. It requires HTTPS and treats every deployment as reachable by strangers: rate-limited login, and revocable refresh tokens. TLS comes from Tailscale, a reverse proxy such as Caddy, or certificate files given to the server. The server listens on `127.0.0.1` by default and refuses any request that didn't arrive over TLS, judged from its own TLS or a trusted proxy's `X-Forwarded-Proto`. Login allows 10 wrong passwords per address and 30 in all every 15 minutes. Each attempt is counted before the password is checked, so parallel guesses can't slip under the caps, and any outcome other than a wrong password gives its count back. The overall cap stops a local process that fakes `X-Forwarded-For` from posing as many addresses. The cost is that a stranger who keeps sending wrong passwords blocks new sign-ins for as long as they keep it up. Devices already signed in keep working, because refreshing a token is not a sign-in. Setup has its own limit of 10 attempts per address every 15 minutes. Access tokens last 15 minutes and refresh tokens 60 days from their last use; each refresh replaces the refresh token. Both WebSockets recheck the device's session every minute, so a revoked device loses them, and refuse any client message over 64 KiB. See [running the server](../operations/server.md).
+
+### Forgotten password
+
+A forgotten owner password is reset with a command run on the server, and nowhere else. Whoever can run it can already read the server's files, so it gives nobody new power, and it works when no device is signed in. The reset signs out every device, in case someone else knew the old password. The sign-in screens say that the reset happens on the server.
+
+The apps offer no reset from a signed-in device, because anyone holding an unlocked phone could then take over the server. There is no recovery code, which would be one more secret to lose, and no reset by email, which would need a mail service. The steps are in [running the server](../operations/server.md#forgotten-password).
 
 ## To settle during the build
 

@@ -96,7 +96,7 @@ One owner per server. Anyone else who wants Botsman runs their own server. The p
 
 ### Account and servers
 
-- ACC-1. The owner signs in with a password and stays signed in with a refresh token, which can be revoked.
+- ACC-1. The owner signs in with a password and stays signed in with a refresh token, which can be revoked. A forgotten password is reset with a command on the server, which signs out every device.
 - ACC-2. The apps connect to any HTTPS address, on a tailnet or the public internet. The owner can save several servers.
 - ACC-3. The server requires HTTPS and rate-limits login.
 - ACC-4. The owner connects model providers in the app, during setup, from Settings, or from the model picker. Keys and sign-ins are stored only on the server, encrypted, and cannot be viewed after saving.

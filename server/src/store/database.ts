@@ -183,6 +183,11 @@ export function openDatabaseReadOnly(file: string): Database {
   return new DatabaseSync(file, { readOnly: true, timeout: 5000 });
 }
 
+// Opens server.db for changes without bringing its schema up to date, so a server already running on it is not disturbed.
+export function openDatabaseAsIs(file: string): Database {
+  return new DatabaseSync(file, { timeout: 5000 });
+}
+
 function migrate(db: Database): void {
   const current = Number((db.prepare("PRAGMA user_version").get() as Row).user_version);
   for (let version = current; version < MIGRATIONS.length; version++) {
