@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -41,7 +41,7 @@ describe("the reset password command", () => {
   const env = (dataDir: string) => ({ PATH: process.env.PATH, HOME: server.root.home, BOTSMAN_DATA_DIR: dataDir });
 
   // Runs the command in a terminal, which `script` provides.
-  const startInTerminal = (dataDir: string) => spawn("script", ["-qec", `"${process.execPath}" "${COMMAND}"`, "/dev/null"], { env: env(dataDir) });
+  const startInTerminal = (dataDir: string) => spawn("script", ["-qec", `exec "${process.execPath}" "${COMMAND}"`, "/dev/null"], { env: env(dataDir) });
   const inTerminal = (answers: readonly string[], dataDir = server.root.dataDir) => converse(startInTerminal(dataDir), answers);
 
   it("resets the password while the server runs, asking again until it is allowed and typed twice", async () => {
@@ -80,6 +80,25 @@ describe("the reset password command", () => {
     writer.close();
     expect(code).toBe(1);
     expect(output).toContain("Stopped.\r\nNothing was changed.");
+    await server.client.login(PASSWORD);
+  });
+
+  it.each(["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT"] as const)("stops cleanly on %s during a paste, even when it is sent twice", async (signal) => {
+    await setUpServer(server);
+    const child = startInTerminal(server.root.dataDir);
+    child.stdout.once("data", () => {
+      // `script` has one child, which is the command.
+      const command = Number(readFileSync(`/proc/${child.pid}/task/${child.pid}/children`, "utf8"));
+      setTimeout(() => {
+        child.stdin.write(`${NEW_PASSWORD}\r${NEW_PASSWORD}\r`);
+        process.kill(command, signal);
+        setTimeout(() => process.kill(command, signal), 10);
+      }, 500);
+    });
+    const { code, output } = await converse(child, []);
+    expect(code).toBe(1);
+    expect(output).toContain("Stopped.\r\nNothing was changed.");
+    expect(output).not.toContain(NEW_PASSWORD);
     await server.client.login(PASSWORD);
   });
 
