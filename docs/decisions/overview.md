@@ -143,7 +143,7 @@ Its main parts:
 | `StreamConnection` | The live socket. It reconnects with a growing delay, pings to notice a silent drop, and asks each stream for what it missed. `resync` asks a stream for a fresh snapshot after an update fails its check, at most once every 10 seconds. |
 | `ChatController` | One bot's chat. A sent message shows at once as pending, and a failed one stays with Retry and Discard. A pending message clears once the server has accepted it and the chat shows its text, so an earlier message with the same text can't hide a send that then fails. A retry reuses the request id, so the server can't run it twice. Live patches fold onto the waiting state while it waits to redraw. |
 | `chatItems` | Turns a chat's state into the list both apps draw: replies with their tool calls and results inside them, then what is live, queued, and pending. |
-| `offeredSendModes` | The send rule: Send while idle, Queue or Steer while busy. |
+| `offeredSendModes`, `currentSendMode` | [The send rule](conversations.md#sending-in-the-owners-chat): Send while idle, Steer or Queue while busy, with Steer as the default. |
 | Screen hooks | Each screen's state and actions, such as the message box, the memory and note editors, the new-bot form, signed-in devices, and the background status. Both apps call the same hook and pass in only what differs, such as how to move to another screen. |
 
 The `pc-ui` package holds the Windows and web screens, and Android builds its own on the same hooks.

@@ -1,23 +1,24 @@
-import { type ChatController, modelChipLabel, type SendMode, type SlashCommand, type SlashScreen, type Bot, type ChatSettings } from "@botsman/client-core";
+import { type ChatController, modelChipLabel, type SlashCommand, type SlashScreen, type Bot, type ChatSettings } from "@botsman/client-core";
 import { useComposer, useModels } from "@botsman/client-core/react";
-import { ICONS, SEND_ARROW, STOP_SQUARE } from "@botsman/tokens";
+import { ICONS, MENU_ARROW, SEND_ARROW, STOP_SQUARE } from "@botsman/tokens";
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MarkIcon } from "./avatar.tsx";
 import { memoryHref, notesHref } from "../use-route.ts";
 import { ModelPicker } from "./model-picker.tsx";
 import { Button } from "./ui/button.tsx";
 
-// Where the owner writes. Enter sends in the first offered mode, and Shift+Enter starts a new line. A message starting
-// with / offers commands. Below the text: the attach and image buttons, the model chip that opens the model picker, and Send, or Queue, Steer, and Stop while the bot works.
-export function Composer({ chat, bot, settings, sendModes, busy }: { chat: ChatController; bot: Bot; settings: ChatSettings; sendModes: SendMode[]; busy: boolean }) {
-  const { text, setText, label, placeholder, matches, empty, send, command, stop, replyChip, cancelReply } = useComposer(chat, bot.name, busy, (screen, botId) => (window.location.hash = screenHref(screen, botId)));
+// Where the owner writes. Enter does what the send button does, and Shift+Enter starts a new line. A message starting
+// with / offers commands. Below the text: the attach and image buttons, the model chip that opens the model picker, and Send, or Steer with its menu and Stop while the bot works.
+export function Composer({ chat, bot, settings }: { chat: ChatController; bot: Bot; settings: ChatSettings }) {
+  const composing = useComposer(chat, bot.name, (screen, botId) => (window.location.hash = screenHref(screen, botId)));
+  const { text, setText, label, placeholder, matches, send, command, replyChip, cancelReply } = composing;
   const [picking, setPicking] = useState(false);
   const { models } = useModels();
-  const grow = useAutoGrow(text);
+  const input = useAutoGrow(text);
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
     event.preventDefault();
-    send(sendModes[0]!);
+    send();
   };
 
   const box = useCloseOnOutside(picking, () => setPicking(false));
@@ -31,7 +32,7 @@ export function Composer({ chat, bot, settings, sendModes, busy }: { chat: ChatC
         value={text}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={onKeyDown}
-        ref={grow}
+        ref={input}
         rows={1}
         placeholder={placeholder}
         aria-label={label}
@@ -44,7 +45,7 @@ export function Composer({ chat, bot, settings, sendModes, busy }: { chat: ChatC
         <button type="button" aria-expanded={picking} onClick={() => setPicking(!picking)} className="truncate rounded-md bg-muted px-2.5 py-1.5 text-xs font-semibold hover:bg-accent">
           {modelChipLabel(settings, models)}
         </button>
-        <SendButtons busy={busy} sendModes={sendModes} empty={empty} send={send} stop={stop} />
+        <SendButtons composing={composing} onPicked={() => input.current?.focus()} />
       </div>
     </div>
   );
@@ -65,28 +66,52 @@ function ReplyChip({ text, onCancel }: { text: string | undefined; onCancel: () 
   );
 }
 
-// Send while the bot is idle. While it works: Queue and Steer where the chat offers them, and Stop.
-function SendButtons({ busy, sendModes, empty, send, stop }: { busy: boolean; sendModes: SendMode[]; empty: boolean; send: Composing["send"]; stop: Composing["stop"] }) {
+// Send while the bot is idle. While it works: Steer or Queue, and Stop.
+function SendButtons({ composing, onPicked }: { composing: Composing; onPicked: () => void }) {
+  const { busy, empty, send, sendLabel, stop } = composing;
   return busy ? (
     <>
-      {sendModes.includes("queue") ? (
-        <Button variant="text" disabled={empty} onClick={() => send("queue")}>
-          Queue
-        </Button>
-      ) : null}
-      {sendModes.includes("steer") ? (
-        <Button disabled={empty} onClick={() => send("steer")}>
-          Steer
-        </Button>
-      ) : null}
+      <SendMenuButton composing={composing} onPicked={onPicked} />
       <Button variant="danger" disabled={stop.busy} onClick={() => void stop.run()}>
         <span aria-hidden className="bg-current" style={{ width: STOP_SQUARE.size, height: STOP_SQUARE.size, borderRadius: STOP_SQUARE.corner }} /> Stop
       </Button>
     </>
   ) : (
-    <button type="button" aria-label="Send" disabled={empty} onClick={() => send("send")} className="flex size-9 items-center justify-center rounded-md bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-40">
+    <button type="button" aria-label={sendLabel} disabled={empty} onClick={send} className="flex size-9 items-center justify-center rounded-md bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-40">
       <MarkIcon paths={SEND_ARROW.paths} size={18} stroke={SEND_ARROW.stroke} />
     </button>
+  );
+}
+
+// Sends in the current mode. The arrow beside it opens a menu that switches the mode without sending.
+function SendMenuButton({ composing, onPicked }: { composing: Composing; onPicked: () => void }) {
+  const { empty, send, sendLabel, choices, pickMode } = composing;
+  const [open, setOpen] = useState(false);
+  const box = useCloseOnOutside(open, () => setOpen(false));
+  const pick = (mode: Composing["choices"][number]["mode"]) => {
+    pickMode(mode);
+    setOpen(false);
+    onPicked();
+  };
+  return (
+    <div ref={box} className="relative flex gap-px" onKeyDown={(event) => event.key === "Escape" && setOpen(false)}>
+      <Button variant="primary" className="rounded-r-none" disabled={empty} onClick={send}>
+        {sendLabel}
+      </Button>
+      <Button variant="primary" className="rounded-l-none px-2" aria-label="Change how to send" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <MarkIcon paths={MENU_ARROW.paths} size={MENU_ARROW.size} stroke={MENU_ARROW.stroke} />
+      </Button>
+      {open ? (
+        <div role="menu" aria-label="How to send" className="absolute right-0 bottom-full z-10 mb-2 flex w-56 flex-col rounded-lg border border-border bg-card p-1">
+          {choices.map((choice) => (
+            <button key={choice.mode} type="button" role="menuitemradio" aria-checked={choice.chosen} onClick={() => pick(choice.mode)} className={`flex flex-col rounded-md px-2.5 py-2 text-left hover:bg-accent ${choice.chosen ? "bg-accent" : ""}`}>
+              <span className={`text-sm font-semibold ${choice.chosen ? "text-primary" : ""}`}>{choice.label}</span>
+              <span className="text-xs text-muted-foreground">{choice.note}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

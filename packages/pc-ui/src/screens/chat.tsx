@@ -10,7 +10,7 @@ import { botInfoHref } from "../use-route.ts";
 // One bot's chat with the owner. `messageId` opens it at a message, such as a routine result.
 export function ChatScreen({ botId, messageId }: { botId: string; messageId?: string | undefined }) {
   const bot = useBot(botId);
-  const { chat, state, items, sendModes, busy, reconnecting, subtitle, problem } = useChat(botId);
+  const { chat, state, items, reconnecting, subtitle, problem } = useChat(botId);
   const focus = useFocusMessage(chat, messageId, items);
   const scroller = useStickToBottom(items, focus.found ? messageId : undefined);
 
@@ -43,7 +43,7 @@ export function ChatScreen({ botId, messageId }: { botId: string; messageId?: st
             ) : null}
           </p>
         )}
-        <Composer chat={chat} bot={bot} settings={state.settings} sendModes={sendModes} busy={busy} />
+        <Composer chat={chat} bot={bot} settings={state.settings} />
       </div>
     </section>
   );

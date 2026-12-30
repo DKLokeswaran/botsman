@@ -2,7 +2,7 @@ import type { ChatEvent, ChatHistoryPage, ChatSettings, ChatSettingsUpdate, Chat
 import { API, apiPath, chatStream } from "@botsman/protocol";
 import { applyLivePatch, expectedHashes, hashesMatch, type TextHashes } from "./live-patch.ts";
 import { addPending, applyChatEvent, applyChatSnapshot, applyHistoryPage, type ChatState, dropPending, emptyChat, failPending, markSent, withLive } from "./chat-state.ts";
-import { defaultSendMode, type SendMode } from "./send-rule.ts";
+import { currentSendMode, isBusy, type SendMode } from "./send-rule.ts";
 import type { Session } from "./session.ts";
 import { Store } from "./store.ts";
 import type { StreamConnection, StreamMessage } from "./stream-connection.ts";
@@ -29,6 +29,8 @@ export class ChatController {
   readonly botId: string;
   readonly state = new Store<ChatState>(emptyChat);
   readonly replyTo = new Store<ReplyQuote | null>(null);
+  // The way of sending the owner picked for the next message. It lasts until they send, the reply ends, or they leave the chat.
+  readonly pickedMode = new Store<SendMode | null>(null);
   readonly #session: Session;
   readonly #connection: StreamConnection;
   readonly #newRequestId: () => string;
@@ -44,6 +46,9 @@ export class ChatController {
     this.#session = session;
     this.#connection = connection;
     this.#newRequestId = newRequestId;
+    this.state.subscribe(() => {
+      if (!isBusy(this.state.get().live)) this.pickedMode.set(null);
+    });
   }
 
   // Follows the chat while at least one screen shows it.
@@ -54,8 +59,10 @@ export class ChatController {
     return () => this.#unwatch();
   }
 
-  // Sends a message. Without a mode it uses the one that fits the bot's state. The text shows at once as pending.
-  async send(text: string, mode: SendMode = defaultSendMode(this.state.get().live)): Promise<void> {
+  // Sends a message in the owner's picked mode, or the default for the bot's state. The text shows at once as pending.
+  async send(text: string): Promise<void> {
+    const mode = currentSendMode(this.state.get().live, this.pickedMode.get());
+    this.pickedMode.set(null);
     const requestId = this.#newRequestId();
     this.state.update((state) => addPending(state, { requestId, text, mode, sent: false, failed: undefined }));
     await this.#post(requestId, text, mode);
@@ -210,6 +217,7 @@ export class ChatController {
     if (this.#watchers > 0) return;
     this.#unsubscribe?.();
     this.#unsubscribe = undefined;
+    this.pickedMode.set(null);
     this.#dropWaitingLive();
   }
 }

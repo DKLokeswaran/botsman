@@ -1,6 +1,6 @@
 import type { Approval, Bot, ChatEvent, ChatMessage } from "@botsman/protocol";
 import { expect, test } from "vitest";
-import { addPending, markSent, chatItems, chatSubtitle, contextTokens, formatCost, formatCountdown, formatMessageTime, formatTokens, toolSummary, applyChatEvent as applyEvent, applyHistoryPage, applyServerEvent, defaultSendMode, emptyChat, emptyServerState, offeredSendModes, sortBots, type ChatState } from "../src/index.ts";
+import { addPending, markSent, chatItems, chatSubtitle, contextTokens, formatCost, formatCountdown, formatMessageTime, formatTokens, toolSummary, applyChatEvent as applyEvent, applyHistoryPage, applyServerEvent, currentSendMode, emptyChat, emptyServerState, messageHint, offeredSendModes, sendChoices, sortBots, type ChatState } from "../src/index.ts";
 
 // Applies an event the test expects to fit.
 const applyChatEvent = (state: ChatState, event: ChatEvent) => applyEvent(state, event)!;
@@ -8,11 +8,25 @@ const user = (id: string, text: string): ChatMessage => ({ type: "user", id, at:
 const bot = (id: string, name: string, isMain = false) => ({ id, name, isMain }) as Bot;
 const approval = (id: string, status: Approval["status"], createdAt = 0) => ({ id, botId: "b1", status, createdAt }) as Approval;
 
-test("offers Send while idle, and Queue or Steer while busy or compacting", () => {
+test("offers Send while idle, and Steer or Queue while busy or compacting", () => {
   expect(offeredSendModes({ running: false, compacting: false })).toEqual(["send"]);
-  expect(offeredSendModes({ running: true, compacting: false })).toEqual(["queue", "steer"]);
-  expect(offeredSendModes({ running: false, compacting: true })).toEqual(["queue", "steer"]);
-  expect(defaultSendMode({ running: true, compacting: false })).toBe("queue");
+  expect(offeredSendModes({ running: true, compacting: false })).toEqual(["steer", "queue"]);
+  expect(offeredSendModes({ running: false, compacting: true })).toEqual(["steer", "queue"]);
+});
+
+test("steers a busy bot unless the owner picked Queue, and only sends to an idle one", () => {
+  const busy = { running: true, compacting: false };
+  const idle = { running: false, compacting: false };
+  expect(currentSendMode(busy, null)).toBe("steer");
+  expect(currentSendMode(busy, "queue")).toBe("queue");
+  expect(currentSendMode(idle, "queue")).toBe("send");
+  expect(sendChoices(busy, "queue").map(({ label, chosen }) => [label, chosen])).toEqual([["Steer", false], ["Queue", true]]);
+});
+
+test("the message box says what the send button will do", () => {
+  expect(messageHint("send", "Atlas")).toBe("Message Atlas");
+  expect(messageHint("steer", "Atlas")).toBe("Steer the reply");
+  expect(messageHint("queue", "Atlas")).toBe("Queue a message");
 });
 
 test("a message that arrives twice is kept once", () => {

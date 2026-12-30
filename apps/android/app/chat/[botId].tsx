@@ -17,7 +17,7 @@ export default function ChatScreen() {
   const { botId, message } = useLocalSearchParams<{ botId: string; message?: string }>();
   const { colors } = useTheme();
   const bot = useBot(botId);
-  const { chat, state, items, sendModes, busy, reconnecting, subtitle, problem } = useChat(botId);
+  const { chat, state, items, reconnecting, subtitle, problem } = useChat(botId);
   const focus = useFocusMessage(chat, message, items);
   const list = useScrollToFocus(focus.index);
 
@@ -51,7 +51,7 @@ export default function ChatScreen() {
         />
         {problem === undefined ? null : <ProblemBox problem={problem} />}
         <View style={styles.composer}>
-          <Composer chat={chat} bot={bot} settings={state.settings} sendModes={sendModes} busy={busy} />
+          <Composer chat={chat} bot={bot} settings={state.settings} />
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
