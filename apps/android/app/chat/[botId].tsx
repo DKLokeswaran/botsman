@@ -1,8 +1,8 @@
 import type { Bot, ChatItem, ModelProblem } from "@botsman/client-core";
 import { useBot, useChat, useFocusMessage } from "@botsman/client-core/react";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
-import { useEffect, useRef } from "react";
-import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useRef } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -17,9 +17,11 @@ export default function ChatScreen() {
   const { botId, message } = useLocalSearchParams<{ botId: string; message?: string }>();
   const { colors } = useTheme();
   const bot = useBot(botId);
-  const { chat, state, items, sendModes, busy, reconnecting, subtitle, problem } = useChat(botId);
+  const { chat, state, items, reconnecting, subtitle, problem } = useChat(botId);
   const focus = useFocusMessage(chat, message, items);
   const list = useScrollToFocus(focus.index);
+  // A screen opened over the chat keeps it mounted, but the owner has left it.
+  useFocusEffect(useCallback(() => () => chat.dropPickedMode(), [chat]));
 
   if (bot === undefined) return <Text style={[styles.missing, { color: colors.mutedForeground }]}>This bot no longer exists.</Text>;
   return (
@@ -51,7 +53,7 @@ export default function ChatScreen() {
         />
         {problem === undefined ? null : <ProblemBox problem={problem} />}
         <View style={styles.composer}>
-          <Composer chat={chat} bot={bot} settings={state.settings} sendModes={sendModes} busy={busy} />
+          <Composer chat={chat} bot={bot} settings={state.settings} />
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

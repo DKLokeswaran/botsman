@@ -299,13 +299,32 @@ describe("chat", () => {
     const unwatch = chat.watch();
     await chat.send("slow 3000");
     const busy = await until(chat.state, (state) => state.live.running && state.live.streamingText.length > 0);
-    expect(offeredSendModes(busy.live)).toEqual(["queue", "steer"]);
+    expect(offeredSendModes(busy.live)).toEqual(["steer", "queue"]);
 
+    chat.pickedMode.set("queue");
     await chat.send("after the reply");
     await until(chat.state, (state) => state.live.queued.some((queued) => queued.text === "after the reply") && state.pending.length === 0);
 
     await chat.stop();
     await until(chat.state, (state) => !state.live.running && state.live.queued.length === 0);
+    unwatch();
+  });
+
+  it("goes back to Steer when a waiting message starts the next reply at once", async () => {
+    const chat = rig.client.chat(mainId);
+    const unwatch = chat.watch();
+    await chat.send("slow 400");
+    await until(chat.state, (state) => state.live.running && state.live.streamingText.length > 0);
+    chat.pickedMode.set("queue");
+    await chat.send("slow 3000");
+    await until(chat.state, (state) => state.live.queued.length === 1);
+
+    chat.pickedMode.set("queue");
+    await until(chat.state, (state) => state.live.running && state.live.queued.length === 0 && state.live.streamingText.length > 0);
+    expect(chat.pickedMode.get()).toBeNull();
+
+    await chat.stop();
+    await until(chat.state, (state) => !state.live.running);
     unwatch();
   });
 

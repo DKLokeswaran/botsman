@@ -28,5 +28,8 @@ export const ICONS: Record<"attach" | "image", readonly string[]> = {
 // The send button's arrow, on the same grid as the marks. It is drawn heavier than the toolbar icons.
 export const SEND_ARROW = { paths: ["M12 19V5M5 12l7-7 7 7"], stroke: 2.2 } as const;
 
+// The arrow that opens the send button's menu, on the same grid.
+export const MENU_ARROW = { paths: ["M6 9l6 6 6-6"], stroke: 2.2, size: 16 } as const;
+
 // The square on the Stop button, in pixels. It is filled with the button's text colour.
 export const STOP_SQUARE = { size: 10, corner: 1 } as const;

@@ -1,4 +1,4 @@
-import { type ChatController, modelChipLabel, type SendMode, type SlashCommand, type SlashScreen, type Bot, type ChatSettings } from "@botsman/client-core";
+import { type ChatController, modelChipLabel, type SlashCommand, type SlashScreen, type Bot, type ChatSettings } from "@botsman/client-core";
 import { useComposer, useModels } from "@botsman/client-core/react";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -8,16 +8,18 @@ import { ICONS, SEND_ARROW, STOP_SQUARE } from "@botsman/tokens";
 import { MarkIcon } from "../ui/avatar";
 import { Button } from "../ui/button";
 import { ModelSheet } from "../ui/model-sheet";
+import { SendMenuButton } from "./send-menu-button";
 
 // Where the owner writes. A message starting with / offers commands. Below the text: the attach and image buttons, the
-// model chip that opens the model picker, and Send, or Queue, Steer, and Stop while the bot works.
-export function Composer({ chat, bot, settings, sendModes, busy }: { chat: ChatController; bot: Bot; settings: ChatSettings; sendModes: SendMode[]; busy: boolean }) {
+// model chip that opens the model picker, and Send, or Steer with its menu and Stop while the bot works.
+export function Composer({ chat, bot, settings }: { chat: ChatController; bot: Bot; settings: ChatSettings }) {
   const { colors } = useTheme();
   const { models } = useModels();
   const [picking, setPicking] = useState(false);
   // The box grows with the text up to 40% of the screen, then scrolls.
   const maxHeight = useWindowDimensions().height * 0.4;
-  const { text, setText, label, placeholder, matches, empty, send, command, stop, replyChip, cancelReply } = useComposer(chat, bot.name, busy, openScreen);
+  const composing = useComposer(chat, bot.name, openScreen);
+  const { text, setText, label, placeholder, busy, matches, empty, send, sendLabel, command, stop, replyChip, cancelReply } = composing;
 
   return (
     <View style={[styles.composer, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -43,7 +45,7 @@ export function Composer({ chat, bot, settings, sendModes, busy }: { chat: ChatC
           </Text>
         </Pressable>
         {busy ? null : (
-          <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={empty} onPress={() => send("send")} style={[styles.send, { backgroundColor: colors.primary, opacity: empty ? 0.4 : 1 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={sendLabel} disabled={empty} onPress={send} style={[styles.send, { backgroundColor: colors.primary, opacity: empty ? 0.4 : 1 }]}>
             <MarkIcon paths={SEND_ARROW.paths} size={18} color={colors.primaryForeground} stroke={SEND_ARROW.stroke} />
           </Pressable>
         )}
@@ -51,8 +53,7 @@ export function Composer({ chat, bot, settings, sendModes, busy }: { chat: ChatC
       {busy ? (
         // While the bot works, its buttons get their own row, so they never crowd the model chip on a phone.
         <View style={styles.busyRow}>
-          {sendModes.includes("queue") ? <Button label="Queue" variant="text" disabled={empty} onPress={() => send("queue")} /> : null}
-          {sendModes.includes("steer") ? <Button label="Steer" disabled={empty} onPress={() => send("steer")} /> : null}
+          <SendMenuButton composing={composing} />
           <Button label="Stop" icon={StopSquare} variant="danger" disabled={stop.busy} onPress={() => void stop.run()} />
         </View>
       ) : null}
