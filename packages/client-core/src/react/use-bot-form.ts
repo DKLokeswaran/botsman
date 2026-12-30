@@ -2,7 +2,7 @@ import { type Avatar, type Bot, BotLimits, type BotUpdate, type PermissionMode }
 import { useState } from "react";
 import { approvalWaitChoices, botNameProblem, PERMISSION_MODES, permissionNote, photoAvatar } from "../bot-settings.ts";
 import { useBotsmanClient } from "./client-context.tsx";
-import { useBot } from "./use-server-state.ts";
+import { useBot, useServerState } from "./use-server-state.ts";
 import { useAction } from "./use-action.ts";
 
 // The name and description form on bot info. Save shows once something changed, and spaces around the text don't count
@@ -19,15 +19,24 @@ export function useBotNameForm(bot: Bot) {
   return { name, setName, description, setDescription, limits: BotLimits, changed, ready, error: problem ?? save.error, submit: () => void (ready && save.run()) };
 }
 
-// Bot settings: the bot, the permission modes to choose from and what the chosen one does, the approval waits, and changing a setting. The
-// bot is undefined once it is deleted.
+// Bot settings: the bot, the permission modes to choose from and what the chosen one does, the approval waits, and changing a
+// setting. The host shell is there for the main bot only. The bot is undefined once it is deleted.
 export function useBotSettings(botId: string) {
   const client = useBotsmanClient();
   const bot = useBot(botId);
   const save = useAction((change: BotUpdate) => client.updateBot(botId, change));
+  const { hostShell } = useServerState();
+  const saveHostShell = useAction((on: boolean) => client.setHostShell(on));
   const modes = PERMISSION_MODES.map((option): { value: PermissionMode; label: string } => ({ value: option.mode, label: option.label }));
   const shown = bot === undefined ? { modeNote: "", waits: [] } : { modeNote: permissionNote(bot.permissionMode), waits: approvalWaitChoices(bot.approvalWaitMs) };
-  return { bot, modes, ...shown, change: (update: BotUpdate) => void save.run(update), error: save.error };
+  return {
+    bot,
+    modes,
+    ...shown,
+    change: (update: BotUpdate) => void save.run(update),
+    hostShell: bot?.isMain ? { on: hostShell.on, change: (on: boolean) => void saveHostShell.run(on) } : undefined,
+    error: save.error ?? saveHostShell.error,
+  };
 }
 
 // The bot's picture: choosing a mark, going back to the initial with null, or uploading a photo. `upload` takes the

@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { type Alert, type Approval, type Bot, type ChatMessage, routineIdOfConversation, SERVER_STREAM, type StreamEvent } from "@botsman/protocol";
+import { type Alert, type Approval, type Bot, type ChatMessage, type HostShellSetting, routineIdOfConversation, SERVER_STREAM, type StreamEvent } from "@botsman/protocol";
 import type { Provider } from "@earendil-works/pi-ai";
 import { type AlertText, type ApprovalNames, replyFailureText } from "./alerts/alert-text.ts";
 import { AuthService } from "./auth/auth-service.ts";
@@ -10,8 +10,10 @@ import { BotRegistry } from "./bots/bot-registry.ts";
 import { BotService } from "./bots/bot-service.ts";
 import { type Config, dataPaths } from "./config.ts";
 import { Engine } from "./engine/engine.ts";
+import { ApiError } from "./errors.ts";
 import { ChatFeed } from "./events/chat-feed.ts";
 import { StreamHub } from "./events/stream-hub.ts";
+import { HostShell } from "./host/host-shell.ts";
 import { MemoryFiles } from "./memory/memory-files.ts";
 import { MemoryEdits } from "./memory/memory-edits.ts";
 import { NotesStore } from "./notes/notes-store.ts";
@@ -33,6 +35,7 @@ import { UsageLog } from "./usage/usage-log.ts";
 import { LatestRelease } from "./release/latest-release.ts";
 import { openDatabase, readSetting, writeSetting, type Database } from "./store/database.ts";
 import { AlertSettingsStore } from "./store/alert-settings.ts";
+import { HostShellSettingStore } from "./store/host-shell-setting.ts";
 import { SecretBox } from "./store/secret-box.ts";
 
 export const ALERTS_STREAM = "alerts";
@@ -134,6 +137,7 @@ export async function createServices(config: Config, options: ServiceOptions = {
   const notes = new NotesStore(db, paths.botDir);
   const approvalStore = new ApprovalStore(db, Date.now, () => alertSettings.wants("approval"));
   const sandbox = new SandboxManager({ skillsDir: paths.skillsDir, agentsDir: path.join(config.homeDir, ".agents") });
+  const { hostShell, hostShellSetting } = createHostShell(config, db, log);
   const providersChanged = () => publish({ type: "providers_changed" });
   const credentials = new SealedCredentialStore(db, box, providersChanged);
   const { catalog, modelSync } = createModelCatalog({ db, credentials, providersChanged, log, options });
@@ -159,9 +163,10 @@ export async function createServices(config: Config, options: ServiceOptions = {
 
   // The engine calls into routines, which need the engine, so the engine reaches them through this late binding.
   const routineCalls: RoutineCalls = { service: undefined };
-  const engine = createEngine({ paths, catalog, registry, sandbox, policy, notes, memoryFiles, memoryEdits, feed, activity, log, cacheLifetimeMs: options.cacheLifetimeMs, routines: routineCalls });
+  const engine = createEngine({ paths, catalog, registry, sandbox, hostShell, hostShellSetting, policy, notes, memoryFiles, memoryEdits, feed, activity, log, cacheLifetimeMs: options.cacheLifetimeMs, routines: routineCalls });
   const routines = createRoutineService({ db, engine, registry, catalog, publish, alert, usage, log, timing: options.routineTiming });
   routineCalls.service = routines;
+  const setHostShell = hostShellSwitch({ registry, sandbox, hostShell, hostShellSetting, engine, publish });
   const bots = createBotService({ config, paths, registry, memoryFiles, sandbox, engine, policy, feed, activity, publish, routines });
 
   async function close(): Promise<void> {
@@ -173,7 +178,7 @@ export async function createServices(config: Config, options: ServiceOptions = {
     db.close();
   }
 
-  return { config, paths, db, hub, alerts, approvalAlerts, auth, registry, bots, memoryFiles, notes, approvalStore, policy, sandbox, catalog, modelSync, logins, engine, feed, activity, alertSettings, usage, latestRelease, routines, publish, resumeBots: () => resumeBots(engine, registry, sandbox, routines, log), close };
+  return { config, paths, db, hub, alerts, approvalAlerts, auth, registry, bots, memoryFiles, notes, approvalStore, policy, sandbox, hostShellSetting, setHostShell, catalog, modelSync, logins, engine, feed, activity, alertSettings, usage, latestRelease, routines, publish, resumeBots: () => resumeBots(engine, registry, sandbox, routines, log), close };
 }
 
 // Opens every bot's Harness, so work a crash interrupted resumes without waiting for a message, then gives routines
@@ -196,6 +201,8 @@ type EngineParts = {
   catalog: ProviderCatalog;
   registry: BotRegistry;
   sandbox: SandboxManager;
+  hostShell: HostShell;
+  hostShellSetting: HostShellSettingStore;
   policy: PermissionPolicy;
   notes: NotesStore;
   memoryFiles: MemoryFiles;
@@ -209,14 +216,18 @@ type EngineParts = {
 
 // The engine, with each bot's settings, sandbox, permission checks, and memory tool wired in.
 function createEngine(parts: EngineParts): Engine {
-  const { paths, catalog, registry, sandbox, policy, notes, memoryFiles, memoryEdits, feed, activity } = parts;
+  const { paths, catalog, registry, sandbox, hostShell, hostShellSetting, policy, notes, memoryFiles, memoryEdits, feed, activity } = parts;
   return new Engine({
     models: catalog.models,
     sessionFile: (botId) => path.join(paths.botDir(botId), "session.sqlite"),
     currentBot: (botId) => registry.get(botId),
     chatSettings: (bot) => registry.chatSettings(bot),
     envFor: (bot) => sandbox.envFor({ botId: bot.id, folder: bot.folder, network: bot.network }),
-    stopSandbox: (botId) => sandbox.stop(botId),
+    stopProcesses: (botId) => {
+      sandbox.stop(botId);
+      if (registry.mainBot()?.id === botId) hostShell.stop();
+    },
+    hostShell: { isOn: () => hostShellSetting.get().on, env: (signal) => hostShell.env(signal) },
     beforeTool: (check) => policy.beforeTool(check),
     memoryTool: {
       listNotes: (botId) => notes.list(botId),
@@ -237,6 +248,26 @@ function createEngine(parts: EngineParts): Engine {
     log: parts.log,
     cacheLifetimeMs: parts.cacheLifetimeMs,
   });
+}
+
+// The main bot's shell on the server, and whether the owner has it turned on.
+function createHostShell(config: Config, db: Database, log: (message: string) => void) {
+  return { hostShell: new HostShell(config, log), hostShellSetting: new HostShellSettingStore(db) };
+}
+
+type HostShellParts = Pick<EngineParts, "registry" | "sandbox" | "hostShell" | "hostShellSetting"> & { engine: Engine; publish: (event: StreamEvent) => void };
+
+// Turns the main bot's host shell on or off. Turning it off also ends the commands it is running, and the owner hears if
+// that couldn't be confirmed.
+function hostShellSwitch({ registry, sandbox, hostShell, hostShellSetting, engine, publish }: HostShellParts) {
+  return async (setting: HostShellSetting): Promise<void> => {
+    hostShellSetting.set(setting);
+    const ended = setting.on || hostShell.stop();
+    publish({ type: "host_shell", setting });
+    const mainBot = registry.mainBot();
+    if (mainBot !== undefined && sandbox.status.ok) await engine.configure(mainBot);
+    if (!ended) throw new ApiError(500, "internal", "The host shell is off, but commands it started may still be running on the server.");
+  };
 }
 
 type BotServiceParts = Pick<EngineParts, "paths" | "registry" | "memoryFiles" | "sandbox" | "policy" | "feed" | "activity"> & {

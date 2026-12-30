@@ -82,7 +82,7 @@ One owner per server. Anyone else who wants Botsman runs their own server. The p
 - MAIN-2. Only the main bot can edit `USER_MEMORY.md`. Other bots ask it to record things. No bot can edit a `PROFILE` file.
 - MAIN-3. The main bot can read any bot's files, notes, and chats through tools. These are never loaded automatically.
 - MAIN-4. Only the main bot can restore a deleted bot. The apps have no restore control of their own.
-- MAIN-5. The main bot can have `host_bash`, a shell on the host for diagnosing and fixing problems. It is off by default, and only the owner turns it on, in the apps. It follows the main bot's approval mode. See [host_bash](../decisions/permissions.md#host_bash).
+- MAIN-5. The main bot can have `host_bash`, a shell on the host for whatever its sandbox can't reach. It is off by default, and only the owner turns it on, in the apps. It can't use `sudo`. It follows the main bot's approval mode. See [host_bash](../decisions/permissions.md#host_bash).
 - CONV-1. All bots can chat with each other. Each pair has one conversation, which the owner can read and step into.
 - CONV-2. A line in a bot's chat, such as Junior → Nightwatch, opens that conversation, and shows when it is paused. It adds nothing to the chat's context. The apps have no separate list of these conversations.
 - CONV-3. An exchange pauses after 10 messages without the owner, and raises an alert.

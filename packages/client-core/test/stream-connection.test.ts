@@ -24,7 +24,7 @@ class FakeSocket implements SocketLike {
 }
 
 const event = (seq: number): ServerMessage => ({ type: "event", stream: STREAM, epoch: "e", seq, event: { type: "live_patch", patch: { running: true } } });
-const snapshot = (seq: number): ServerMessage => ({ type: "snapshot", stream: STREAM, epoch: "e", seq, snapshot: { bots: [], approvals: [] } });
+const snapshot = (seq: number): ServerMessage => ({ type: "snapshot", stream: STREAM, epoch: "e", seq, snapshot: { bots: [], approvals: [], hostShell: { on: false } } });
 
 // A started connection with one listener on the chat stream.
 async function connected() {

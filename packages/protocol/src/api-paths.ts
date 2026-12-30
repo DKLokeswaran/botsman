@@ -45,6 +45,7 @@ export const API = {
   routineRuns: "/api/routines/:id/runs",
   usage: "/api/usage",
   alertSettings: "/api/settings/alerts",
+  hostShell: "/api/settings/host-shell",
   socket: "/api/ws",
   alertsSocket: "/api/alerts",
 } as const;

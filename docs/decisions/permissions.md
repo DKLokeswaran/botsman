@@ -137,13 +137,34 @@ The main bot alone can change other bots and write `USER_MEMORY.md`. Like every 
 
 ### host_bash
 
-`host_bash` is a real shell on the host, so the main bot can diagnose and fix problems in Botsman and on the server. Fixed repair tools would only cover problems predicted in advance.
+`host_bash` is a real shell on the host. With it, the main bot can do anything on the server that the owner asks for, such as finding out why something broke in Botsman or on the server. Fixed tools would only cover needs predicted in advance.
 
-- It is off by default. Only the owner turns it on, in the apps, and the main bot can't change that switch. Setup explains the choice.
-- With it off, the main bot can't look at or change anything outside its sandbox.
-- Only the main bot has this tool. Its normal `bash` tool stays sandboxed for everyday work.
-- It runs outside the sandbox as the server's user, with that user's files, Docker access, `sudo`, and Botsman's own keys.
-- It follows the main bot's approval mode. In Smart mode the classifier decides each command, and asks the owner only if it's unsure or fails.
+**The switch.**
+
+- It is off by default, and only the owner turns it on, in the main bot's settings in either app. The text beside the switch explains it.
+- It is one setting for the server, kept in the `settings` table of `server.db` and changed at `/api/settings/host-shell`. Other bots have no such setting, and never have the tool.
+- While it is off, the main bot can't turn it on: its sandbox hides `server.db`, and the API needs the owner's login. While it is on, the bot has the account's full access, so it could change Botsman's own settings too.
+- Every conversation of the main bot has the tool while it is on, routine runs included.
+
+**What a command gets.**
+
+- It runs outside the sandbox as the server's user, with that user's files, Docker access, and Botsman's own keys.
+- It starts in that user's home folder, with the environment of a login shell. Of the server's own variables it sees only the user's name, the language, and how to reach systemd. Tools that the user's shell files set up only for interactive shells, as nvm often is, aren't on its `PATH`.
+- It is Pi's own `bash` tool on another environment, so its output limits and timeout are the same. The normal `bash` tool stays sandboxed for everyday work.
+- It follows the main bot's approval mode, as any tool that leaves the sandbox does. The approval shows the whole command, with characters that are blank or belong to a right-to-left script written as their codes, because they can make a command look different from what runs. In Smart mode the classifier will decide each command, and ask the owner only if it's unsure or fails. Until then Smart runs it without asking, like Off.
+
+**No `sudo`.** Host commands run with Linux's "no new privileges" flag, so `sudo`, `su`, and other programs that gain privileges refuse to run. Nothing else on the server changes. The flag passes to whatever a command starts itself, but not to something it asks another service to start. `systemd-run --user sudo` still works where the account's `sudo` needs no password, and access to Docker is as good as root. This is accepted: cutting host commands off from systemd and Docker would stop the bot from checking on services and containers. The tool's description tells the bot not to use `sudo`, and not to restart, stop, or update Botsman.
+
+**Stopping.** Host commands run in a systemd scope of their own, named after the server's data folder, so servers with different data folders on one account never touch each other's. A command stopped while the shell is still starting never runs.
+
+| What happens | Host commands |
+| --- | --- |
+| Stop in the main bot's chat | All end at once, including any that left their process group. A routine's command running at that moment ends too. |
+| The owner turns the switch off | All end at once. The bot gets the output so far and "The owner turned off the host shell", and its reply carries on without the tool. A call still waiting for approval is refused. If systemd doesn't confirm that they ended, the shell is still off, and the app says commands may still be running. |
+| The server stops | All end at once. |
+| The server crashes | A running command ends with it. One that left its process group ends when the server starts again. |
+
+Whenever systemd doesn't confirm that commands ended, the server's log says so too. Changes a command already made stay. If its routine is deleted during a run, the run's command ends, but one that left its process group keeps running until one of the stops above. Containers and systemd services it started keep running, because Docker and systemd own them.
 
 ## Weak spots
 

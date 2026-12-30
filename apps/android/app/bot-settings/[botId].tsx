@@ -5,10 +5,10 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { space, useTheme } from "../../src/theme";
 import { ErrorText, Note, Page, pageStyles, SectionTitle, Segmented, ToggleRow } from "../../src/ui/page";
 
-// How much a bot may do without asking: its permission mode, how long approvals wait, and network access.
+// How much a bot may do without asking: its permission mode, how long approvals wait, network access, and the main bot's shell on the server.
 export default function BotSettingsScreen() {
   const { botId } = useLocalSearchParams<{ botId: string }>();
-  const { bot, modes, modeNote, waits, change, error } = useBotSettings(botId);
+  const { bot, modes, modeNote, waits, change, hostShell, error } = useBotSettings(botId);
   if (bot === undefined) return <Page title="Bot settings"><Note>This bot no longer exists.</Note></Page>;
   return (
     <Page title={bot.name} subtitle="Bot settings">
@@ -17,6 +17,7 @@ export default function BotSettingsScreen() {
       <Note>{modeNote}</Note>
       <ApprovalWait ms={bot.approvalWaitMs} waits={waits} onChange={(approvalWaitMs) => change({ approvalWaitMs })} />
       <ToggleRow title="Network" detail="Commands run by this bot can reach the internet" on={bot.network} onChange={(network) => change({ network })} />
+      {hostShell === undefined ? null : <ToggleRow title="Host shell" detail="Commands can run on your server, outside this bot's sandbox. sudo is blocked." on={hostShell.on} onChange={hostShell.change} />}
       <ErrorText>{error}</ErrorText>
     </Page>
   );

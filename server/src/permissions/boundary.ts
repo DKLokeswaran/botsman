@@ -17,7 +17,7 @@ const FILE_TOOLS = new Set(["read", "write", "edit"]);
 // File tools leave when their path resolves outside the folder. Unknown tools count as leaving, so they ask.
 export function checkBoundary(toolName: string, args: Record<string, unknown>, folder: string): BoundaryCheck {
   if (CONTAINED_TOOLS.has(toolName)) return { leaves: false };
-  const command = JSON.stringify(args);
+  const command = visibleText(JSON.stringify(args));
   if (!FILE_TOOLS.has(toolName)) {
     return { leaves: true, reason: `The ${toolName} tool acts outside the bot's folder`, description: `Run ${toolName}`, command };
   }
@@ -31,6 +31,18 @@ export function checkBoundary(toolName: string, args: Record<string, unknown>, f
     description: `${capitalize(toolName)} ${target}`,
     command,
   };
+}
+
+// Characters that show as nothing or as a gap, other than a plain space. The last three are blank symbols.
+const BLANK = String.raw`\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u{2800}\u{1D159}\u{13441}`;
+// The blocks of right-to-left scripts, such as Hebrew and Arabic, whose letters reorder the text around them.
+const RIGHT_TO_LEFT = String.raw`\u{590}-\u{8FF}\u{FB1D}-\u{FDFF}\u{FE70}-\u{FEFF}\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}`;
+const MISLEADING_CHARACTERS = new RegExp(`(?! )[${BLANK}${RIGHT_TO_LEFT}]`, "gu");
+
+// Writes blank and right-to-left characters as their codes, so a command can't look different to the owner from what
+// will run.
+function visibleText(text: string): string {
+  return text.replace(MISLEADING_CHARACTERS, (character) => `\\u{${character.codePointAt(0)!.toString(16)}}`);
 }
 
 // Spaces Pi turns into plain spaces before using a path.

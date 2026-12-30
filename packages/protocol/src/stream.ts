@@ -3,6 +3,7 @@ import type { AlertSettings } from "./alerts.ts";
 import type { Approval } from "./approvals.ts";
 import type { Bot, BotActivity } from "./bots.ts";
 import type { ChatEvent, ChatSnapshot } from "./chat.ts";
+import type { HostShellSetting } from "./host-shell.ts";
 import type { ProviderLogin } from "./providers.ts";
 import type { Routine, RoutineRun } from "./routines.ts";
 
@@ -33,6 +34,7 @@ export type ServerEvent =
   | { type: "bot_deleted"; botId: string }
   | { type: "activity"; activity: BotActivity }
   | { type: "alert_settings"; settings: AlertSettings }
+  | { type: "host_shell"; setting: HostShellSetting }
   | { type: "login"; login: ProviderLogin }
   | { type: "providers_changed" }
   | { type: "routine"; routine: Routine }
@@ -42,6 +44,7 @@ export type ServerEvent =
 export type ServerSnapshot = {
   bots: Bot[];
   approvals: Approval[];
+  hostShell: HostShellSetting;
   // Missing from servers older than the bot list's activity line; additions like this don't raise the protocol number.
   activity?: BotActivity[];
   // Missing from servers older than alert settings.

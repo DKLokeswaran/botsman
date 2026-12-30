@@ -55,7 +55,7 @@ M3 lands in one change on the server and both apps, with the rules in [conversat
 
 ## v1
 
-**M5. Main bot and bot conversations.** The main bot's tools for changing other bots, `host_bash` and its switch in both apps, with tests that it stays off when switched off and that other bots can't reach it, requests from other bots to the main bot, bot-to-bot conversations, the loop limit, and channels.
+**M5. Main bot and bot conversations.** The main bot's tools for changing other bots, [`host_bash`](../decisions/permissions.md#host_bash) and its switch in both apps, requests from other bots to the main bot, bot-to-bot conversations, the loop limit, and channels.
 
 v1 is done when every requirement in the [PRD](PRD.md) is met on both apps, and the owner has moved their daily bots onto it.
 
