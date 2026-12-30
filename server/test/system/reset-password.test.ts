@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -26,9 +27,11 @@ function converse(child: ChildProcess, answers: readonly string[]): Promise<Run>
   return new Promise((resolve) => child.once("close", (code) => resolve({ code, output })));
 }
 
-// The process id of a process's only child.
-function childOf(pid: number): number {
-  return Number(readFileSync(`/proc/${pid}/task/${pid}/children`, "utf8"));
+// The process id of a process's only child, once it has one.
+async function childOf(pid: number): Promise<number> {
+  const children = () => readFileSync(`/proc/${pid}/task/${pid}/children`, "utf8").trim();
+  await expect.poll(children, { interval: 2 }).not.toBe("");
+  return Number(children());
 }
 
 describe("the reset password command", () => {
@@ -90,21 +93,19 @@ describe("the reset password command", () => {
     await server.client.login(PASSWORD);
   });
 
-  it.each(["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT"] as const)("stops cleanly on %s just before a paste, even when it is sent twice", async (signal) => {
+  it.each(["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT"] as const)("stops cleanly on %s just before a paste, even when all of it is signalled again", async (signal) => {
     await setUpServer(server);
     const child = startInTerminal(server.root.dataDir);
-    child.stdout.once("data", () => {
-      const shell = childOf(child.pid!);
-      const command = childOf(shell);
-      setTimeout(() => {
-        process.kill(command, signal);
-        setTimeout(() => {
-          child.stdin.write(`${NEW_PASSWORD}\r${NEW_PASSWORD}\r`);
-          process.kill(command, signal);
-        }, 10);
-      }, 500);
-    });
-    const { code, output } = await converse(child, []);
+    const run = converse(child, []);
+    await once(child.stdout, "data");
+    const command = await childOf(await childOf(child.pid!));
+    process.kill(command, signal);
+    // The command now has a child of its own, which takes in the paste.
+    const reader = await childOf(command);
+    for (const pid of [reader, command]) process.kill(pid, signal);
+    child.stdin.write(`${NEW_PASSWORD}\r${NEW_PASSWORD}\r`);
+
+    const { code, output } = await run;
     expect(code).toBe(1);
     expect(output).toContain("Stopped.\r\nNothing was changed.");
     expect(output).not.toContain(NEW_PASSWORD);

@@ -38,12 +38,14 @@ export function openHiddenPrompt(onStop: () => never): HiddenPrompt {
   };
 }
 
-// Reads the terminal until 100 ms pass with nothing typed.
-const READ_UNTIL_QUIET = `REPLY=x; while [ -n "$REPLY" ]; do read -rs -d '' -n 4096 -t 0.1; done`;
+// Reads the terminal until 300 ms pass with nothing typed, which `stty` makes it report as the end of its input. Signals
+// sent meanwhile are ignored.
+const READ_UNTIL_QUIET = "trap '' INT TERM HUP QUIT; stty min 0 time 3 && cat";
 
 // Throws away what was typed or pasted and not yet read, which would otherwise show and go to the shell. It starts over if
-// a signal ends it early. Waiting for it blocks, so nothing else, such as saving the password, happens meanwhile.
+// a signal ends the shell before it ignores them. Waiting for it blocks, so nothing else, such as saving the password,
+// happens meanwhile.
 function discardUnread(): void {
-  const discard = () => spawnSync("/bin/bash", ["-c", READ_UNTIL_QUIET], { stdio: ["inherit", "ignore", "ignore"] });
+  const discard = () => spawnSync("/bin/sh", ["-c", READ_UNTIL_QUIET], { env: { PATH: "/usr/bin:/bin" }, stdio: ["inherit", "ignore", "ignore"] });
   while (discard().signal !== null);
 }
