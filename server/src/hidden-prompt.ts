@@ -38,9 +38,12 @@ export function openHiddenPrompt(onStop: () => never): HiddenPrompt {
   };
 }
 
-// Throws away what was typed or pasted and not yet read, which would otherwise show and go to the shell. `cat` takes it in
-// for 100 ms, so the rest of a paste can arrive. Waiting for it blocks, so nothing else, such as saving the password,
-// happens meanwhile.
+// Reads the terminal until 100 ms pass with nothing typed.
+const READ_UNTIL_QUIET = `REPLY=x; while [ -n "$REPLY" ]; do read -rs -d '' -n 4096 -t 0.1; done`;
+
+// Throws away what was typed or pasted and not yet read, which would otherwise show and go to the shell. It starts over if
+// a signal ends it early. Waiting for it blocks, so nothing else, such as saving the password, happens meanwhile.
 function discardUnread(): void {
-  spawnSync("cat", { stdio: ["inherit", "ignore", "ignore"], timeout: 100 });
+  const discard = () => spawnSync("/bin/bash", ["-c", READ_UNTIL_QUIET], { stdio: ["inherit", "ignore", "ignore"] });
+  while (discard().signal !== null);
 }

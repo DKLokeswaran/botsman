@@ -26,6 +26,11 @@ function converse(child: ChildProcess, answers: readonly string[]): Promise<Run>
   return new Promise((resolve) => child.once("close", (code) => resolve({ code, output })));
 }
 
+// The process id of a process's only child.
+function childOf(pid: number): number {
+  return Number(readFileSync(`/proc/${pid}/task/${pid}/children`, "utf8"));
+}
+
 describe("the reset password command", () => {
   let server: TestServer;
 
@@ -40,8 +45,10 @@ describe("the reset password command", () => {
 
   const env = (dataDir: string) => ({ PATH: process.env.PATH, HOME: server.root.home, BOTSMAN_DATA_DIR: dataDir });
 
-  // Runs the command in a terminal, which `script` provides.
-  const startInTerminal = (dataDir: string) => spawn("script", ["-qec", `exec "${process.execPath}" "${COMMAND}"`, "/dev/null"], { env: env(dataDir) });
+  // Runs the command in a terminal, which `script` provides, from a shell. What the command leaves unread would go to that
+  // shell, so it is printed.
+  const startInTerminal = (dataDir: string) =>
+    spawn("script", ["-qec", `"${process.execPath}" "${COMMAND}"; code=$?; timeout --foreground 0.3 cat; exit $code`, "/dev/null"], { env: env(dataDir) });
   const inTerminal = (answers: readonly string[], dataDir = server.root.dataDir) => converse(startInTerminal(dataDir), answers);
 
   it("resets the password while the server runs, asking again until it is allowed and typed twice", async () => {
@@ -87,8 +94,8 @@ describe("the reset password command", () => {
     await setUpServer(server);
     const child = startInTerminal(server.root.dataDir);
     child.stdout.once("data", () => {
-      // `script` has one child, which is the command.
-      const command = Number(readFileSync(`/proc/${child.pid}/task/${child.pid}/children`, "utf8"));
+      const shell = childOf(child.pid!);
+      const command = childOf(shell);
       setTimeout(() => {
         process.kill(command, signal);
         setTimeout(() => {
