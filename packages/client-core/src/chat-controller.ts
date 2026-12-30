@@ -1,7 +1,7 @@
-import type { ChatEvent, ChatHistoryPage, ChatSettings, ChatSettingsUpdate, ChatSnapshot, LivePatch, LiveState, Ok, SendMessageResponse } from "@botsman/protocol";
+import type { ChatEvent, ChatHistoryPage, ChatMessage, ChatSettings, ChatSettingsUpdate, ChatSnapshot, LivePatch, LiveState, Ok, SendMessageResponse } from "@botsman/protocol";
 import { API, apiPath, chatStream } from "@botsman/protocol";
 import { applyLivePatch, expectedHashes, hashesMatch, type TextHashes } from "./live-patch.ts";
-import { addPending, applyChatEvent, applyChatSnapshot, applyHistoryPage, type ChatState, dropPending, emptyChat, failPending, lastReplyEnd, markSent, withLive } from "./chat-state.ts";
+import { addPending, applyChatEvent, applyChatSnapshot, applyHistoryPage, type ChatState, dropPending, emptyChat, failPending, markSent, withLive } from "./chat-state.ts";
 import { currentSendMode, isBusy, type SendMode } from "./send-rule.ts";
 import type { Session } from "./session.ts";
 import { Store } from "./store.ts";
@@ -38,7 +38,7 @@ export class ChatController {
   #watchers = 0;
   #loadingEarlier = false;
   #readUpTo = 0;
-  #lastReplyEnd: string | undefined;
+  #newestMessage: string | undefined;
   #waitingLive: WaitingLive | undefined;
   #liveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -216,12 +216,13 @@ export class ChatController {
     });
   }
 
-  // A pick lasts no longer than the reply it was made during, even when the next reply starts at once.
+  // A pick lasts no longer than the reply it was made during. A waiting message starts the next reply the moment one
+  // ends, so the bot can stay busy, and only the new messages show the end.
   #dropPickAfterReply(): void {
-    const state = this.state.get();
-    const replyEnd = lastReplyEnd(state);
-    if (!isBusy(state.live) || replyEnd !== this.#lastReplyEnd) this.dropPickedMode();
-    this.#lastReplyEnd = replyEnd;
+    const { live, messages } = this.state.get();
+    const arrived = messages.slice(messages.findLastIndex((message) => message.id === this.#newestMessage) + 1);
+    if (!isBusy(live) || arrived.some(endsReply)) this.dropPickedMode();
+    this.#newestMessage = messages.at(-1)?.id;
   }
 
   #unwatch(): void {
@@ -232,6 +233,13 @@ export class ChatController {
     this.dropPickedMode();
     this.#dropWaitingLive();
   }
+}
+
+// Whether a message is the last of a reply: a finished answer, or the notice that the context was cleared. After a tool
+// call, a failed attempt, or one cut off by a server restart, the same reply can go on.
+function endsReply(message: ChatMessage): boolean {
+  if (message.type === "notice") return message.kind === "reset";
+  return message.type === "assistant" && !["toolUse", "error", "aborted"].includes(message.stopReason);
 }
 
 function newestTime(state: ChatState): number {

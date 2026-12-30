@@ -60,12 +60,6 @@ function withOptionalLive(state: ChatState, live: LiveState | undefined): ChatSt
   return live === undefined ? undefined : withLive(state, live);
 }
 
-// The newest message that ended a reply. When a message is waiting, the next reply starts the moment one ends, so
-// `live.running` alone doesn't show the end. A tool call goes on with its results, and a failed attempt may be retried.
-export function lastReplyEnd(state: ChatState): string | undefined {
-  return state.messages.findLast((message) => message.type === "assistant" && message.stopReason !== "toolUse" && message.stopReason !== "error")?.id;
-}
-
 // Puts an older page of history in front of what is shown.
 export function applyHistoryPage(state: ChatState, page: ChatHistoryPage): ChatState {
   const known = new Set(state.messages.map((message) => message.id));

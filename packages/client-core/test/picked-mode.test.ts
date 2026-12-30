@@ -1,6 +1,8 @@
-import type { ChatSnapshot } from "@botsman/protocol";
+import type { ChatMessage, ChatSnapshot } from "@botsman/protocol";
 import { expect, test } from "vitest";
 import { ChatController, emptyChat, type Session, type StreamConnection, type StreamListener } from "../src/index.ts";
+
+const answer = (id: string, stopReason: string): Partial<ChatMessage> => ({ type: "assistant", id, at: null, stopReason });
 
 // A chat whose bot is replying, recording the mode of each message it posts.
 function busyChat() {
@@ -15,13 +17,12 @@ function busyChat() {
   } as unknown as Session;
   const chat = new ChatController("b1", session, connection, () => "r1");
   const unwatch = chat.watch();
-  const setRunning = (running: boolean, stopReasons: string[] = []) => {
-    const messages = stopReasons.map((stopReason, index) => ({ type: "assistant", id: `m${index}`, at: null, stopReason }));
-    const snapshot = { ...emptyChat, messages, live: { ...emptyChat.live, running } } as unknown as ChatSnapshot;
+  const show = (live: { running: boolean }, messages: Partial<ChatMessage>[] = []) => {
+    const snapshot = { ...emptyChat, messages, live: { ...emptyChat.live, ...live } } as unknown as ChatSnapshot;
     listener({ type: "snapshot", stream: "chat:b1", epoch: "e", seq: 1, snapshot });
   };
-  setRunning(true);
-  return { chat, posted, setRunning, unwatch };
+  show({ running: true });
+  return { chat, posted, show, unwatch };
 }
 
 test("a picked Queue applies to one message, then sending steers again", async () => {
@@ -33,30 +34,49 @@ test("a picked Queue applies to one message, then sending steers again", async (
 });
 
 test("a picked Queue is dropped when the reply ends", () => {
-  const { chat, setRunning } = busyChat();
+  const { chat, show } = busyChat();
   chat.pickedMode.set("queue");
-  setRunning(true);
+  show({ running: true });
   expect(chat.pickedMode.get()).toBe("queue");
-  setRunning(false);
+  show({ running: false });
   expect(chat.pickedMode.get()).toBeNull();
 });
 
-test("a picked Queue is dropped when the reply ends and a waiting message starts the next one at once", () => {
-  const { chat, setRunning } = busyChat();
+test("a picked Queue is dropped when a reply ends and a waiting message starts the next one at once", () => {
+  const { chat, show } = busyChat();
   chat.pickedMode.set("queue");
-  setRunning(true, ["stop"]);
+  show({ running: true }, [answer("1", "stop")]);
   expect(chat.pickedMode.get()).toBeNull();
 
-  // Picked during the second reply, it lasts through that reply.
+  // Picked during the second reply, it lasts until that reply ends.
   chat.pickedMode.set("queue");
-  setRunning(true, ["stop"]);
+  show({ running: true }, [answer("1", "stop"), answer("2", "toolUse")]);
+  expect(chat.pickedMode.get()).toBe("queue");
+  show({ running: true }, [answer("1", "stop"), answer("2", "toolUse"), answer("3", "stop")]);
+  expect(chat.pickedMode.get()).toBeNull();
+});
+
+test("a picked Queue is dropped when clearing the context ends the reply", () => {
+  const { chat, show } = busyChat();
+  chat.pickedMode.set("queue");
+  show({ running: true }, [answer("1", "toolUse"), { type: "notice", id: "2", kind: "reset" }]);
+  expect(chat.pickedMode.get()).toBeNull();
+});
+
+test("a picked Queue lasts through tool calls, retried attempts, and a server restart", () => {
+  const { chat, show } = busyChat();
+  chat.pickedMode.set("queue");
+  show({ running: true }, [answer("1", "toolUse"), answer("2", "error"), answer("3", "aborted")]);
   expect(chat.pickedMode.get()).toBe("queue");
 });
 
-test("a picked Queue lasts through tool calls and retried attempts", () => {
-  const { chat, setRunning } = busyChat();
+test("a picked Queue lasts when an earlier reply is loaded or drops out of the loaded messages", () => {
+  const { chat, show } = busyChat();
+  show({ running: true }, [answer("2", "toolUse")]);
   chat.pickedMode.set("queue");
-  setRunning(true, ["toolUse", "error"]);
+  show({ running: true }, [answer("1", "stop"), answer("2", "toolUse")]);
+  expect(chat.pickedMode.get()).toBe("queue");
+  show({ running: true }, [answer("2", "toolUse"), answer("3", "toolUse")]);
   expect(chat.pickedMode.get()).toBe("queue");
 });
 
