@@ -39,8 +39,8 @@ export function openHiddenPrompt(onStop: () => never): HiddenPrompt {
 }
 
 // Reads the terminal until 300 ms pass with nothing typed, which `stty` makes it report as the end of its input. Signals
-// sent meanwhile are ignored.
-const READ_UNTIL_QUIET = "trap '' INT TERM HUP QUIT; stty min 0 time 3 && cat";
+// sent meanwhile are ignored. A shell that suspended the command has undone its terminal settings, so `stty` sets them all.
+const READ_UNTIL_QUIET = "trap '' INT TERM HUP QUIT; stty raw -echo min 0 time 3 && cat";
 
 // Throws away what was typed or pasted and not yet read, which would otherwise show and go to the shell. It starts over if
 // a signal ends the shell before it ignores them. Waiting for it blocks, so nothing else, such as saving the password,

@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -93,7 +93,7 @@ describe("the reset password command", () => {
     await server.client.login(PASSWORD);
   });
 
-  it.each(["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT"] as const)("stops cleanly on %s just before a paste, even when all of it is signalled again", async (signal) => {
+  it.each(["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT"] as const)("stops cleanly on %s just before a paste, even when a second one interrupts the discarding", async (signal) => {
     await setUpServer(server);
     const child = startInTerminal(server.root.dataDir);
     const run = converse(child, []);
@@ -110,6 +110,20 @@ describe("the reset password command", () => {
     expect(output).toContain("Stopped.\r\nNothing was changed.");
     expect(output).not.toContain(NEW_PASSWORD);
     await server.client.login(PASSWORD);
+  });
+
+  it("stops on a signal after a shell has put the terminal back to normal, as it does on a suspend", async () => {
+    await setUpServer(server);
+    const child = startInTerminal(server.root.dataDir);
+    const run = converse(child, []);
+    await once(child.stdout, "data");
+    const command = await childOf(await childOf(child.pid!));
+    execFileSync("stty", ["-F", `/proc/${command}/fd/0`, "sane"]);
+    process.kill(command, "SIGTERM");
+
+    const { code, output } = await run;
+    expect(code).toBe(1);
+    expect(output).toContain("Nothing was changed.");
   });
 
   it("takes both passwords pasted at once, and keeps going after Ctrl-Z", async () => {
