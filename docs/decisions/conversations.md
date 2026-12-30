@@ -28,7 +28,7 @@ Each way of sending fits one state of the bot:
 | Busy | Steer, the default | The message joins the running turn after its current tool round, or follows it when no tool round is left |
 | Busy | Queue | The message waits for the running turn to finish |
 
-A message sent to a busy bot usually corrects or adds to what it is doing, so Steer is the default. While the bot is busy, both apps show one send button with an arrow that opens a menu of the two modes. Picking a mode only switches the button, and nothing is sent until the owner presses it. The button returns to Steer after each message, when the reply ends, and when the owner leaves the chat, so a picked Queue never carries over to a later message. The empty message box says what the button will do. On the PC, Enter does the same as the button. On Android, Enter starts a new line.
+A message sent to a busy bot usually corrects or adds to what it is doing, so Steer is the default. While the bot is busy, both apps show one send button with an arrow that opens a menu of the two modes. Picking a mode only switches the button, and nothing is sent until the owner presses it. The button returns to Steer after each message, when the reply ends, even if a waiting message starts the next one at once, and when the owner leaves the chat or opens another screen over it, so a picked Queue never carries over to a later message. The empty message box says what the button will do. On the PC, Enter does the same as the button. On Android, Enter starts a new line.
 
 The apps never offer a mode that doesn't fit the bot's state. That rule lives in `client-core`, so both apps show the same choices.
 

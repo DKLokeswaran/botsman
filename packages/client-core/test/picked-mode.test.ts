@@ -15,8 +15,9 @@ function busyChat() {
   } as unknown as Session;
   const chat = new ChatController("b1", session, connection, () => "r1");
   const unwatch = chat.watch();
-  const setRunning = (running: boolean) => {
-    const snapshot = { ...emptyChat, live: { ...emptyChat.live, running } } as unknown as ChatSnapshot;
+  const setRunning = (running: boolean, stopReasons: string[] = []) => {
+    const messages = stopReasons.map((stopReason, index) => ({ type: "assistant", id: `m${index}`, at: null, stopReason }));
+    const snapshot = { ...emptyChat, messages, live: { ...emptyChat.live, running } } as unknown as ChatSnapshot;
     listener({ type: "snapshot", stream: "chat:b1", epoch: "e", seq: 1, snapshot });
   };
   setRunning(true);
@@ -38,6 +39,25 @@ test("a picked Queue is dropped when the reply ends", () => {
   expect(chat.pickedMode.get()).toBe("queue");
   setRunning(false);
   expect(chat.pickedMode.get()).toBeNull();
+});
+
+test("a picked Queue is dropped when the reply ends and a waiting message starts the next one at once", () => {
+  const { chat, setRunning } = busyChat();
+  chat.pickedMode.set("queue");
+  setRunning(true, ["stop"]);
+  expect(chat.pickedMode.get()).toBeNull();
+
+  // Picked during the second reply, it lasts through that reply.
+  chat.pickedMode.set("queue");
+  setRunning(true, ["stop"]);
+  expect(chat.pickedMode.get()).toBe("queue");
+});
+
+test("a picked Queue lasts through tool calls and retried attempts", () => {
+  const { chat, setRunning } = busyChat();
+  chat.pickedMode.set("queue");
+  setRunning(true, ["toolUse", "error"]);
+  expect(chat.pickedMode.get()).toBe("queue");
 });
 
 test("a picked Queue is dropped when the owner leaves the chat", () => {

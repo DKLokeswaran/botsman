@@ -310,6 +310,24 @@ describe("chat", () => {
     unwatch();
   });
 
+  it("goes back to Steer when a waiting message starts the next reply at once", async () => {
+    const chat = rig.client.chat(mainId);
+    const unwatch = chat.watch();
+    await chat.send("slow 400");
+    await until(chat.state, (state) => state.live.running && state.live.streamingText.length > 0);
+    chat.pickedMode.set("queue");
+    await chat.send("slow 3000");
+    await until(chat.state, (state) => state.live.queued.length === 1);
+
+    chat.pickedMode.set("queue");
+    await until(chat.state, (state) => state.live.running && state.live.queued.length === 0 && state.live.streamingText.length > 0);
+    expect(chat.pickedMode.get()).toBeNull();
+
+    await chat.stop();
+    await until(chat.state, (state) => !state.live.running);
+    unwatch();
+  });
+
   it("offers earlier messages only when the chat has some", async () => {
     const bot = await rig.client.createBot({ name: "Talker", defaultModel: { provider: "script", modelId: "script-1" } });
     const chat = rig.client.chat(bot.id);

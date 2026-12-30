@@ -12,11 +12,15 @@ export function SendMenuButton({ composing }: { composing: Composing }) {
   const { colors } = useTheme();
   const { empty, send, sendLabel } = composing;
   const [open, setOpen] = useState(false);
+  const sendAndClose = () => {
+    setOpen(false);
+    send();
+  };
   const half = { backgroundColor: colors.primary };
   return (
     <View style={styles.box}>
       {open ? <SendMenu composing={composing} onClose={() => setOpen(false)} /> : null}
-      <Pressable accessibilityRole="button" accessibilityState={{ disabled: empty }} disabled={empty} onPress={send} style={[styles.half, styles.send, half, { opacity: empty ? 0.5 : 1 }]}>
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled: empty }} disabled={empty} onPress={sendAndClose} style={[styles.half, styles.send, half, { opacity: empty ? 0.5 : 1 }]}>
         <Text style={[styles.label, { color: colors.primaryForeground }]}>{sendLabel}</Text>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Change how to send" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={[styles.half, styles.arrow, half]}>

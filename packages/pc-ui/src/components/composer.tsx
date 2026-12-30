@@ -93,9 +93,13 @@ function SendMenuButton({ composing, onPicked }: { composing: Composing; onPicke
     setOpen(false);
     onPicked();
   };
+  const sendAndClose = () => {
+    setOpen(false);
+    send();
+  };
   return (
     <div ref={box} className="relative flex gap-px" onKeyDown={(event) => event.key === "Escape" && setOpen(false)}>
-      <Button variant="primary" className="rounded-r-none" disabled={empty} onClick={send}>
+      <Button variant="primary" className="rounded-r-none" disabled={empty} onClick={sendAndClose}>
         {sendLabel}
       </Button>
       <Button variant="primary" className="rounded-l-none px-2" aria-label="Change how to send" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -124,14 +128,18 @@ function ComingSoon({ label, paths }: { label: string; paths: readonly string[] 
   );
 }
 
-// Closes a panel when the owner clicks anywhere outside the box that holds it.
+// Closes a panel when the owner clicks or moves the focus anywhere outside the box that holds it.
 function useCloseOnOutside(open: boolean, close: () => void) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const onDown = (event: MouseEvent) => box.current?.contains(event.target as Node) || close();
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    const onOutside = (event: Event) => box.current?.contains(event.target as Node) || close();
+    document.addEventListener("mousedown", onOutside);
+    document.addEventListener("focusin", onOutside);
+    return () => {
+      document.removeEventListener("mousedown", onOutside);
+      document.removeEventListener("focusin", onOutside);
+    };
   }, [open, close]);
   return box;
 }
