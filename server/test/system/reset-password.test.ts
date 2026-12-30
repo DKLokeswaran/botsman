@@ -83,16 +83,18 @@ describe("the reset password command", () => {
     await server.client.login(PASSWORD);
   });
 
-  it.each(["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT"] as const)("stops cleanly on %s during a paste, even when it is sent twice", async (signal) => {
+  it.each(["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT"] as const)("stops cleanly on %s just before a paste, even when it is sent twice", async (signal) => {
     await setUpServer(server);
     const child = startInTerminal(server.root.dataDir);
     child.stdout.once("data", () => {
       // `script` has one child, which is the command.
       const command = Number(readFileSync(`/proc/${child.pid}/task/${child.pid}/children`, "utf8"));
       setTimeout(() => {
-        child.stdin.write(`${NEW_PASSWORD}\r${NEW_PASSWORD}\r`);
         process.kill(command, signal);
-        setTimeout(() => process.kill(command, signal), 10);
+        setTimeout(() => {
+          child.stdin.write(`${NEW_PASSWORD}\r${NEW_PASSWORD}\r`);
+          process.kill(command, signal);
+        }, 10);
       }, 500);
     });
     const { code, output } = await converse(child, []);

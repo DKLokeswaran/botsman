@@ -4,8 +4,9 @@ import { setTimeout as sleep } from "node:timers/promises";
 export type Database = DatabaseSync;
 export type Row = Record<string, unknown>;
 
-// SQLite's error code when another process holds the write lock.
-const SQLITE_BUSY = 5;
+// Whether SQLite failed because another process has the database locked. The low byte of its code holds the kind of error,
+// and the rest says more about it.
+const lockedOut = (error: unknown) => (Number((error as { errcode?: number }).errcode) & 0xff) === 5;
 
 // Each entry upgrades server.db by one version, in order.
 const MIGRATIONS: readonly string[] = [
@@ -188,8 +189,9 @@ export function openDatabaseReadOnly(file: string): Database {
 }
 
 // Opens server.db for changes without bringing its schema up to date, so a server already running on it is not disturbed.
+// It never waits for a lock by itself; use it with `whenUnlocked`.
 export function openDatabaseAsIs(file: string): Database {
-  return new DatabaseSync(file, { timeout: 5000 });
+  return new DatabaseSync(file, { timeout: 0 });
 }
 
 function migrate(db: Database): void {
@@ -215,16 +217,15 @@ export function transaction<T>(db: Database, work: () => T): T {
   }
 }
 
-// Runs `work` in one transaction, trying again for up to 5 seconds while another process is writing. SQLite's own wait is
-// off, because it blocks this process, which must still react between tries, for example to Ctrl-C.
-export async function transactionWhenFree<T>(db: Database, work: () => T): Promise<T> {
-  db.exec("PRAGMA busy_timeout = 0");
+// Runs `work`, trying again for up to 5 seconds while another process has the database locked. Between tries this process
+// can still react, for example to Ctrl-C.
+export async function whenUnlocked<T>(work: () => T): Promise<T> {
   const giveUpAt = Date.now() + 5000;
   for (;;) {
     try {
-      return transaction(db, work);
+      return work();
     } catch (error) {
-      if ((error as { errcode?: number }).errcode !== SQLITE_BUSY || Date.now() > giveUpAt) throw error;
+      if (!lockedOut(error) || Date.now() > giveUpAt) throw error;
     }
     await sleep(50);
   }

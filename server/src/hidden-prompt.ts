@@ -1,4 +1,4 @@
-import { closeSync, constants, openSync, readSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 
@@ -38,20 +38,9 @@ export function openHiddenPrompt(onStop: () => never): HiddenPrompt {
   };
 }
 
-// Throws away what was typed or pasted and not yet read, which would otherwise show and go to the shell. It takes 50 ms, so
-// the rest of a paste can arrive, and it blocks, so nothing else, such as saving the password, happens meanwhile.
+// Throws away what was typed or pasted and not yet read, which would otherwise show and go to the shell. `cat` takes it in
+// for 100 ms, so the rest of a paste can arrive. Waiting for it blocks, so nothing else, such as saving the password,
+// happens meanwhile.
 function discardUnread(): void {
-  const terminal = openSync("/dev/stdin", constants.O_RDONLY | constants.O_NONBLOCK);
-  const unread = Buffer.alloc(4096);
-  const pause = new Int32Array(new SharedArrayBuffer(4));
-  const end = Date.now() + 50;
-  while (Date.now() < end) {
-    try {
-      readSync(terminal, unread);
-    } catch {
-      // Nothing to read right now.
-      Atomics.wait(pause, 0, 0, 5);
-    }
-  }
-  closeSync(terminal);
+  spawnSync("cat", { stdio: ["inherit", "ignore", "ignore"], timeout: 100 });
 }

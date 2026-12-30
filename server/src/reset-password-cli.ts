@@ -3,16 +3,16 @@ import { LONGEST_PASSWORD, passwordLength, SHORTEST_PASSWORD } from "@botsman/pr
 import { ownerPasswordHash, resetOwnerPassword } from "./auth/owner-password.ts";
 import { dataPaths, loadConfig } from "./config.ts";
 import { type HiddenPrompt, openHiddenPrompt } from "./hidden-prompt.ts";
-import { type Database, openDatabaseAsIs } from "./store/database.ts";
+import { type Database, openDatabaseAsIs, whenUnlocked } from "./store/database.ts";
 
 // Sets a new owner password and signs out every device: `node src/reset-password-cli.ts`, or `out/reset-password.js` in
 // an installed server. The server can keep running, because it reads the password and the sessions on every check.
 
 // Opens the server's database, or stops when this data folder has no owner to reset.
-function openOwnersDatabase(dataDir: string): Database {
+async function openOwnersDatabase(dataDir: string): Promise<Database> {
   const file = dataPaths(dataDir).serverDb;
   const db = existsSync(file) ? openDatabaseAsIs(file) : undefined;
-  if (db !== undefined && ownerPasswordHash(db) !== undefined) return db;
+  if (db !== undefined && (await whenUnlocked(() => ownerPasswordHash(db))) !== undefined) return db;
   return stop(`No owner password is set in ${dataDir}. If the server keeps its data elsewhere, set BOTSMAN_DATA_DIR to that folder.`);
 }
 
@@ -35,7 +35,7 @@ async function askNewPassword(prompt: HiddenPrompt): Promise<string> {
 
 async function resetPassword(prompt: HiddenPrompt): Promise<void> {
   const { dataDir } = loadConfig();
-  const db = openOwnersDatabase(dataDir);
+  const db = await openOwnersDatabase(dataDir);
   console.log(`Resetting the owner password of the server in ${dataDir}. This signs out every device.`);
   await resetOwnerPassword(db, await askNewPassword(prompt));
 }
