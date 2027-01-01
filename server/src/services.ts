@@ -169,16 +169,20 @@ export async function createServices(config: Config, options: ServiceOptions = {
   const setHostShell = hostShellSwitch({ registry, sandbox, hostShell, hostShellSetting, engine, publish });
   const bots = createBotService({ config, paths, registry, memoryFiles, sandbox, engine, policy, feed, activity, publish, routines });
 
-  async function close(): Promise<void> {
-    latestRelease.stop();
-    modelSync.stop();
-    policy.shutDown();
-    await engine.closeAll();
-    sandbox.stopAll();
-    db.close();
-  }
+  return { config, paths, db, hub, alerts, approvalAlerts, auth, registry, bots, memoryFiles, notes, approvalStore, policy, sandbox, hostShellSetting, setHostShell, catalog, modelSync, logins, engine, feed, activity, alertSettings, usage, latestRelease, routines, publish, resumeBots: () => resumeBots(engine, registry, sandbox, routines, log), close: () => closeServices({ latestRelease, modelSync, policy, routines, engine, sandbox, db }) };
+}
 
-  return { config, paths, db, hub, alerts, approvalAlerts, auth, registry, bots, memoryFiles, notes, approvalStore, policy, sandbox, hostShellSetting, setHostShell, catalog, modelSync, logins, engine, feed, activity, alertSettings, usage, latestRelease, routines, publish, resumeBots: () => resumeBots(engine, registry, sandbox, routines, log), close };
+type ClosingParts = { latestRelease: LatestRelease; modelSync: ModelSync; policy: PermissionPolicy; routines: RoutineService; engine: Engine; sandbox: SandboxManager; db: Database };
+
+// Stops every service in order: what runs in the background first, then the bots, and the database last.
+async function closeServices({ latestRelease, modelSync, policy, routines, engine, sandbox, db }: ClosingParts): Promise<void> {
+  latestRelease.stop();
+  modelSync.stop();
+  policy.shutDown();
+  routines.shutDown();
+  await engine.closeAll();
+  sandbox.stopAll();
+  db.close();
 }
 
 // Opens every bot's Harness, so work a crash interrupted resumes without waiting for a message, then gives routines

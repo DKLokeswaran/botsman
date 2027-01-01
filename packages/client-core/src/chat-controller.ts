@@ -10,8 +10,8 @@ import type { StreamConnection, StreamMessage } from "./stream-connection.ts";
 const HISTORY_PAGE = 50;
 // Live patches folded since the last redraw, with the hashes their texts must have when drawn.
 type WaitingLive = { live: LiveState; hashes: TextHashes };
-// A routine result the owner is replying to. The next message quotes it.
-export type ReplyQuote = { name: string; text: string };
+// What a routine posted, its result or its error, that the owner is replying to. The next message quotes it.
+export type ReplyQuote = { name: string; text: string; failed: boolean };
 
 // How long live updates gather before the chat redraws: 50 ms, and 1 ms more for every 100 characters streamed so
 // far, up to a second. Each redraw lays out the whole reply again, so a long reply redraws less often, and updates

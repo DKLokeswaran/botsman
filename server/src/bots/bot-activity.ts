@@ -50,7 +50,7 @@ export class BotActivityTracker {
   }
 }
 
-// The activity line for one chat, given its messages and the time it was last read. Replies and routine results
+// The activity line for one chat, given its messages and the time it was last read. Replies and routine posts
 // count as unread, and the newest one with words is the preview.
 export function botActivity(botId: string, messages: readonly ChatMessage[], readAt: number): BotActivity {
   const spoken = messages.flatMap(spokenLine);
@@ -61,9 +61,9 @@ export function botActivity(botId: string, messages: readonly ChatMessage[], rea
 
 type SpokenLine = { text: string; at: number | null; fromBot: boolean };
 
-// A message with words in it, as the bot list sees it. A routine result reads as its routine's name and its result.
+// A message with words in it, as the bot list sees it. A routine's post reads as its name and its result or error.
 function spokenLine(message: ChatMessage): SpokenLine[] {
-  if (message.type === "routine_result") return [{ text: `${message.name}: ${message.text}`, at: message.at, fromBot: true }];
+  if (message.type === "routine_result") return [{ text: `${message.name}${message.failed ? " failed" : ""}: ${message.text}`, at: message.at, fromBot: true }];
   if ((message.type !== "user" && message.type !== "assistant") || message.text.trim() === "") return [];
   return [{ text: message.text, at: message.at, fromBot: message.type === "assistant" }];
 }

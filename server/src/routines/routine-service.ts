@@ -48,6 +48,7 @@ export type RoutineServiceParts = {
 export class RoutineService {
   readonly #parts: RoutineServiceParts;
   readonly #store: RoutineStore;
+  #shuttingDown = false;
 
   constructor(parts: RoutineServiceParts) {
     this.#parts = parts;
@@ -145,12 +146,17 @@ export class RoutineService {
     this.#changed(routineId);
   }
 
-  // After a restart: runs a crash interrupted carry on, and every Scheduled routine gets a timer if it lost its own.
+  // After a restart: runs a crash or a stop interrupted carry on, and every Scheduled routine gets a timer if it lost its own.
   async resumeAll(): Promise<void> {
     for (const run of this.#store.allRunning()) this.#resumeRun(run);
     for (const routine of this.#store.list(this.#parts.liveBotIds())) {
       if (routine.status === "scheduled" && !(await this.#timerAlive(routine))) await this.#arm(routine);
     }
+  }
+
+  // The server is stopping. Runs it interrupts stay running, and `resumeAll` carries them on after the restart.
+  shutDown(): void {
+    this.#shuttingDown = true;
   }
 
   // A deleted bot's routines pause, and any run in progress ends as failed. Their timers and runs stop when the bot's
@@ -207,8 +213,8 @@ export class RoutineService {
     const usage = this.#store.updateRun(runId, { usage: totalUsage(result.usages.map((part) => part.usage)) }).usage;
     if (result.status === "failed") return { outcome: "failed", error: await this.#failureReason(result) };
     if (result.text === "") return { outcome: "no_result" };
-    const post = { runId, routineId: routine.id, name: routine.name, text: result.text, tookMs: this.#now() - run.startedAt, usage };
-    const messageId = await this.#parts.engine.postRoutineResult(bot, post);
+    const post = { runId, routineId: routine.id, name: routine.name, text: result.text, failed: false, tookMs: this.#now() - run.startedAt, usage };
+    const messageId = await this.#parts.engine.postRoutineRun(bot, post);
     return { outcome: "succeeded", messageId, text: result.text };
   }
 
@@ -226,12 +232,25 @@ export class RoutineService {
   }
 
   #finishRun(runId: string, end: RunEnd): void {
+    if (this.#shuttingDown && end.outcome === "failed") return;
     const run = this.#store.updateRun(runId, { outcome: end.outcome, finishedAt: this.#now(), error: end.error ?? null, messageId: end.messageId ?? null });
     const routine = this.#store.find(run.routineId);
     if (routine !== undefined) this.#alertEnd(routine, end);
     this.#runChanged(run);
     if (routine === undefined) return;
     this.#finishIfDone(routine.id);
+    this.#changed(routine.id);
+    if (end.outcome === "failed") void this.#postFailure(routine, run).catch((error) => this.#log(routine, `posting its failed run failed: ${String(error)}`));
+  }
+
+  // Posts a failed run's error into the chat, then points the run at that message. The run has already ended and
+  // alerted, since the post can wait a long time for a reply in progress.
+  async #postFailure(routine: RoutineRecord, run: RunRecord): Promise<void> {
+    const post = { runId: run.id, routineId: routine.id, name: routine.name, text: run.error!, failed: true, tookMs: run.finishedAt! - run.startedAt, usage: run.usage };
+    const messageId = await this.#parts.engine.postRoutineRun(this.#bot(routine.botId), post);
+    // The routine may have been deleted, or the run dropped from its history, while the post waited.
+    if (this.#store.getRun(run.id) === undefined) return;
+    this.#runChanged(this.#store.updateRun(run.id, { messageId }));
     this.#changed(routine.id);
   }
 

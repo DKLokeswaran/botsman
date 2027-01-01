@@ -32,14 +32,15 @@ const NotesArgs = obj({
 });
 type NotesToolArgs = { action: NoteAction; name?: string; content?: string; query?: string };
 
-const ROUTINE_ACTIONS = ["list", "create", "edit", "pause", "resume", "delete"] as const;
+const ROUTINE_ACTIONS = ["list", "create", "edit", "pause", "resume", "delete", "runs"] as const;
 
 const RoutinesArgs = obj({
   action: oneOf(ROUTINE_ACTIONS, {
     description:
-      "list: your routines with their ids. create: a new routine (name, prompt, schedule_kind and its fields, time_zone). edit: change a routine (routine_id and the fields to change). pause, resume, delete: routine_id.",
+      "list: your routines with their ids. create: a new routine (name, prompt, schedule_kind and its fields, time_zone). edit: change a routine (routine_id and the fields to change). pause, resume, delete: routine_id. runs: a routine's latest runs and how each ended (routine_id), or one run with its full error (routine_id and run_id).",
   }),
-  routine_id: opt(str({ description: "The routine to edit, pause, resume, or delete, from list" })),
+  routine_id: opt(str({ description: "The routine to edit, pause, resume, delete, or see the runs of, from list" })),
+  run_id: opt(str({ description: "runs only: one run to see in full" })),
   name: opt(str({ description: "A short name, such as Morning briefing" })),
   prompt: opt(str({ description: "What the routine asks you to do each time it runs. Each run starts fresh, with only this prompt." })),
   schedule_kind: opt(oneOf(["daily", "weekdays", "weekly", "once", "cron"], { description: "How often it runs" })),
@@ -121,7 +122,7 @@ function routinesTool(bot: () => Bot, services: EngineServices) {
   return defineTool({
     name: "routines",
     description:
-      "Your routines: prompts that run on a schedule, each run in a fresh conversation, with the result posted into your chat with the owner. Use the owner's time zone for times.",
+      "Your routines: prompts that run on a schedule, each run in a fresh conversation, with its result, or its error if it fails, posted into your chat with the owner. Use the owner's time zone for times.",
     parameters: RoutinesArgs,
     execute: async (args) => ({ output: [{ type: "text", text: await services.routineTool(bot(), args as Record<string, unknown>) }] }),
   });
