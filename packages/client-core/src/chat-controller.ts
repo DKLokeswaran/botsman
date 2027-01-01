@@ -154,8 +154,9 @@ export class ChatController {
     if (message.type === "snapshot") {
       this.#dropWaitingLive();
       this.state.update((state) => applyChatSnapshot(state, message.snapshot as ChatSnapshot));
-      return this.#markRead();
+      return this.#markReadAgain();
     }
+    if (message.type === "catchup") this.#markReadAgain();
     const events = (message.type === "catchup" ? message.events.map((item) => item.event) : [message.event]) as ChatEvent[];
     if (events.length === 0) return;
     if (events.every((event) => event.type === "live_patch")) return this.#holdLive(events);
@@ -221,6 +222,13 @@ export class ChatController {
     this.#session.request<Ok>("POST", apiPath(API.markRead, { id: this.botId }), { upTo: newest }).catch(() => {
       this.#readUpTo = 0;
     });
+  }
+
+  // Sends the read marker even if it was sent before. A snapshot or catch-up follows a reconnect, and a marker sent
+  // while the connection was down may not have arrived.
+  #markReadAgain(): void {
+    this.#readUpTo = 0;
+    this.#markRead();
   }
 
   // A pick lasts no longer than the reply it was made during. A waiting message starts the next reply the moment one

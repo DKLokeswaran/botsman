@@ -2,13 +2,15 @@ import type { ChatMessage, ChatSnapshot } from "@botsman/protocol";
 import { expect, test } from "vitest";
 import { ChatController, emptyChat, type Session, type StreamConnection, type StreamListener } from "../src/index.ts";
 
-// An open chat, recording each time it marks itself read up to.
+// An open chat, recording each marker that reaches the server. While `network.down`, a marker never gets an answer.
 function openChat() {
   let listener: StreamListener = () => {};
   const marked: number[] = [];
+  const network = { down: false };
   const connection = { subscribe: (_stream: string, next: StreamListener) => ((listener = next), () => {}) } as unknown as StreamConnection;
   const session = {
     request: async (_method: string, _path: string, body: { upTo: number }) => {
+      if (network.down) return new Promise(() => {});
       marked.push(body.upTo);
       return { ok: true };
     },
@@ -20,7 +22,12 @@ function openChat() {
     const message: Partial<ChatMessage> = { type: "assistant", id: String(at), at, stopReason: "stop" };
     listener({ type: "snapshot", stream: "chat:b1", epoch: "e", seq: at, snapshot: { ...emptyChat, messages: [message] } as unknown as ChatSnapshot });
   };
-  return { chat, marked, arrive };
+  // Reconnects with nothing missed.
+  const reconnect = () => {
+    network.down = false;
+    listener({ type: "catchup", stream: "chat:b1", epoch: "e", events: [] });
+  };
+  return { chat, marked, network, arrive, reconnect };
 }
 
 test("an open chat the owner can't see receives messages without marking them read", () => {
@@ -58,4 +65,21 @@ test("a chat shown on two screens stays seen until both are left", () => {
   leaveSecond();
   arrive(200);
   expect(marked).toEqual([100]);
+});
+
+test("coming back while the connection is down marks the chat read once it reconnects", () => {
+  const { chat, marked, network, arrive, reconnect } = openChat();
+  arrive(100);
+  network.down = true;
+  chat.view();
+  expect(marked).toEqual([]);
+  reconnect();
+  expect(marked).toEqual([100]);
+});
+
+test("reconnecting marks nothing read while the owner can't see the chat", () => {
+  const { marked, arrive, reconnect } = openChat();
+  arrive(100);
+  reconnect();
+  expect(marked).toEqual([]);
 });
