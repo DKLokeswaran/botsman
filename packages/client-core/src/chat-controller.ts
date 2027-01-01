@@ -24,6 +24,9 @@ export function liveRedrawDelay(live: LiveState): number {
   return Math.min(MAX_REDRAW_MS, LIVE_REDRAW_MS + Math.floor(streamed / 100));
 }
 
+// How long after a failed read marker to send it again.
+const MARK_READ_RETRY_MS = 5_000;
+
 // One bot's chat: its state kept current from the stream, and the owner's actions on it.
 export class ChatController {
   readonly botId: string;
@@ -36,8 +39,10 @@ export class ChatController {
   readonly #newRequestId: () => string;
   #unsubscribe: (() => void) | undefined;
   #watchers = 0;
+  #viewers = 0;
   #loadingEarlier = false;
   #readUpTo = 0;
+  #markReadTimer: ReturnType<typeof setTimeout> | undefined;
   #newestMessage: string | undefined;
   #waitingLive: WaitingLive | undefined;
   #liveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -54,8 +59,14 @@ export class ChatController {
   watch(): () => void {
     this.#watchers += 1;
     this.#unsubscribe ??= this.#connection.subscribe(chatStream(this.botId), (message) => this.#receive(message));
-    this.#markRead();
     return () => this.#unwatch();
+  }
+
+  // Counts the chat as seen until the returned function is called, so what it holds and what arrives is marked read.
+  view(): () => void {
+    this.#viewers += 1;
+    this.#markRead();
+    return () => void (this.#viewers -= 1);
   }
 
   // Goes back to the default way of sending, as when the owner leaves the chat.
@@ -147,8 +158,9 @@ export class ChatController {
     if (message.type === "snapshot") {
       this.#dropWaitingLive();
       this.state.update((state) => applyChatSnapshot(state, message.snapshot as ChatSnapshot));
-      return this.#markRead();
+      return this.#markReadAgain();
     }
+    if (message.type === "catchup") this.#markReadAgain();
     const events = (message.type === "catchup" ? message.events.map((item) => item.event) : [message.event]) as ChatEvent[];
     if (events.length === 0) return;
     if (events.every((event) => event.type === "live_patch")) return this.#holdLive(events);
@@ -206,14 +218,24 @@ export class ChatController {
     this.#waitingLive = undefined;
   }
 
-  // While a screen shows the chat, moves the server's read marker to the newest message, so every device clears its unread count.
+  // While the owner can see the chat, moves the server's read marker to the newest message, so every device clears its unread count.
+  // A marker that fails is sent again shortly, for as long as the owner still sees the chat.
   #markRead(): void {
     const newest = newestTime(this.state.get());
-    if (this.#watchers === 0 || newest <= this.#readUpTo) return;
+    if (this.#viewers === 0 || newest <= this.#readUpTo) return;
+    clearTimeout(this.#markReadTimer);
     this.#readUpTo = newest;
     this.#session.request<Ok>("POST", apiPath(API.markRead, { id: this.botId }), { upTo: newest }).catch(() => {
-      this.#readUpTo = 0;
+      clearTimeout(this.#markReadTimer);
+      this.#markReadTimer = setTimeout(() => this.#markReadAgain(), MARK_READ_RETRY_MS);
     });
+  }
+
+  // Sends the read marker even if it was sent before. A snapshot or catch-up follows a reconnect, and a marker sent
+  // while the connection was down may not have arrived.
+  #markReadAgain(): void {
+    this.#readUpTo = 0;
+    this.#markRead();
   }
 
   // A pick lasts no longer than the reply it was made during. A waiting message starts the next reply the moment one

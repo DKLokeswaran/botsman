@@ -18,11 +18,13 @@ export type ChatView = {
   problem: ModelProblem | undefined;
 };
 
-// One bot's chat, followed for as long as the screen showing it is mounted.
-export function useChat(botId: string): ChatView {
+// One bot's chat, followed for as long as the screen showing it is mounted. Its messages are marked read only while
+// `inFront`: the chat is the screen shown, and the app is the one the owner is using.
+export function useChat(botId: string, inFront: boolean): ChatView {
   const client = useBotsmanClient();
   const chat = useMemo(() => client.chat(botId), [client, botId]);
   useEffect(() => chat.watch(), [chat]);
+  useEffect(() => (inFront ? chat.view() : undefined), [chat, inFront]);
   const state = useStore(chat.state);
   const approvals = useNeedsYou();
   const items = useMemo(() => chatItems(state, botId, approvals), [state, botId, approvals]);
