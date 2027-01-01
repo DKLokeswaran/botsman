@@ -24,6 +24,9 @@ export function liveRedrawDelay(live: LiveState): number {
   return Math.min(MAX_REDRAW_MS, LIVE_REDRAW_MS + Math.floor(streamed / 100));
 }
 
+// How long after a failed read marker to send it again.
+const MARK_READ_RETRY_MS = 5_000;
+
 // One bot's chat: its state kept current from the stream, and the owner's actions on it.
 export class ChatController {
   readonly botId: string;
@@ -215,12 +218,14 @@ export class ChatController {
   }
 
   // While the owner can see the chat, moves the server's read marker to the newest message, so every device clears its unread count.
+  // A marker that fails is sent again shortly, for as long as the owner still sees the chat.
   #markRead(): void {
     const newest = newestTime(this.state.get());
     if (this.#viewers === 0 || newest <= this.#readUpTo) return;
     this.#readUpTo = newest;
     this.#session.request<Ok>("POST", apiPath(API.markRead, { id: this.botId }), { upTo: newest }).catch(() => {
       this.#readUpTo = 0;
+      setTimeout(() => this.#markRead(), MARK_READ_RETRY_MS);
     });
   }
 

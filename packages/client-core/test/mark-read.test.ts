@@ -1,16 +1,20 @@
 import type { ChatMessage, ChatSnapshot } from "@botsman/protocol";
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { ChatController, emptyChat, type Session, type StreamConnection, type StreamListener } from "../src/index.ts";
 
-// An open chat, recording each marker that reaches the server. While `network.down`, a marker never gets an answer.
+afterEach(() => vi.useRealTimers());
+
+// An open chat, recording each marker that reaches the server. While `network.down`, a marker never gets an answer, and
+// while `network.failing`, it is refused at once.
 function openChat() {
   let listener: StreamListener = () => {};
   const marked: number[] = [];
-  const network = { down: false };
+  const network = { down: false, failing: false };
   const connection = { subscribe: (_stream: string, next: StreamListener) => ((listener = next), () => {}) } as unknown as StreamConnection;
   const session = {
     request: async (_method: string, _path: string, body: { upTo: number }) => {
       if (network.down) return new Promise(() => {});
+      if (network.failing) throw new Error("no connection");
       marked.push(body.upTo);
       return { ok: true };
     },
@@ -82,4 +86,30 @@ test("reconnecting marks nothing read while the owner can't see the chat", () =>
   arrive(100);
   reconnect();
   expect(marked).toEqual([]);
+});
+
+test("a marker that fails is sent again while the owner still sees the chat", async () => {
+  vi.useFakeTimers();
+  const { chat, marked, network, arrive } = openChat();
+  arrive(100);
+  network.failing = true;
+  chat.view();
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(marked).toEqual([]);
+  network.failing = false;
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(marked).toEqual([100]);
+});
+
+test("a marker that fails is not sent again once the owner has left the chat", async () => {
+  vi.useFakeTimers();
+  const { chat, marked, network, arrive } = openChat();
+  arrive(100);
+  network.failing = true;
+  const leave = chat.view();
+  leave();
+  network.failing = false;
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(marked).toEqual([]);
+  expect(vi.getTimerCount()).toBe(0);
 });
