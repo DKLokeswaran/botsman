@@ -5,16 +5,20 @@ import { ChatController, emptyChat, type Session, type StreamConnection, type St
 afterEach(() => vi.useRealTimers());
 
 // An open chat, recording each marker that reaches the server. While `network.down`, a marker never gets an answer, and
-// while `network.failing`, it is refused at once.
+// while `network.failing`, it is refused at once and recorded in `refused`.
 function openChat() {
   let listener: StreamListener = () => {};
   const marked: number[] = [];
+  const refused: number[] = [];
   const network = { down: false, failing: false };
   const connection = { subscribe: (_stream: string, next: StreamListener) => ((listener = next), () => {}) } as unknown as StreamConnection;
   const session = {
     request: async (_method: string, _path: string, body: { upTo: number }) => {
       if (network.down) return new Promise(() => {});
-      if (network.failing) throw new Error("no connection");
+      if (network.failing) {
+        refused.push(body.upTo);
+        throw new Error("no connection");
+      }
       marked.push(body.upTo);
       return { ok: true };
     },
@@ -31,7 +35,7 @@ function openChat() {
     network.down = false;
     listener({ type: "catchup", stream: "chat:b1", epoch: "e", events: [] });
   };
-  return { chat, marked, network, arrive, reconnect };
+  return { chat, marked, refused, network, arrive, reconnect };
 }
 
 test("an open chat the owner can't see receives messages without marking them read", () => {
@@ -88,17 +92,40 @@ test("reconnecting marks nothing read while the owner can't see the chat", () =>
   expect(marked).toEqual([]);
 });
 
-test("a marker that fails is sent again while the owner still sees the chat", async () => {
+test("a marker that fails is sent again every 5 seconds while the owner still sees the chat", async () => {
   vi.useFakeTimers();
-  const { chat, marked, network, arrive } = openChat();
+  const { chat, marked, refused, network, arrive } = openChat();
   arrive(100);
   network.failing = true;
   chat.view();
-  await vi.advanceTimersByTimeAsync(20_000);
-  expect(marked).toEqual([]);
+  await vi.advanceTimersByTimeAsync(4_999);
+  expect(refused).toEqual([100]);
+  await vi.advanceTimersByTimeAsync(10_001);
+  expect(refused).toEqual([100, 100, 100, 100]);
   network.failing = false;
   await vi.advanceTimersByTimeAsync(20_000);
   expect(marked).toEqual([100]);
+});
+
+test("leaving, coming back, and new messages don't add more retries while markers fail", async () => {
+  vi.useFakeTimers();
+  const { chat, marked, refused, network, arrive } = openChat();
+  arrive(100);
+  network.failing = true;
+  for (let visit = 0; visit < 5; visit += 1) {
+    const leave = chat.view();
+    await vi.advanceTimersByTimeAsync(300);
+    leave();
+  }
+  chat.view();
+  arrive(200);
+  await vi.advanceTimersByTimeAsync(300);
+  refused.length = 0;
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(refused).toEqual(Array(12).fill(200));
+  network.failing = false;
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(marked).toEqual([200]);
 });
 
 test("a marker that fails is not sent again once the owner has left the chat", async () => {

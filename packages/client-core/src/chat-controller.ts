@@ -42,6 +42,7 @@ export class ChatController {
   #viewers = 0;
   #loadingEarlier = false;
   #readUpTo = 0;
+  #markReadTimer: ReturnType<typeof setTimeout> | undefined;
   #newestMessage: string | undefined;
   #waitingLive: WaitingLive | undefined;
   #liveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -222,10 +223,11 @@ export class ChatController {
   #markRead(): void {
     const newest = newestTime(this.state.get());
     if (this.#viewers === 0 || newest <= this.#readUpTo) return;
+    clearTimeout(this.#markReadTimer);
     this.#readUpTo = newest;
     this.#session.request<Ok>("POST", apiPath(API.markRead, { id: this.botId }), { upTo: newest }).catch(() => {
-      this.#readUpTo = 0;
-      setTimeout(() => this.#markRead(), MARK_READ_RETRY_MS);
+      clearTimeout(this.#markReadTimer);
+      this.#markReadTimer = setTimeout(() => this.#markReadAgain(), MARK_READ_RETRY_MS);
     });
   }
 
