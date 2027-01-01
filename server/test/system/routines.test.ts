@@ -1,6 +1,7 @@
-import type { Alert, ChatMessage, RoutineCreate, RoutineRun } from "@botsman/protocol";
+import type { Alert, Bot, ChatMessage, RoutineCreate, RoutineRun } from "@botsman/protocol";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { RoutineStore } from "../../src/routines/routine-store.ts";
+import { runRoutineTool } from "../../src/routines/routine-tool.ts";
 import { ALERTS_STREAM } from "../../src/services.ts";
 import type { RoutineRecord } from "../../src/routines/routine-store.ts";
 import { scriptSwitches } from "../../src/testing/script-model.ts";
@@ -48,6 +49,15 @@ describe("routines", () => {
       const done = runs.filter((run) => run.outcome !== "running");
       if (done.length < count) throw new Error("run not finished");
       return done[0]!;
+    }, WAIT);
+  }
+
+  // A routine's latest run once its message is in the chat, which for a failed run comes after the run ends.
+  async function postedRun(routineId: string): Promise<RoutineRun> {
+    return vi.waitFor(async () => {
+      const run = (await server.client.routineRuns(routineId)).runs[0];
+      if (!run?.messageId) throw new Error("run not posted");
+      return run;
     }, WAIT);
   }
 
@@ -114,19 +124,51 @@ describe("routines", () => {
     await server.client.deleteRoutine(created.id);
   });
 
-  it("records a failed run with its error, and posts nothing", async () => {
+  it("posts a failed run's error into the chat, and the next reply has it in context", async () => {
     scriptSwitches.failing = true;
     try {
-      const created = await server.client.createRoutine(routine({ prompt: "fail" }));
+      const created = await server.client.createRoutine(routine({ name: "Failing", prompt: "fail" }));
       await server.client.runRoutine(created.id);
-      const run = await finishedRun(created.id);
-      expect(run).toMatchObject({ outcome: "failed", messageId: null });
-      expect(run.error).toBeTruthy();
-      expect(await alertAbout(created.id)).toMatchObject({ kind: "routine_failure", title: "Brief failed", body: run.error });
+      const run = await postedRun(created.id);
+      expect(run).toMatchObject({ outcome: "failed", error: "400 invalid request (scripted failure)" });
+      expect(await alertAbout(created.id)).toMatchObject({ kind: "routine_failure", title: "Failing failed", body: run.error });
+      expect((await chatMessages()).at(-1)).toMatchObject({ type: "routine_result", id: run.messageId, routineId: created.id, runId: run.id, name: "Failing", text: run.error, failed: true });
+      await server.client.send(botId, `prompt has ${run.id}`);
+      await vi.waitFor(async () => expect((await chatMessages()).at(-1)).toMatchObject({ type: "assistant", text: `prompt has ${run.id}: yes` }), WAIT);
       await server.client.deleteRoutine(created.id);
     } finally {
       scriptSwitches.failing = false;
     }
+  });
+
+  it("records and alerts a failed run at once while its post waits for a reply", async () => {
+    scriptSwitches.failing = true;
+    try {
+      const created = await server.client.createRoutine(routine({ name: "Waiting", prompt: "fail" }));
+      await server.client.send(botId, "slow 600");
+      await server.client.runRoutine(created.id);
+      expect(await finishedRun(created.id)).toMatchObject({ outcome: "failed", messageId: null });
+      expect(await alertAbout(created.id)).toMatchObject({ kind: "routine_failure" });
+      const run = await postedRun(created.id);
+      expect((await chatMessages()).find((message) => message.id === run.messageId)).toMatchObject({ type: "routine_result", failed: true });
+      await server.client.deleteRoutine(created.id);
+    } finally {
+      scriptSwitches.failing = false;
+    }
+  });
+
+  it("lets the bot list a routine's runs and read one run's full error", async () => {
+    scriptSwitches.failing = true;
+    const created = await server.client.createRoutine(routine({ name: "Lookup", prompt: "fail" }));
+    await server.client.runRoutine(created.id);
+    const run = await postedRun(created.id);
+    scriptSwitches.failing = false;
+    const ask = (args: Record<string, unknown>) => runRoutineTool(server.botsman.services.routines, { id: botId } as Bot, { action: "runs", routine_id: created.id, ...args });
+    expect(await ask({})).toMatch(new RegExp(`^${run.id}: failed, `));
+    expect(await ask({ run_id: run.id })).toContain(`\n\n${run.error}`);
+    expect(await ask({ run_id: "nope" })).toMatch(/no run with that run_id/);
+    expect(await ask({ routine_id: "nope" })).toMatch(/No routine of yours/);
+    await server.client.deleteRoutine(created.id);
   });
 
   it("refuses Run now while a run is going, and runs a paused routine once without resuming it", async () => {

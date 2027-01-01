@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ChatController } from "../chat-controller.ts";
 import type { ChatItem } from "../chat-items.ts";
 import { applyTemplate, blankDraft, deviceTimeZone, draftFromRoutine, draftProblem, draftToCreate, draftToUpdate, type RoutineDraft, schedulePreview, toggleCron, toggleDay } from "../routine-form.ts";
-import { pauseLabel, routineCard, routineGroups, runRow, scheduleLabel } from "../routines-view.ts";
+import { foldedError, pauseLabel, routineCard, routineGroups, runRow, scheduleLabel } from "../routines-view.ts";
 import { useBotsmanClient } from "./client-context.tsx";
 import { useAction } from "./use-action.ts";
 import { useLoaded } from "./use-loaded.ts";
@@ -38,6 +38,23 @@ export function useRoutineActions(routine: Routine) {
   const pause = useAction(() => (routine.status === "paused" ? client.resumeRoutine(routine.id) : client.pauseRoutine(routine.id)));
   const runNow = useAction(() => client.runRoutine(routine.id));
   return { pause, pauseLabel: pauseLabel(routine), runNow, error: pause.error ?? runNow.error, canRunNow: !routine.running };
+}
+
+// A failed run's card in the chat: its error, folded while it is long, and Run again while the routine still exists.
+export function useRoutineFailure(routineId: string, text: string) {
+  const client = useBotsmanClient();
+  const routine = useRoutine(routineId);
+  const [open, setOpen] = useState(false);
+  const runAgain = useAction(() => client.runRoutine(routineId));
+  const folded = foldedError(text);
+  return {
+    error: open ? text : (folded ?? text),
+    foldLabel: folded === undefined ? undefined : open ? "Show less" : "Show more",
+    toggleFold: () => setOpen((current) => !current),
+    runAgain,
+    showsRunAgain: routine !== undefined,
+    canRunAgain: routine?.running === false && !runAgain.busy,
+  };
 }
 
 // A routine card's text, kept current with the bot list.
@@ -98,7 +115,7 @@ export function useRoutineRuns(routine: Routine | undefined) {
   return { rows, subtitle, loading, emptyText: !loading && rows.length === 0 ? "No runs yet." : undefined, error: loaded.error };
 }
 
-// A message to show in a chat, such as the result a routine posted: earlier history loads until it is there.
+// A message to show in a chat, such as what a routine posted: earlier history loads until it is there.
 // `index` is its place among the chat's items once shown, and `missing` holds when the chat no longer has it, such as
 // after the chat was cleared.
 export function useFocusMessage(chat: ChatController, messageId: string | undefined, items: readonly ChatItem[]) {
@@ -113,5 +130,5 @@ export function useFocusMessage(chat: ChatController, messageId: string | undefi
     };
   }, [chat, messageId, status]);
   const index = found === true ? items.findIndex((item) => item.id === messageId) : -1;
-  return { found: found === true, index, missing: found === false ? "That result is no longer in the chat." : undefined };
+  return { found: found === true, index, missing: found === false ? "That message is no longer in the chat." : undefined };
 }

@@ -5,7 +5,7 @@ import { fontFamilies, radius, space, useTheme } from "../../src/theme";
 import { Button } from "../../src/ui/button";
 import { ErrorText, Note, Page } from "../../src/ui/page";
 
-// A routine's last runs, newest first. A posted result opens at its message in the chat.
+// A routine's last runs, newest first. What a run posted opens at its message in the chat.
 export default function RoutineRunsScreen() {
   const { routineId } = useLocalSearchParams<{ routineId: string }>();
   const { colors } = useTheme();
@@ -20,7 +20,7 @@ export default function RoutineRunsScreen() {
   const open = (message: string) => router.push({ pathname: "/chat/[botId]", params: { botId: routine.botId, message } });
   return (
     <Page title={routine.name} subtitle={subtitle}>
-      <Note>The last 100 runs. Open shows a posted result in the bot's chat.</Note>
+      <Note>The last 100 runs. Open in chat shows what a run posted.</Note>
       <ErrorText>{error}</ErrorText>
       {loading ? <Note>Loading…</Note> : null}
       {emptyText === undefined ? null : <Note>{emptyText}</Note>}

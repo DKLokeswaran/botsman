@@ -61,14 +61,14 @@ function CardLines({ card }: { card: RoutineCard }) {
   );
 }
 
-// A routine's last runs, newest first. A posted result opens at its message in the chat.
+// A routine's last runs, newest first. What a run posted opens at its message in the chat.
 export function RoutineRunsScreen({ routineId }: { routineId: string }) {
   const routine = useRoutine(routineId);
   const { rows, subtitle, loading, emptyText, error } = useRoutineRuns(routine);
   if (routine === undefined) return <p className="p-6 text-muted-foreground">That routine is gone.</p>;
   return (
     <Page title={routine.name} subtitle={subtitle} back={routinesHref(routine.botId)}>
-      <p className="text-sm text-muted-foreground">The last 100 runs. Open shows a posted result in the bot's chat.</p>
+      <p className="text-sm text-muted-foreground">The last 100 runs. Open in chat shows what a run posted.</p>
       <ErrorText>{error}</ErrorText>
       {loading ? <p className="text-sm text-muted-foreground">Loading…</p> : null}
       {emptyText === undefined ? null : <p className="text-sm text-muted-foreground">{emptyText}</p>}

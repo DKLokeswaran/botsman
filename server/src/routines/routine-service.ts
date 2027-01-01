@@ -207,8 +207,8 @@ export class RoutineService {
     const usage = this.#store.updateRun(runId, { usage: totalUsage(result.usages.map((part) => part.usage)) }).usage;
     if (result.status === "failed") return { outcome: "failed", error: await this.#failureReason(result) };
     if (result.text === "") return { outcome: "no_result" };
-    const post = { runId, routineId: routine.id, name: routine.name, text: result.text, tookMs: this.#now() - run.startedAt, usage };
-    const messageId = await this.#parts.engine.postRoutineResult(bot, post);
+    const post = { runId, routineId: routine.id, name: routine.name, text: result.text, failed: false, tookMs: this.#now() - run.startedAt, usage };
+    const messageId = await this.#parts.engine.postRoutineRun(bot, post);
     return { outcome: "succeeded", messageId, text: result.text };
   }
 
@@ -232,6 +232,18 @@ export class RoutineService {
     this.#runChanged(run);
     if (routine === undefined) return;
     this.#finishIfDone(routine.id);
+    this.#changed(routine.id);
+    if (end.outcome === "failed") void this.#postFailure(routine, run).catch((error) => this.#log(routine, `posting its failed run failed: ${String(error)}`));
+  }
+
+  // Posts a failed run's error into the chat, then points the run at that message. The run has already ended and
+  // alerted, since the post can wait a long time for a reply in progress.
+  async #postFailure(routine: RoutineRecord, run: RunRecord): Promise<void> {
+    const post = { runId: run.id, routineId: routine.id, name: routine.name, text: run.error!, failed: true, tookMs: run.finishedAt! - run.startedAt, usage: run.usage };
+    const messageId = await this.#parts.engine.postRoutineRun(this.#bot(routine.botId), post);
+    // The routine may have been deleted, or the run dropped from its history, while the post waited.
+    if (this.#store.getRun(run.id) === undefined) return;
+    this.#runChanged(this.#store.updateRun(run.id, { messageId }));
     this.#changed(routine.id);
   }
 
