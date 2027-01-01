@@ -1,4 +1,4 @@
-import { type Bot, type Routine, RoutineCreate, type RoutineSchedule, RoutineUpdate } from "@botsman/protocol";
+import { type Bot, type Routine, RoutineCreate, type RoutineRun, type RoutineSchedule, RoutineUpdate } from "@botsman/protocol";
 import { compile, type Validator } from "@earendil-works/pi-schema";
 import { ApiError, schemaErrorText } from "../errors.ts";
 import type { RoutineService } from "./routine-service.ts";
@@ -6,6 +6,7 @@ import type { RoutineService } from "./routine-service.ts";
 type ToolArgs = {
   action?: string;
   routine_id?: string;
+  run_id?: string;
   name?: string;
   prompt?: string;
   schedule_kind?: RoutineSchedule["kind"];
@@ -61,7 +62,31 @@ const ACTIONS: Record<string, Action> = {
     await routines.delete(routine.id);
     return `Deleted "${routine.name}".`;
   },
+  runs: async (bot, args, routines) => {
+    const runs = routines.runs(own(bot, args, routines).id);
+    return args.run_id === undefined ? runList(runs) : runDetails(runs, args.run_id);
+  },
 };
+
+// How many runs the list shows, to keep it short in the bot's context.
+const LISTED_RUNS = 20;
+
+// A routine's latest runs, one per line, newest first.
+function runList(runs: readonly RoutineRun[]): string {
+  if (runs.length === 0) return "This routine has no runs yet.";
+  return runs.slice(0, LISTED_RUNS).map(runLine).join("\n");
+}
+
+// One run, with its whole error when it failed.
+function runDetails(runs: readonly RoutineRun[], runId: string): string {
+  const run = runs.find((candidate) => candidate.id === runId);
+  if (run === undefined) throw new ToolProblem("That routine has no run with that run_id. Use runs without run_id to see its latest ones.");
+  return run.error === null ? runLine(run) : `${runLine(run)}\n\n${run.error}`;
+}
+
+function runLine(run: RoutineRun): string {
+  return `${run.id}: ${run.outcome}, ${new Date(run.scheduledFor ?? run.startedAt).toISOString()}`;
+}
 
 // The routine a bot names, which must be one of its own.
 function own(bot: Bot, args: ToolArgs, routines: RoutineService): Routine {

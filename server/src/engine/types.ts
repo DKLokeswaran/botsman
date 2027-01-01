@@ -22,10 +22,10 @@ export type RoutineToolBackend = (bot: Bot, args: Record<string, unknown>) => Pr
 // One routine run as the engine needs it.
 export type RoutineRunRequest = { readonly runId: string; readonly routineId: string; readonly name: string; readonly prompt: string; readonly memory: boolean };
 
-// How a run ended, with the usage of every reply it made.
-// A run's result as posted into the chat, with how long the run took and what it cost.
-export type RoutineResultPost = { runId: string; routineId: string; name: string; text: string; tookMs: number; usage: Usage | null };
+// A run's result, or its error when `failed`, as posted into the chat, with how long the run took and what it cost.
+export type RoutineResultPost = { runId: string; routineId: string; name: string; text: string; failed: boolean; tookMs: number; usage: Usage | null };
 
+// How a run ended, with the usage of every reply it made.
 export type RoutineRunResult =
   | { readonly status: "answered"; readonly text: string; readonly usages: { at: number; usage: Usage }[] }
   // `missingModel` is the run's own model when it was no longer available.

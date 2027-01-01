@@ -15,8 +15,9 @@ describe("bot activity", () => {
   });
 
   it("counts a routine result as unread and previews it with its routine's name", () => {
-    const result: ChatMessage = { type: "routine_result", id: "2", at: 200, routineId: "r", runId: "x", name: "Server pulse", text: "Host: devbox", tookMs: 1000, usage: null };
+    const result: ChatMessage = { type: "routine_result", id: "2", at: 200, routineId: "r", runId: "x", name: "Server pulse", text: "Host: devbox", failed: false, tookMs: 1000, usage: null };
     expect(botActivity("b", [user("1", 100, "hi"), result], 150)).toEqual({ botId: "b", lastAt: 200, preview: "Server pulse: Host: devbox", unread: 1 });
+    expect(botActivity("b", [{ ...result, text: "429 rate limit", failed: true }], 150)).toMatchObject({ preview: "Server pulse failed: 429 rate limit", unread: 1 });
   });
 
   it("shortens a long preview, and leaves an empty chat blank", () => {

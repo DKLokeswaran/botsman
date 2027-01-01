@@ -1,10 +1,10 @@
 import { type ChatController, type ChatItem, messageTime, queuedNote, type RunItem, type RunStep, runFooter, showsWorking, type ToolLine, toolVerb, workLabel } from "@botsman/client-core";
 
 type WorkStep = Extract<RunStep, { kind: "work" }>;
-import { useAction, useCopied } from "@botsman/client-core/react";
+import { useAction, useCopied, useRoutineFailure } from "@botsman/client-core/react";
 import * as Clipboard from "expo-clipboard";
 import { router } from "expo-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { fontFamilies, radius, space, useTheme } from "../theme";
 import { Button } from "../ui/button";
@@ -27,36 +27,71 @@ export function ChatItemView({ item, chat, botName, focused = false }: { item: C
 function BotItem({ item, chat, botName, focused }: { item: ItemOf<"run" | "routine" | "routine_approval" | "notice">; chat: ChatController; botName: string; focused: boolean }) {
   const { colors } = useTheme();
   if (item.kind === "run") return <Run item={item} botName={botName} />;
-  if (item.kind === "routine") return <RoutineResult item={item} chat={chat} botName={botName} focused={focused} />;
+  if (item.kind === "routine") return <RoutineItem item={item} chat={chat} botName={botName} focused={focused} />;
   if (item.kind === "routine_approval") return <ApprovalCard approvalId={item.approvalId} />;
   return <Text style={[styles.notice, { color: colors.mutedForeground }]}>{item.text}</Text>;
 }
 
-// A routine run's result: the routine's name, which opens its history, the result, how long the run took and what it
-// cost, and Reply and Copy. Reply quotes it in the next message.
-function RoutineResult({ item, chat, botName, focused }: { item: ItemOf<"routine">; chat: ChatController; botName: string; focused: boolean }) {
+// What a routine run posted: its result, or its error when it failed.
+function RoutineItem({ item, chat, botName, focused }: { item: ItemOf<"routine">; chat: ChatController; botName: string; focused: boolean }) {
+  const { colors } = useTheme();
+  if (item.failed) return <RoutineFailure item={item} chat={chat} botName={botName} focused={focused} />;
+  return (
+    <RoutineCard item={item} chat={chat} botName={botName} borderColor={focused ? colors.primary : colors.border}>
+      <Markdown text={item.text} streaming={false} />
+    </RoutineCard>
+  );
+}
+
+// A failed run's card: the error, folded while it is long, and Run again.
+function RoutineFailure({ item, chat, botName, focused }: { item: ItemOf<"routine">; chat: ChatController; botName: string; focused: boolean }) {
+  const { colors } = useTheme();
+  const { error, foldLabel, toggleFold, runAgain, showsRunAgain, canRunAgain } = useRoutineFailure(item.routineId, item.text);
+  const runAgainButton = showsRunAgain ? <CardAction label="Run again" disabled={!canRunAgain} onPress={() => void runAgain.run()} /> : null;
+  return (
+    <RoutineCard item={item} chat={chat} botName={botName} borderColor={focused ? colors.primary : colors.destructive} action={runAgainButton}>
+      <Text selectable style={[styles.failureText, { color: colors.destructive }]}>
+        {error}
+      </Text>
+      {foldLabel === undefined ? null : <CardAction label={foldLabel} onPress={toggleFold} />}
+      {runAgain.error === undefined ? null : <Text style={[styles.small, { color: colors.destructive }]}>{runAgain.error}</Text>}
+    </RoutineCard>
+  );
+}
+
+// The card around a routine's post: the routine's name, which opens its history, how long the run took and what it
+// cost, and Reply and Copy. Reply quotes the post in the next message.
+function RoutineCard({ item, chat, botName, borderColor, action, children }: { item: ItemOf<"routine">; chat: ChatController; botName: string; borderColor: string; action?: ReactNode; children: ReactNode }) {
   const { colors } = useTheme();
   const { label: copyLabel, copy } = useCopied(Clipboard.setStringAsync);
   return (
-    <View style={[styles.routine, { backgroundColor: colors.card, borderColor: focused ? colors.primary : colors.border }]}>
+    <View style={[styles.routine, { backgroundColor: colors.card, borderColor }]}>
       <View style={styles.nameLine}>
         <Text style={[styles.name, { color: colors.foreground }]}>{botName.toUpperCase()}</Text>
         <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: "/routine-runs/[routineId]", params: { routineId: item.routineId } })} hitSlop={8} style={styles.shrink}>
           <Text style={[styles.small, styles.copy, { color: colors.primary }]}>Routine · {item.name}</Text>
         </Pressable>
         <Text style={[styles.small, { color: colors.mutedForeground }]}>{messageTime(item.at)}</Text>
+        {item.failed ? <Text style={[styles.small, styles.copy, { color: colors.destructive }]}>Failed</Text> : null}
       </View>
-      <Markdown text={item.text} streaming={false} />
+      {children}
       <View style={styles.footer}>
         {item.stats === undefined ? null : <Text style={[styles.small, { color: colors.mutedForeground }]}>{item.stats}</Text>}
-        <Pressable accessibilityRole="button" onPress={() => chat.replyTo.set({ name: item.name, text: item.text })} hitSlop={8}>
-          <Text style={[styles.small, styles.copy, { color: colors.mutedForeground }]}>Reply</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => void copy(item.text)} hitSlop={8}>
-          <Text style={[styles.small, styles.copy, { color: colors.mutedForeground }]}>{copyLabel}</Text>
-        </Pressable>
+        <CardAction label="Reply" onPress={() => chat.replyTo.set(item)} />
+        <CardAction label={copyLabel} onPress={() => void copy(item.text)} />
+        {action}
       </View>
     </View>
+  );
+}
+
+// A small text button on a routine's card.
+function CardAction({ label, disabled = false, onPress }: { label: string; disabled?: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} hitSlop={8} style={[styles.action, { opacity: disabled ? 0.5 : 1 }]}>
+      <Text style={[styles.small, styles.copy, { color: colors.mutedForeground }]}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -218,6 +253,7 @@ const styles = StyleSheet.create({
   failureText: { fontFamily: fontFamilies.body, fontSize: 14 },
   footer: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space[3] },
   copy: { fontFamily: fontFamilies.bodySemiBold },
+  action: { alignSelf: "flex-start" },
   fold: { borderLeftWidth: 1, paddingLeft: space[3], gap: space[2] },
   thinkingText: { fontFamily: fontFamilies.body, fontSize: 14, lineHeight: 21 },
   output: { fontFamily: fontFamilies.mono, fontSize: 12, borderWidth: 1, borderRadius: radius.md, padding: space[3], marginTop: space[1] },

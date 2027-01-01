@@ -26,7 +26,7 @@ import {
   toggleCron,
   toggleDay,
 } from "../src/index.ts";
-import { pauseLabel, routineStats } from "../src/routines-view.ts";
+import { foldedError, pauseLabel, routineStats } from "../src/routines-view.ts";
 
 const KOLKATA = "Asia/Kolkata";
 // Tuesday 8 December 2026, 06:00 in Kolkata.
@@ -106,6 +106,19 @@ test("a finished run shows how long it took and what it cost", () => {
   expect(routineStats(undefined, undefined)).toBeUndefined();
 });
 
+test("folds only an error that is too long or has too many lines", () => {
+  expect(foldedError("429 rate limit")).toBeUndefined();
+  expect(foldedError("x".repeat(301))).toBe(`${"x".repeat(300)}…`);
+  expect(foldedError("1\n2\n3\n4")).toBeUndefined();
+  expect(foldedError("1\n2\n3\n4\n5")).toBe("1\n2\n3\n4…");
+  expect(foldedError("1\n2\n3\n4\n")).toBeUndefined();
+  expect(foldedError(`${"x".repeat(299)}😀 more`)).toBe(`${"x".repeat(299)}…`);
+});
+
+test("a failed run that posted its error opens in the chat", () => {
+  expect(runRow(run({ outcome: "failed", error: "Model down", messageId: "m2" }), KOLKATA)).toMatchObject({ failed: true, messageId: "m2" });
+});
+
 test("groups routines under their bots, in bot order", () => {
   const groups = routineGroups([routine({ id: "a", botId: "b2" }), routine({ id: "b", botId: "b1" })], [bot("b1", "Main", true), bot("b2", "Atlas"), bot("b3", "Idle")]);
   expect(groups.map((group) => [group.bot.name, group.cards.map((card) => card.routine.id)])).toEqual([
@@ -166,12 +179,12 @@ test("keeps routines current from the server stream", () => {
 });
 
 test("draws a routine result on its own, and the bot's routine approvals at the end of its chat", () => {
-  const result: ChatMessage = { type: "routine_result", id: "m1", at: 5, routineId: "r1", runId: "r1:1", name: "Brief", text: "All clear", tookMs: 8000, usage: null };
+  const result: ChatMessage = { type: "routine_result", id: "m1", at: 5, routineId: "r1", runId: "r1:1", name: "Brief", text: "All clear", failed: false, tookMs: 8000, usage: null };
   const asked = { id: "p1", botId: "b1", conversation: "routine:r1", status: "pending" } as Approval;
   const other = { id: "p2", botId: "b1", conversation: "chat:b1", status: "pending" } as Approval;
   const items = chatItems({ ...emptyChat, messages: [result] }, "b1", [asked, other]);
   expect(items).toEqual([
-    { kind: "routine", id: "m1", at: 5, routineId: "r1", name: "Brief", text: "All clear", stats: "Took 8s" },
+    { kind: "routine", id: "m1", at: 5, routineId: "r1", name: "Brief", text: "All clear", failed: false, stats: "Took 8s" },
     { kind: "routine_approval", id: "approval-p1", approvalId: "p1" },
   ]);
 });
@@ -186,6 +199,7 @@ test("a routine run's approval names the routine, and its lasting answer covers 
 });
 
 test("a reply to a routine result quotes it", () => {
-  expect(quoteReply("Brief", "Line one\nLine two", "Why?")).toBe('> Result of the routine "Brief":\n> Line one\n> Line two\n\nWhy?');
-  expect(quoteReply("Brief", "x".repeat(600), "ok")).toContain(`${"x".repeat(500)}…`);
+  expect(quoteReply({ name: "Brief", text: "Line one\nLine two", failed: false }, "Why?")).toBe('> Result of the routine "Brief":\n> Line one\n> Line two\n\nWhy?');
+  expect(quoteReply({ name: "Brief", text: "x".repeat(600), failed: false }, "ok")).toContain(`${"x".repeat(500)}…`);
+  expect(quoteReply({ name: "Brief", text: "429 rate limit", failed: true }, "Why?")).toBe('> Error of the routine "Brief":\n> 429 rate limit\n\nWhy?');
 });

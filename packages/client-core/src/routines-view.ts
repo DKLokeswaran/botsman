@@ -1,5 +1,6 @@
 import type { Approval, Bot, Routine, RoutineRun, RoutineSchedule, Usage } from "@botsman/protocol";
 import { routineIdOfConversation } from "@botsman/protocol";
+import type { ReplyQuote } from "./chat-controller.ts";
 import { formatUsage } from "./format.ts";
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
@@ -55,7 +56,7 @@ export function runOutcomeLabel(run: Pick<RoutineRun, "outcome" | "missedCount">
 
 export type RunRow = { id: string; title: string; when: string; detail: string | undefined; stats: string | undefined; messageId: string | undefined; failed: boolean };
 
-// One history row: the outcome, when it was, and more about it. A posted result can be opened in the chat.
+// One history row: the outcome, when it was, and more about it. What the run posted can be opened in the chat.
 export function runRow(run: RoutineRun, timeZone: string): RunRow {
   const at = run.scheduledFor ?? run.startedAt;
   const when = run.outcome === "missed" && run.missedCount > 1 && run.missedUntil !== null ? `${formatRoutineTime(at, timeZone)} to ${formatRoutineTime(run.missedUntil, timeZone)}` : formatRoutineTime(at, timeZone);
@@ -149,12 +150,25 @@ export function approvalSourceLine(approval: Pick<Approval, "conversation">, rou
 // How much of a result a reply quotes.
 const QUOTE_LENGTH = 500;
 
-// A routine result quoted at the top of a reply, so the bot knows which result the owner means. A long result is cut.
-export function quoteReply(name: string, result: string, reply: string): string {
-  const text = result.trim();
+// A routine's result or error quoted at the top of a reply, so the bot knows which one the owner means. A long one is
+// cut.
+export function quoteReply(quote: ReplyQuote, reply: string): string {
+  const text = quote.text.trim();
   const quoted = (text.length > QUOTE_LENGTH ? `${text.slice(0, QUOTE_LENGTH)}…` : text)
     .split("\n")
     .map((line) => `> ${line}`)
     .join("\n");
-  return `> Result of the routine "${name}":\n${quoted}\n\n${reply}`;
+  return `> ${quote.failed ? "Error" : "Result"} of the routine "${quote.name}":\n${quoted}\n\n${reply}`;
+}
+
+// How much of a long error a chat card shows before Show more.
+const FOLDED_ERROR_LENGTH = 300;
+const FOLDED_ERROR_LINES = 4;
+
+// The start of an error too long to show at once, without half of a character such as an emoji at its end, or undefined
+// when it is short enough to show whole.
+export function foldedError(error: string): string | undefined {
+  const text = error.trimEnd();
+  const start = text.split("\n").slice(0, FOLDED_ERROR_LINES).join("\n").slice(0, FOLDED_ERROR_LENGTH);
+  return start.length < text.length ? `${start.replace(/[\uD800-\uDBFF]$/, "").trimEnd()}…` : undefined;
 }

@@ -27,8 +27,8 @@ export type ChatItem =
   | { kind: "user"; id: string; at: number | null; text: string }
   | RunItem
   | { kind: "notice"; id: string; text: string }
-  // A routine run's result, posted on its own, with no message from the owner before it.
-  | { kind: "routine"; id: string; at: number | null; routineId: string; name: string; text: string; stats: string | undefined }
+  // A routine run's result, or its error when `failed`, posted on its own, with no message from the owner before it.
+  | { kind: "routine"; id: string; at: number | null; routineId: string; name: string; text: string; failed: boolean; stats: string | undefined }
   // A routine run waiting for the owner. Its run happens outside the chat, so the approval shows on its own.
   | { kind: "routine_approval"; id: string; approvalId: string }
   | { kind: "queued"; id: string; text: string; mode: "steer" | "queue" }
@@ -106,7 +106,7 @@ function groupRuns(messages: ChatMessage[], context: Context): ChatItem[] {
 function standaloneItem(message: Extract<ChatMessage, { type: "user" | "notice" | "routine_result" }>): ChatItem {
   if (message.type === "user") return { kind: "user", id: message.id, at: message.at, text: message.text };
   if (message.type === "notice") return { kind: "notice", id: message.id, text: message.text };
-  return { kind: "routine", id: message.id, at: message.at, routineId: message.routineId, name: message.name, text: message.text, stats: routineStats(message.tookMs, message.usage) };
+  return { kind: "routine", id: message.id, at: message.at, routineId: message.routineId, name: message.name, text: message.text, failed: message.failed, stats: routineStats(message.tookMs, message.usage) };
 }
 
 function runItem(messages: Assistant[], context: Context): RunItem {

@@ -53,7 +53,7 @@ export const RoutineRun = obj({
   // For missed times: how many passed while the server was down, and the last of them.
   missedCount: int({ minimum: 0 }),
   missedUntil: nullable(int()),
-  // The chat message a successful run posted.
+  // The chat message the run posted: its result, or its error when it failed.
   messageId: nullable(str()),
   // The tokens the run used and what they cost, once it has used any.
   usage: nullable(Usage),

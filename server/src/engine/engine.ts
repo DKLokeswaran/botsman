@@ -85,8 +85,8 @@ export class Engine {
     await (await this.open(bot)).routines.stop(conversationId);
   }
 
-  // Posts a run's result into the bot's chat without starting a reply. Returns the message's id.
-  async postRoutineResult(bot: Bot, result: RoutineResultPost): Promise<string> {
+  // Posts a run's result or error into the bot's chat without starting a reply. Returns the message's id.
+  async postRoutineRun(bot: Bot, result: RoutineResultPost): Promise<string> {
     return (await this.open(bot)).routines.postResult(result);
   }
 

@@ -1,7 +1,8 @@
 import { type ChatController, type ChatItem, messageTime, queuedNote, type RunItem, type RunStep, runFooter, showsWorking, type ToolLine, toolVerb, workLabel } from "@botsman/client-core";
 
 type WorkStep = Extract<RunStep, { kind: "work" }>;
-import { useAction, useCopied } from "@botsman/client-core/react";
+import { useAction, useCopied, useRoutineFailure } from "@botsman/client-core/react";
+import type { ReactNode } from "react";
 import { routineRunsHref } from "../use-route.ts";
 import { ApprovalCard } from "./approval-card.tsx";
 import { Markdown } from "./markdown.tsx";
@@ -23,7 +24,7 @@ export function ChatItemView({ item, chat, botName, focused = false }: { item: C
 // What the bot and its routines put in the chat, and notices.
 function BotItem({ item, chat, botName, focused }: { item: ItemOf<"run" | "routine" | "routine_approval" | "notice">; chat: ChatController; botName: string; focused: boolean }) {
   if (item.kind === "run") return <Run item={item} botName={botName} />;
-  if (item.kind === "routine") return <RoutineResult item={item} chat={chat} botName={botName} focused={focused} />;
+  if (item.kind === "routine") return <RoutineItem item={item} chat={chat} botName={botName} focused={focused} />;
   if (item.kind === "routine_approval") return <ApprovalCard approvalId={item.approvalId} />;
   return <p className="text-center text-xs text-muted-foreground">{item.text}</p>;
 }
@@ -37,27 +38,63 @@ function OwnerMessage({ text, note, muted = false }: { text: string; note?: stri
   );
 }
 
-// A routine run's result: the routine's name, the result, how long the run took and what it cost, and Copy and Reply. Reply quotes it in the next message.
-function RoutineResult({ item, chat, botName, focused }: { item: ItemOf<"routine">; chat: ChatController; botName: string; focused: boolean }) {
+const CARD_ACTION = "rounded-md px-1.5 py-0.5 font-semibold hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50";
+
+// What a routine run posted: its result, or its error when it failed.
+function RoutineItem({ item, chat, botName, focused }: { item: ItemOf<"routine">; chat: ChatController; botName: string; focused: boolean }) {
+  if (item.failed) return <RoutineFailure item={item} chat={chat} botName={botName} focused={focused} />;
+  return (
+    <RoutineCard item={item} chat={chat} botName={botName} border={focused ? "border-primary" : "border-border"}>
+      <Markdown text={item.text} />
+    </RoutineCard>
+  );
+}
+
+// A failed run's card: the error, folded while it is long, and Run again.
+function RoutineFailure({ item, chat, botName, focused }: { item: ItemOf<"routine">; chat: ChatController; botName: string; focused: boolean }) {
+  const { error, foldLabel, toggleFold, runAgain, showsRunAgain, canRunAgain } = useRoutineFailure(item.routineId, item.text);
+  const runAgainButton = showsRunAgain ? (
+    <button type="button" className={CARD_ACTION} disabled={!canRunAgain} onClick={() => void runAgain.run()}>
+      Run again
+    </button>
+  ) : null;
+  return (
+    <RoutineCard item={item} chat={chat} botName={botName} border={focused ? "border-primary" : "border-destructive"} action={runAgainButton}>
+      <p className="text-sm break-words whitespace-pre-wrap text-destructive">{error}</p>
+      {foldLabel === undefined ? null : (
+        <button type="button" className={`-ml-1.5 self-start text-xs text-muted-foreground ${CARD_ACTION}`} onClick={toggleFold}>
+          {foldLabel}
+        </button>
+      )}
+      {runAgain.error === undefined ? null : <p className="text-xs text-destructive">{runAgain.error}</p>}
+    </RoutineCard>
+  );
+}
+
+// The card around a routine's post: the routine's name, which opens its history, how long the run took and what it
+// cost, and Reply and Copy. Reply quotes the post in the next message.
+function RoutineCard({ item, chat, botName, border, action, children }: { item: ItemOf<"routine">; chat: ChatController; botName: string; border: string; action?: ReactNode; children: ReactNode }) {
   const { label: copyLabel, copy } = useCopied((text) => navigator.clipboard.writeText(text));
   return (
-    <article id={`message-${item.id}`} className={`flex scroll-mt-6 flex-col gap-2 rounded-lg border bg-card p-4 ${focused ? "border-primary" : "border-border"}`}>
+    <article id={`message-${item.id}`} className={`flex scroll-mt-6 flex-col gap-2 rounded-lg border bg-card p-4 ${border}`}>
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span className="font-display text-sm font-bold whitespace-nowrap uppercase">{botName}</span>
         <a href={routineRunsHref(item.routineId)} className="text-xs font-semibold text-primary hover:underline">
           Routine · {item.name}
         </a>
         <span className="text-xs whitespace-nowrap text-muted-foreground">{messageTime(item.at)}</span>
+        {item.failed ? <span className="text-xs font-semibold text-destructive">Failed</span> : null}
       </div>
-      <Markdown text={item.text} />
+      {children}
       <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
         {item.stats === undefined ? null : <span className="mr-2">{item.stats}</span>}
-        <button type="button" className="rounded-md px-1.5 py-0.5 font-semibold hover:bg-accent hover:text-foreground" onClick={() => chat.replyTo.set({ name: item.name, text: item.text })}>
+        <button type="button" className={CARD_ACTION} onClick={() => chat.replyTo.set(item)}>
           Reply
         </button>
-        <button type="button" className="rounded-md px-1.5 py-0.5 font-semibold hover:bg-accent hover:text-foreground" onClick={() => void copy(item.text)}>
+        <button type="button" className={CARD_ACTION} onClick={() => void copy(item.text)}>
           {copyLabel}
         </button>
+        {action}
       </div>
     </article>
   );

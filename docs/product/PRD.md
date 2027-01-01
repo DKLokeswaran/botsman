@@ -36,7 +36,7 @@ One owner per server. Anyone else who wants Botsman runs their own server. The p
 - CHAT-4. Each chat can override the bot's default model and reasoning effort.
 - CHAT-5. The owner can attach images and files.
 - CHAT-6. Each finished reply shows tokens and cost, and the header shows the chat's total.
-- CHAT-7. The owner can retry a reply, copy a reply, and quote a routine result when replying.
+- CHAT-7. The owner can retry a reply, copy a reply, and quote a routine's result or error when replying.
 - CHAT-8. Subagent work appears as a line alongside the tool lines. Opening it shows the task and the work so far.
 - CHAT-9. The app shows a banner while reconnecting, then catches up without losing the owner's place.
 - CHAT-10. Slash commands cover actions with no button: compact, clear, skills, memory, notes, and usage. Typing a slash lists them.
@@ -62,8 +62,8 @@ One owner per server. Anyone else who wants Botsman runs their own server. The p
 - RTN-1. The owner or a bot can create routines on a bot. Schedules are daily, weekdays, weekly, once, or a cron expression. Each routine keeps its own time zone, which starts as the device's.
 - RTN-2. Each run uses its own prompt in a separate conversation, with no chat history.
 - RTN-3. A routine's memory toggle is off by default. Off means the routine gets only its prompt. On loads all four memory files.
-- RTN-4. Every result posts into the bot's chat without starting a reply, and the bot sees it in later turns. A result counts as unread in the bot list and shows as the bot's preview line. Each routine also raises an alert for its results, on by default. A run with nothing to report posts nothing.
-- RTN-5. The owner can pause, resume, run now, edit, delete, and see run history. History opens the message that run posted. History and each posted result show how long the run took and what it cost.
+- RTN-4. Every result posts into the bot's chat without starting a reply, and the bot sees it in later turns. A result counts as unread in the bot list and shows as the bot's preview line. Each routine also raises an alert for its results, on by default. A run with nothing to report posts nothing. A failed run posts its error the same way: the owner sees all of it, and the bot sees a short version and can look up the rest.
+- RTN-5. The owner can pause, resume, run now, edit, delete, and see run history. History opens the message that run posted, whether a result or an error. A failed run's message offers Run again. History and each posted message show how long the run took and what it cost.
 - RTN-6. A time that passes while the server is down, or a run would start more than 5 minutes late, is not run. History shows it as missed, one row per outage. A time that comes while the routine's last run is still going is skipped and shown in history.
 - RTN-7. A routine a bot created is labelled. Creating one raises no alert.
 - RTN-8. A routine run's approvals show in Needs you and in the bot's chat, named with the routine. Allow for this routine covers that routine's later runs.
