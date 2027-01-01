@@ -65,7 +65,7 @@ describe("server state", () => {
 });
 
 describe("bot list activity", () => {
-  it("counts replies the owner hasn't seen, and clears them once a screen shows the chat", async () => {
+  it("counts replies the owner hasn't seen, and clears them once the owner sees the chat", async () => {
     const bot = await rig.client.createBot({ name: "Courier", defaultModel: { provider: "script", modelId: "script-1" } });
     await rig.client.session.request("POST", `/api/bots/${bot.id}/chat/messages`, { text: "ping", mode: "send", requestId: "activity-1" });
     const unread = await until(rig.client.server, (state) => state.activity[bot.id]?.unread === 1);
@@ -73,7 +73,10 @@ describe("bot list activity", () => {
 
     const chat = rig.client.chat(bot.id);
     const unwatch = chat.watch();
+    await until(chat.state, (state) => state.status === "ready");
+    const leave = chat.view();
     await until(rig.client.server, (state) => state.activity[bot.id]?.unread === 0);
+    leave();
     unwatch();
     await rig.client.deleteBot(bot.id);
   });

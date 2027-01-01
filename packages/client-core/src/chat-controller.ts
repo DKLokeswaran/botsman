@@ -36,6 +36,7 @@ export class ChatController {
   readonly #newRequestId: () => string;
   #unsubscribe: (() => void) | undefined;
   #watchers = 0;
+  #viewers = 0;
   #loadingEarlier = false;
   #readUpTo = 0;
   #newestMessage: string | undefined;
@@ -54,8 +55,14 @@ export class ChatController {
   watch(): () => void {
     this.#watchers += 1;
     this.#unsubscribe ??= this.#connection.subscribe(chatStream(this.botId), (message) => this.#receive(message));
-    this.#markRead();
     return () => this.#unwatch();
+  }
+
+  // Counts the chat as seen until the returned function is called, so what it holds and what arrives is marked read.
+  view(): () => void {
+    this.#viewers += 1;
+    this.#markRead();
+    return () => void (this.#viewers -= 1);
   }
 
   // Goes back to the default way of sending, as when the owner leaves the chat.
@@ -206,10 +213,10 @@ export class ChatController {
     this.#waitingLive = undefined;
   }
 
-  // While a screen shows the chat, moves the server's read marker to the newest message, so every device clears its unread count.
+  // While the owner can see the chat, moves the server's read marker to the newest message, so every device clears its unread count.
   #markRead(): void {
     const newest = newestTime(this.state.get());
-    if (this.#watchers === 0 || newest <= this.#readUpTo) return;
+    if (this.#viewers === 0 || newest <= this.#readUpTo) return;
     this.#readUpTo = newest;
     this.#session.request<Ok>("POST", apiPath(API.markRead, { id: this.botId }), { upTo: newest }).catch(() => {
       this.#readUpTo = 0;

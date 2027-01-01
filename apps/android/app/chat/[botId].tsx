@@ -11,13 +11,14 @@ import { Composer } from "../../src/chat/composer";
 import { fontFamilies, radius, space, useTheme } from "../../src/theme";
 import { Avatar } from "../../src/ui/avatar";
 import { Button } from "../../src/ui/button";
+import { useScreenInFront } from "../../src/use-screen-in-front";
 
 // One bot's chat with the owner. A `message` parameter opens it at that message, such as a routine result.
 export default function ChatScreen() {
   const { botId, message } = useLocalSearchParams<{ botId: string; message?: string }>();
   const { colors } = useTheme();
   const bot = useBot(botId);
-  const { chat, state, items, reconnecting, subtitle, problem } = useChat(botId);
+  const { chat, state, items, reconnecting, subtitle, problem } = useChat(botId, useScreenInFront());
   const focus = useFocusMessage(chat, message, items);
   const list = useScrollToFocus(focus.index);
   // A screen opened over the chat keeps it mounted, but the owner has left it.

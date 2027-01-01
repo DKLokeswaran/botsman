@@ -6,11 +6,12 @@ import { ChatItemView } from "../components/chat-items.tsx";
 import { Composer } from "../components/composer.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { botInfoHref } from "../use-route.ts";
+import { useWindowFocus } from "../use-window-focus.ts";
 
 // One bot's chat with the owner. `messageId` opens it at a message, such as a routine result.
 export function ChatScreen({ botId, messageId }: { botId: string; messageId?: string | undefined }) {
   const bot = useBot(botId);
-  const { chat, state, items, reconnecting, subtitle, problem } = useChat(botId);
+  const { chat, state, items, reconnecting, subtitle, problem } = useChat(botId, useWindowFocus());
   const focus = useFocusMessage(chat, messageId, items);
   const scroller = useStickToBottom(items, focus.found ? messageId : undefined);
 
