@@ -62,7 +62,7 @@ function RoutineFailure({ item, chat, botName, focused }: { item: ItemOf<"routin
     <RoutineCard item={item} chat={chat} botName={botName} border={focused ? "border-primary" : "border-destructive"} action={runAgainButton}>
       <p className="text-sm break-words whitespace-pre-wrap text-destructive">{error}</p>
       {foldLabel === undefined ? null : (
-        <button type="button" className={`self-start text-xs text-muted-foreground ${CARD_ACTION}`} onClick={toggleFold}>
+        <button type="button" className={`-ml-1.5 self-start text-xs text-muted-foreground ${CARD_ACTION}`} onClick={toggleFold}>
           {foldLabel}
         </button>
       )}
