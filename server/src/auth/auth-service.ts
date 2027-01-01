@@ -1,7 +1,8 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { DeviceSession, Tokens } from "@botsman/protocol";
 import { ApiError } from "../errors.ts";
-import type { Database, Row } from "../store/database.ts";
+import { type Database, type Row, transaction } from "../store/database.ts";
+import { ownerPasswordHash } from "./owner-password.ts";
 import { hashPassword, verifyPassword } from "./passwords.ts";
 
 const ACCESS_TTL_MS = 15 * 60_000;
@@ -22,7 +23,7 @@ export class AuthService {
   }
 
   hasOwner(): boolean {
-    return this.#db.prepare("SELECT 1 FROM owner WHERE id = 1").get() !== undefined;
+    return ownerPasswordHash(this.#db) !== undefined;
   }
 
   async createOwner(password: string): Promise<void> {
@@ -32,12 +33,15 @@ export class AuthService {
   }
 
   async login(password: string, deviceName: string): Promise<Tokens> {
-    const row = this.#db.prepare("SELECT password_hash FROM owner WHERE id = 1").get() as Row | undefined;
-    if (row === undefined) throw new ApiError(409, "setup_required", "The server needs first-run setup");
-    if (!(await verifyPassword(password, String(row.password_hash)))) {
-      throw new ApiError(401, "unauthorized", "Wrong password");
-    }
-    return this.startSession(deviceName);
+    const hash = ownerPasswordHash(this.#db);
+    if (hash === undefined) throw new ApiError(409, "setup_required", "The server needs first-run setup");
+    if (!(await verifyPassword(password, hash))) throw new ApiError(401, "unauthorized", "Wrong password");
+    // A password reset during the check ends the old password. The transaction keeps a reset from landing between this
+    // second look and the new session, which would then outlive it.
+    return transaction(this.#db, () => {
+      if (ownerPasswordHash(this.#db) !== hash) throw new ApiError(401, "unauthorized", "Wrong password");
+      return this.startSession(deviceName);
+    });
   }
 
   startSession(deviceName: string): Tokens {

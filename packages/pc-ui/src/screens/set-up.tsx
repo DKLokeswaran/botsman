@@ -1,6 +1,7 @@
 import type { BotsmanClient } from "@botsman/client-core";
 import { useSetUpForm } from "@botsman/client-core/react";
 import { EntryCard } from "../components/entry-card.tsx";
+import { PasswordField } from "../components/password-field.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { Field } from "../components/ui/field.tsx";
 
@@ -14,7 +15,7 @@ export function SetUpScreen({ client }: { client: BotsmanClient }) {
       error={form.error}
       onSubmit={form.submit}
     >
-      <Field label="Owner password" type="password" value={form.password} onChange={(event) => form.setPassword(event.target.value)} autoComplete="new-password" hint={form.passwordHint} autoFocus />
+      <PasswordField label="Owner password" value={form.password} onChange={(event) => form.setPassword(event.target.value)} autoComplete="new-password" hint={form.passwordHint} autoFocus />
       <Field label="Main bot's name" value={form.mainBot} onChange={(event) => form.setMainBot(event.target.value)} placeholder="Junior" />
       <Button type="submit" variant="primary" disabled={!form.ready}>
         Continue

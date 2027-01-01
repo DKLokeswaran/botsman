@@ -12,7 +12,7 @@ const ROOT = path.join(import.meta.dirname, "..");
 const PLATFORM = `linux-${process.arch}`;
 const START_TIMEOUT_MS = 30_000;
 // Each of these becomes one file in `out/` with everything it imports inside it.
-const PROGRAMS = { server: "server/src/main.ts", backup: "server/src/backup-cli.ts" };
+const PROGRAMS = { server: "server/src/main.ts", backup: "server/src/backup-cli.ts", "reset-password": "server/src/reset-password-cli.ts" };
 const COPIED: Record<string, string> = {
   "apps/web/dist": "dashboard",
   "deploy/botsman.service": "setup/botsman.service",

@@ -32,7 +32,7 @@ The program folder holds the built server and no source code. Keep nothing of yo
 | In the program folder | What it is |
 | --- | --- |
 | `node` | The server's own copy of Node |
-| `out/` | The server and the backup command, each built into one JavaScript file |
+| `out/` | The server, the backup command, and the reset password command, each built into one JavaScript file |
 | `dashboard/` | The built web dashboard |
 | `sandbox/pi-env` | The helper that runs inside each bot's sandbox |
 | `setup/` | The systemd unit and AppArmor profile the install script uses |
@@ -171,6 +171,20 @@ Every night at `BOTSMAN_BACKUP_HOUR`, the server writes one backup folder named 
 A backup is written to `<name>.partial` and renamed only once complete. Each backup is a full copy, so a bot folder holding large repos costs that much disk every night. A deleted bot's folder outside `~/.botsman` stays in every backup until the owner removes the bot's folder from disk.
 
 Leaving `secret.key` out means a stolen backup can't decrypt provider keys. It also means a restore onto a new server needs the keys entered again, unless the owner keeps their own copy of `secret.key`.
+
+## Forgotten password
+
+The owner password can't be read back, because the server keeps only a hash of it. Set a new one on the server, as the user the server runs as, in a terminal:
+
+```bash
+~/.local/lib/botsman/node ~/.local/lib/botsman/out/reset-password.js
+```
+
+It asks for the new password twice without showing it, with the same length limits as first-run setup. Nothing typed is shown until the command ends. Ctrl-C stops it and changes nothing, up to the moment it reports that the password is changed, and so does an interrupt, terminate, hangup, or quit signal from another process. Ctrl-Z does nothing, because suspending the command would send the rest of the password to the shell. Then it replaces the password and signs out every device, so each one signs in again with the new password. Open connections close within a minute. Bots, chats, and provider keys stay as they are, and the server can keep running.
+
+For a preview server: `BOTSMAN_DATA_DIR=~/.botsman-preview ~/.local/lib/botsman-preview/node ~/.local/lib/botsman-preview/out/reset-password.js`. A server with its data folder set in a systemd override needs `BOTSMAN_DATA_DIR` set to that folder in the same way. If the folder has no owner password, the command says so and changes nothing. It also changes nothing when it can't read or write the database, or when another process keeps the database locked for 5 seconds, and prints the reason.
+
+After too many wrong passwords the server refuses every sign-in for up to 15 minutes, the new password included. Wait, or restart the server with `systemctl --user restart botsman`.
 
 ## Restore
 

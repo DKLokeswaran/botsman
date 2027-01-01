@@ -50,6 +50,11 @@ body {
   letter-spacing: 0.01em;
 }
 
+/* The Windows app's web view adds its own eye to password boxes, next to ours. */
+input::-ms-reveal {
+  display: none;
+}
+
 /* Markdown in replies. Paragraph text stays the body colour, headings are the body face in semibold, and code uses the
    mono face. */
 .markdown {
