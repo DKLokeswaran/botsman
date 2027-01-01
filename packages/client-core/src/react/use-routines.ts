@@ -103,12 +103,11 @@ export function useDeleteRoutine(routine: Routine, onDeleted: () => void) {
   return { asking, setAsking, question, remove: () => void remove.run(), busy: remove.busy, error: remove.error };
 }
 
-// A routine's history, newest first, and what to say when it has no runs. It loads again whenever the routine's last
-// run changes.
+// A routine's history, newest first, and what to say when it has no runs. It loads again whenever the server
+// sends the routine again, as when a run starts, ends, or posts its error.
 export function useRoutineRuns(routine: Routine | undefined) {
   const client = useBotsmanClient();
-  const last = routine?.lastRun;
-  const loaded = useLoaded(() => (routine === undefined ? Promise.resolve([]) : client.routineRuns(routine.id)), [client, routine?.id, last?.id, last?.outcome]);
+  const loaded = useLoaded(() => (routine === undefined ? Promise.resolve([]) : client.routineRuns(routine.id)), [client, routine]);
   const rows = useMemo(() => (routine === undefined ? [] : (loaded.value ?? []).map((run) => runRow(run, routine.timeZone))), [loaded.value, routine]);
   const subtitle = routine === undefined ? "" : `History · ${scheduleLabel(routine.schedule)}`;
   const loading = loaded.value === undefined && loaded.error === undefined;

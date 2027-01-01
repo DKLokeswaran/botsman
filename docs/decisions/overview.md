@@ -90,7 +90,7 @@ Botsman doesn't load skills from repos cloned into a bot's folder. The bot's ski
 | `providers` | pi-ai's credential store over `server.db`, the provider list, sign-ins, the sync of each provider's models from `pi.dev`, and the models the owner selected. |
 | `backup` | Nightly backups and the backup command. |
 
-In M1 the `events` module receives Pi's conversation views from the engine as plain data and never imports Pi Durable itself, so the engine is the only importer. Alerts and the `server` stream are published from the service wiring in `server/src/services.ts`. `conversations` and the rest of `tools` come in later milestones. The `routines` module reaches Pi only through engine methods: scheduling and cancelling a timer, creating a run's conversation, running it, stopping it, and posting its result.
+In M1 the `events` module receives Pi's conversation views from the engine as plain data and never imports Pi Durable itself, so the engine is the only importer. Alerts and the `server` stream are published from the service wiring in `server/src/services.ts`. `conversations` and the rest of `tools` come in later milestones. The `routines` module reaches Pi only through engine methods: scheduling and cancelling a timer, creating a run's conversation, running it, stopping it, and posting its result or error.
 
 ### Conversations in Pi
 

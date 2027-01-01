@@ -111,6 +111,8 @@ test("folds only an error that is too long or has too many lines", () => {
   expect(foldedError("x".repeat(301))).toBe(`${"x".repeat(300)}…`);
   expect(foldedError("1\n2\n3\n4")).toBeUndefined();
   expect(foldedError("1\n2\n3\n4\n5")).toBe("1\n2\n3\n4…");
+  expect(foldedError("1\n2\n3\n4\n")).toBeUndefined();
+  expect(foldedError(`${"x".repeat(299)}😀 more`)).toBe(`${"x".repeat(299)}…`);
 });
 
 test("a failed run that posted its error opens in the chat", () => {

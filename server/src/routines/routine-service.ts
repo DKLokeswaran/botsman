@@ -48,6 +48,7 @@ export type RoutineServiceParts = {
 export class RoutineService {
   readonly #parts: RoutineServiceParts;
   readonly #store: RoutineStore;
+  #shuttingDown = false;
 
   constructor(parts: RoutineServiceParts) {
     this.#parts = parts;
@@ -145,12 +146,17 @@ export class RoutineService {
     this.#changed(routineId);
   }
 
-  // After a restart: runs a crash interrupted carry on, and every Scheduled routine gets a timer if it lost its own.
+  // After a restart: runs a crash or a stop interrupted carry on, and every Scheduled routine gets a timer if it lost its own.
   async resumeAll(): Promise<void> {
     for (const run of this.#store.allRunning()) this.#resumeRun(run);
     for (const routine of this.#store.list(this.#parts.liveBotIds())) {
       if (routine.status === "scheduled" && !(await this.#timerAlive(routine))) await this.#arm(routine);
     }
+  }
+
+  // The server is stopping. Runs it interrupts stay running, and `resumeAll` carries them on after the restart.
+  shutDown(): void {
+    this.#shuttingDown = true;
   }
 
   // A deleted bot's routines pause, and any run in progress ends as failed. Their timers and runs stop when the bot's
@@ -226,6 +232,7 @@ export class RoutineService {
   }
 
   #finishRun(runId: string, end: RunEnd): void {
+    if (this.#shuttingDown && end.outcome === "failed") return;
     const run = this.#store.updateRun(runId, { outcome: end.outcome, finishedAt: this.#now(), error: end.error ?? null, messageId: end.messageId ?? null });
     const routine = this.#store.find(run.routineId);
     if (routine !== undefined) this.#alertEnd(routine, end);

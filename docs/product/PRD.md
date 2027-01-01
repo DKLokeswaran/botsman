@@ -36,7 +36,7 @@ One owner per server. Anyone else who wants Botsman runs their own server. The p
 - CHAT-4. Each chat can override the bot's default model and reasoning effort.
 - CHAT-5. The owner can attach images and files.
 - CHAT-6. Each finished reply shows tokens and cost, and the header shows the chat's total.
-- CHAT-7. The owner can retry a reply, copy a reply, and quote a routine result when replying.
+- CHAT-7. The owner can retry a reply, copy a reply, and quote a routine's result or error when replying.
 - CHAT-8. Subagent work appears as a line alongside the tool lines. Opening it shows the task and the work so far.
 - CHAT-9. The app shows a banner while reconnecting, then catches up without losing the owner's place.
 - CHAT-10. Slash commands cover actions with no button: compact, clear, skills, memory, notes, and usage. Typing a slash lists them.

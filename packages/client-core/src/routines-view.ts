@@ -165,8 +165,10 @@ export function quoteReply(quote: ReplyQuote, reply: string): string {
 const FOLDED_ERROR_LENGTH = 300;
 const FOLDED_ERROR_LINES = 4;
 
-// The start of an error too long to show at once, or undefined when it is short enough to show whole.
+// The start of an error too long to show at once, without half of a character such as an emoji at its end, or undefined
+// when it is short enough to show whole.
 export function foldedError(error: string): string | undefined {
-  const start = error.split("\n").slice(0, FOLDED_ERROR_LINES).join("\n").slice(0, FOLDED_ERROR_LENGTH);
-  return start.length < error.length ? `${start.trimEnd()}…` : undefined;
+  const text = error.trimEnd();
+  const start = text.split("\n").slice(0, FOLDED_ERROR_LINES).join("\n").slice(0, FOLDED_ERROR_LENGTH);
+  return start.length < text.length ? `${start.replace(/[\uD800-\uDBFF]$/, "").trimEnd()}…` : undefined;
 }

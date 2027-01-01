@@ -276,6 +276,20 @@ describe("routines", () => {
     expect(store.runs(created.id)[0]).toMatchObject({ outcome: "failed", error: "The bot was deleted." });
   });
 
+  it("carries on with a run that a server stop interrupted, and raises no failure", async () => {
+    const created = await server.client.createRoutine(routine({ name: "Interrupted", prompt: "slow 3000" }));
+    await server.client.runRoutine(created.id);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await server.botsman.stop();
+    server = await startTestServer(root, { routineTiming });
+    await server.client.login(PASSWORD);
+    const run = await finishedRun(created.id);
+    expect(run).toMatchObject({ outcome: "succeeded", error: null });
+    expect((await chatMessages()).find((message) => message.id === run.messageId)).toMatchObject({ type: "routine_result", name: "Interrupted", failed: false });
+    expect(alerts.some((alert) => alert.refId === created.id)).toBe(false);
+    await server.client.deleteRoutine(created.id);
+  });
+
   it("records a time missed while the server was down, without running it", async () => {
     const created = await server.client.createRoutine(routine({ name: "Missed" }));
     const at = Date.now() + 1_500;
